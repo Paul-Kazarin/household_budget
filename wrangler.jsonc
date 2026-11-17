@@ -18,7 +18,7 @@
       "binding": "DB",
       "database_name": "budget-db",
       // Replace after running: npx wrangler d1 create budget-db
-      "database_id": "00000000-0000-0000-0000-000000000000"
+      "database_id": "5d9f06c8-3528-45ce-af52-c85801849cec"
     }
   ]
 }
