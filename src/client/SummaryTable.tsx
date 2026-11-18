@@ -25,18 +25,30 @@ const linkButton: CSSProperties = {
   cursor: "pointer",
   textDecoration: "underline dotted",
 };
-const th = (align: "left" | "right"): CSSProperties => ({
+// The first column stays in place while the month columns scroll sideways.
+const frozen: CSSProperties = {
+  position: "sticky",
+  left: 0,
+  zIndex: 1,
+  background: "white",
+  minWidth: 150,
+  borderRight: "1px solid #ccc",
+};
+const th = (align: "left" | "right", first = false): CSSProperties => ({
   textAlign: align,
   padding: "6px 10px",
   borderBottom: "1px solid #999",
   whiteSpace: "nowrap",
+  minWidth: first ? undefined : 90,
+  ...(first ? frozen : {}),
 });
-const td = (align: "left" | "right", value?: number): CSSProperties => ({
+const td = (align: "left" | "right", value?: number, first = false): CSSProperties => ({
   textAlign: align,
   padding: "4px 10px",
   borderBottom: "1px solid #eee",
   whiteSpace: "nowrap",
   color: value !== undefined && value < 0 ? "#b00020" : undefined,
+  ...(first ? frozen : {}),
 });
 
 export function SummaryTable({
@@ -64,10 +76,10 @@ export function SummaryTable({
         <p>No {title.toLowerCase()} yet.</p>
       ) : (
         <div style={{ overflowX: "auto" }}>
-          <table style={{ borderCollapse: "collapse", width: "100%" }}>
+          <table style={{ borderCollapse: "separate", borderSpacing: 0, width: "100%" }}>
             <thead>
               <tr>
-                <th style={th("left")}>Category</th>
+                <th style={th("left", true)}>Category</th>
                 {months.map((m) => (
                   <th key={m} style={th("right")}>{monthLabel(m)}</th>
                 ))}
@@ -76,7 +88,7 @@ export function SummaryTable({
             <tbody>
               {names.map((name) => (
                 <tr key={name}>
-                  <td style={td("left")}>{name}</td>
+                  <td style={td("left", undefined, true)}>{name}</td>
                   {months.map((m) => {
                     const v = cell.get(`${name}|${m}`);
                     return (
@@ -93,12 +105,12 @@ export function SummaryTable({
               ))}
             </tbody>
             <tfoot>
-              <tr style={{ fontWeight: "bold", borderTop: "2px solid #333" }}>
-                <td style={td("left")}>Total</td>
+              <tr style={{ fontWeight: "bold" }}>
+                <td style={{ ...td("left", undefined, true), borderTop: "2px solid #333" }}>Total</td>
                 {months.map((m) => {
                   const hasData = rows.some((r) => r.month === m);
                   return (
-                    <td key={m} style={td("right", monthTotal(m))}>
+                    <td key={m} style={{ ...td("right", monthTotal(m)), borderTop: "2px solid #333" }}>
                       {hasData && (
                         <button
                           style={linkButton}

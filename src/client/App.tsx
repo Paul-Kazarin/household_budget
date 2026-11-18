@@ -97,8 +97,17 @@ export function App() {
   const balance = balances.reduce((sum, b) => sum + b.total_cents, 0);
 
   return (
-    <main style={{ maxWidth: 1100, margin: "2rem auto", fontFamily: "sans-serif" }}>
-      <h1>Personal Budget</h1>
+    <main
+      style={{
+        display: "grid",
+        gridTemplateColumns: "1fr 1fr",
+        minHeight: "100vh",
+        fontFamily: "sans-serif",
+      }}
+    >
+      {/* minWidth 0 lets wide tables scroll inside the half instead of stretching it */}
+      <div style={{ minWidth: 0, padding: "1.5rem", borderRight: "1px solid #ccc" }}>
+      <h1 style={{ marginTop: 0 }}>Personal Budget</h1>
       <section style={{ marginBottom: 16 }}>
         <h2>Balance</h2>
         <table style={{ borderCollapse: "collapse" }}>
@@ -163,6 +172,9 @@ export function App() {
         months={months}
         onSelect={select("income")}
       />
+
+      </div>
+      <div aria-hidden="true" />
 
       <TransactionsDialog
         detail={detail}
