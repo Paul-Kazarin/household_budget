@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
 import { AccountSelect, type Account } from "./AccountSelect";
 import { dayTiming } from "./payments";
 import { CategorySelect } from "./CategorySelect";
@@ -148,6 +155,22 @@ export function MonthlyPayments({
     load();
   };
 
+  // Enter saves and Escape cancels while a row is being edited. Enter on a button or dropdown keeps
+  // its own meaning, and events already handled by a child (e.g. the "new account" field) are skipped.
+  const onEditKeyDown = (e: KeyboardEvent<HTMLTableRowElement>) => {
+    if (e.defaultPrevented) return;
+    if (e.key === "Escape") {
+      cancelEdit();
+      return;
+    }
+    if (e.key === "Enter") {
+      const tag = (e.target as HTMLElement).tagName;
+      if (tag === "BUTTON" || tag === "SELECT") return;
+      e.preventDefault();
+      saveEdit();
+    }
+  };
+
   const remove = async (p: Payment) => {
     if (!window.confirm(`Delete the monthly payment to "${p.where_to}" (${fmt(p.amount_cents)})?`)) return;
     const res = await fetch(`/api/monthly-payments/${p.id}`, { method: "DELETE" });
@@ -193,7 +216,7 @@ export function MonthlyPayments({
             )}
             {payments.map((p) =>
               editingId === p.id && draft ? (
-                <tr key={p.id} style={{ background: "#eef4ff" }}>
+                <tr key={p.id} style={{ background: "#eef4ff" }} onKeyDown={onEditKeyDown}>
                   <td style={td}>
                     <AccountSelect
                       accounts={accounts}
@@ -205,6 +228,7 @@ export function MonthlyPayments({
                   <td style={td}>
                     <input
                       aria-label="Where to"
+                      autoFocus
                       value={draft.where_to}
                       maxLength={200}
                       style={{ width: 90 }}
@@ -264,7 +288,21 @@ export function MonthlyPayments({
                   </td>
                 </tr>
               ) : (
-                <tr key={p.id} style={{ background: dayTiming(p.day_of_month, today) === "ahead" ? AHEAD_BG : BEHIND_BG }}>
+                <tr
+                  key={p.id}
+                  title={editingId === null ? "Click to edit" : undefined}
+                  tabIndex={0}
+                  onClick={() => {
+                    if (editingId === null) startEdit(p);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && e.target === e.currentTarget && editingId === null) startEdit(p);
+                  }}
+                  style={{
+                    background: dayTiming(p.day_of_month, today) === "ahead" ? AHEAD_BG : BEHIND_BG,
+                    cursor: editingId === null ? "pointer" : "default",
+                  }}
+                >
                   <td style={td}>{p.account}</td>
                   <td style={td}>{p.where_to}</td>
                   <td style={td}>{p.what_for}</td>
@@ -276,12 +314,20 @@ export function MonthlyPayments({
                       type="date"
                       aria-label={`Last payment date for ${p.where_to}`}
                       value={p.last_payment_date ?? ""}
+                      onClick={(e) => e.stopPropagation()}
                       onChange={(e) => setLastPayment(p, e.target.value)}
                     />
                   </td>
                   <td style={tdNoWrap}>
-                    <button onClick={() => startEdit(p)} aria-label={`Edit ${p.where_to}`}>Edit</button>{" "}
-                    <button onClick={() => remove(p)} aria-label={`Delete ${p.where_to}`}>×</button>
+                    <button
+                      aria-label={`Delete ${p.where_to}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        remove(p);
+                      }}
+                    >
+                      ×
+                    </button>
                   </td>
                 </tr>
               )
@@ -298,6 +344,11 @@ export function MonthlyPayments({
           )}
         </table>
       </div>
+      {payments.length > 0 && (
+        <p style={{ fontSize: 13, margin: "8px 0 0", color: "#555" }}>
+          Click a row to edit it. Enter saves, Esc cancels.
+        </p>
+      )}
       {payments.length > 0 && (
         <p style={{ fontSize: 13, margin: "8px 0 0" }}>
           <span style={{ background: AHEAD_BG, padding: "1px 6px" }}>Pink</span> = day of month is

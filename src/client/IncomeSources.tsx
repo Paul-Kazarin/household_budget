@@ -1,7 +1,14 @@
 import { estimatedMonthlyTotalCents, monthlyEquivalentCents } from "./income";
 import { CategorySelect } from "./CategorySelect";
 import type { Category } from "./ImportDialogs";
-import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
 
 type Source = {
   id: number;
@@ -146,6 +153,22 @@ export function IncomeSources({
     load();
   };
 
+  // Enter saves and Escape cancels while a row is being edited. Enter on a button or dropdown keeps
+  // its own meaning, and events already handled by a child (e.g. the "new account" field) are skipped.
+  const onEditKeyDown = (e: KeyboardEvent<HTMLTableRowElement>) => {
+    if (e.defaultPrevented) return;
+    if (e.key === "Escape") {
+      cancelEdit();
+      return;
+    }
+    if (e.key === "Enter") {
+      const tag = (e.target as HTMLElement).tagName;
+      if (tag === "BUTTON" || tag === "SELECT") return;
+      e.preventDefault();
+      saveEdit();
+    }
+  };
+
   const remove = async (s: Source) => {
     if (!window.confirm(`Delete the income from "${s.where_from}" for ${s.who} (${fmt(s.amount_cents)})?`)) return;
     const res = await fetch(`/api/income-sources/${s.id}`, { method: "DELETE" });
@@ -187,10 +210,11 @@ export function IncomeSources({
             )}
             {sources.map((s) =>
               editingId === s.id && draft ? (
-                <tr key={s.id} style={{ background: "#eef4ff" }}>
+                <tr key={s.id} style={{ background: "#eef4ff" }} onKeyDown={onEditKeyDown}>
                   <td style={td}>
                     <input
                       aria-label="Who"
+                      autoFocus
                       value={draft.who}
                       maxLength={100}
                       style={{ width: 100 }}
@@ -234,7 +258,18 @@ export function IncomeSources({
                   </td>
                 </tr>
               ) : (
-                <tr key={s.id}>
+                <tr
+                  key={s.id}
+                  title={editingId === null ? "Click to edit" : undefined}
+                  tabIndex={0}
+                  onClick={() => {
+                    if (editingId === null) startEdit(s);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && e.target === e.currentTarget && editingId === null) startEdit(s);
+                  }}
+                  style={{ cursor: editingId === null ? "pointer" : "default" }}
+                >
                   <td style={td}>{s.who}</td>
                   <td style={td}>{s.where_from}</td>
                   <td style={td}>{s.category ?? ""}</td>
@@ -244,8 +279,15 @@ export function IncomeSources({
                     {fmt(monthlyEquivalentCents(s.amount_cents, s.frequency))}
                   </td>
                   <td style={tdNoWrap}>
-                    <button onClick={() => startEdit(s)} aria-label={`Edit ${s.where_from}`}>Edit</button>{" "}
-                    <button onClick={() => remove(s)} aria-label={`Delete ${s.where_from}`}>×</button>
+                    <button
+                      aria-label={`Delete ${s.where_from}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        remove(s);
+                      }}
+                    >
+                      ×
+                    </button>
                   </td>
                 </tr>
               )
@@ -264,6 +306,11 @@ export function IncomeSources({
           )}
         </table>
       </div>
+      {sources.length > 0 && (
+        <p style={{ fontSize: 13, margin: "8px 0 0", color: "#555" }}>
+          Click a row to edit it. Enter saves, Esc cancels.
+        </p>
+      )}
       {sources.length > 0 && (
         <p style={{ fontSize: 13, margin: "8px 0 0" }}>
           Monthly equivalents: weekly × 52 ÷ 12, every 2 weeks × 26 ÷ 12, twice a month × 2,
