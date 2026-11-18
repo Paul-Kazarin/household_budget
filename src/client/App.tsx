@@ -14,7 +14,7 @@ export function App() {
   const [balances, setBalances] = useState<Balance[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [manualAccountId, setManualAccountId] = useState<number | null>(null);
-  const [importAccount, setImportAccount] = useState<Account | null>(null);
+  const [warnings, setWarnings] = useState<string[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -70,6 +70,7 @@ export function App() {
   const closeImport = () => {
     setStage("closed");
     setRows([]);
+    setWarnings([]);
   };
 
   const imported = (r: ImportResult) => {
@@ -174,15 +175,15 @@ export function App() {
         accounts={accounts}
         onAccountsChanged={loadAccounts}
         onClose={closeImport}
-        onParsed={(r, account) => {
+        onParsed={(r, w) => {
           setRows(r);
-          setImportAccount(account);
+          setWarnings(w);
           setStage("review");
         }}
       />
       <ReviewDialog
         open={stage === "review"}
-        account={importAccount}
+        warnings={warnings}
         rows={rows}
         categories={categories}
         onChange={setRows}

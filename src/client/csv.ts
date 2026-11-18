@@ -1,4 +1,4 @@
-export type ImportRow = {
+export type ParsedRow = {
   key: number;
   date: string; // YYYY-MM-DD
   amount_cents: number;
@@ -7,6 +7,9 @@ export type ImportRow = {
   category_id: number | null;
   suspicious: boolean;
 };
+
+// A parsed row plus where it goes: the bank account chosen for its source file.
+export type ImportRow = ParsedRow & { account_id: number; account_name: string };
 
 export function parseCsv(input: string): string[][] {
   const text = input.replace(/^\uFEFF/, "");
@@ -79,7 +82,7 @@ async function sha256Hex(input: string): Promise<string> {
  * Rows without a bank reference number get a generated key (posted date, card number,
  * description, amount, and a counter for identical rows) so re-importing a file is safe.
  */
-export async function parseBankCsv(text: string): Promise<{ rows: ImportRow[]; errors: string[] }> {
+export async function parseBankCsv(text: string): Promise<{ rows: ParsedRow[]; errors: string[] }> {
   const table = parseCsv(text);
   if (table.length === 0) return { rows: [], errors: ["The file is empty."] };
 
@@ -102,7 +105,7 @@ export async function parseBankCsv(text: string): Promise<{ rows: ImportRow[]; e
     };
   }
 
-  const rows: ImportRow[] = [];
+  const rows: ParsedRow[] = [];
   const errors: string[] = [];
   const seenRefs = new Set<string>();
   const occurrences = new Map<string, number>();

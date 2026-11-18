@@ -203,6 +203,7 @@ type ImportItem = {
   reference: string | null;
   category_id: number | null;
   suspicious: boolean;
+  account_id: number;
 };
 
 const MAX_IMPORT = 500;
@@ -215,7 +216,8 @@ function parseImportItem(x: any): ImportItem | null {
     typeof x.description !== "string" ||
     (x.reference != null && (typeof x.reference !== "string" || x.reference.length > 100)) ||
     (x.category_id != null && !Number.isInteger(x.category_id)) ||
-    typeof x.suspicious !== "boolean"
+    typeof x.suspicious !== "boolean" ||
+    !Number.isInteger(x.account_id)
   ) {
     return null;
   }
@@ -226,6 +228,7 @@ function parseImportItem(x: any): ImportItem | null {
     reference: x.reference ? x.reference.trim() || null : null,
     category_id: x.category_id ?? null,
     suspicious: x.suspicious,
+    account_id: x.account_id,
   };
 }
 
@@ -275,8 +278,9 @@ app.post("/api/transactions/import", async (c) => {
     items.push(item);
   }
 
-  const accountId = body.account_id;
-  if (!Number.isInteger(accountId) || !(await accountExists(c.env.DB, accountId))) {
+  const { results: accts } = await c.env.DB.prepare("SELECT id FROM bank_accounts").all<{ id: number }>();
+  const validAccounts = new Set(accts.map((r) => r.id));
+  if (items.some((t) => !validAccounts.has(t.account_id))) {
     return c.json({ error: "Unknown account" }, 400);
   }
 
@@ -300,7 +304,7 @@ app.post("/api/transactions/import", async (c) => {
         t.category_id,
         t.reference,
         t.suspicious ? 1 : 0,
-        accountId
+        t.account_id
       )
     )
   );

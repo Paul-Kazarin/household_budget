@@ -22,6 +22,8 @@ const payeeKey = (description: string) => {
   return (kept.length ? kept : tokens).join(" ");
 };
 
+const MAX_ROWS = 500;
+
 export function UploadDialog({
   open,
   accounts,
@@ -33,61 +35,142 @@ export function UploadDialog({
   accounts: Account[];
   onAccountsChanged: () => Promise<void> | void;
   onClose: () => void;
-  onParsed: (rows: ImportRow[], account: Account) => void;
+  onParsed: (rows: ImportRow[], warnings: string[]) => void;
 }) {
+  return (
+    <Dialog open={open} onClose={onClose} title="Import transactions" width={620}>
+      <UploadForm
+        accounts={accounts}
+        onAccountsChanged={onAccountsChanged}
+        onClose={onClose}
+        onParsed={onParsed}
+      />
+    </Dialog>
+  );
+}
+
+// Rendered only while the dialog is open, so its state resets each time.
+function UploadForm({
+  accounts,
+  onAccountsChanged,
+  onClose,
+  onParsed,
+}: {
+  accounts: Account[];
+  onAccountsChanged: () => Promise<void> | void;
+  onClose: () => void;
+  onParsed: (rows: ImportRow[], warnings: string[]) => void;
+}) {
+  const [files, setFiles] = useState<File[]>([]);
+  const [accountIds, setAccountIds] = useState<(number | null)[]>([]);
   const [problems, setProblems] = useState<string[]>([]);
-  const [accountId, setAccountId] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const setAccountFor = (index: number, id: number | null) =>
+    setAccountIds((prev) => prev.map((v, i) => (i === index ? id : v)));
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const account = accounts.find((a) => a.id === accountId);
-    if (!account) return setProblems(["Choose a bank account."]);
-    const file = new FormData(e.currentTarget).get("file");
-    if (!(file instanceof File) || file.size === 0) return setProblems(["Choose a CSV file."]);
-    if (file.size > MAX_FILE_BYTES) return setProblems(["File is too large (limit 1 MB)."]);
-    const { rows, errors } = await parseBankCsv(await file.text());
-    if (rows.length === 0) return setProblems(errors.length ? errors : ["No transactions found."]);
-    setProblems([]);
-    onParsed(rows, account);
+    if (files.length === 0) return setProblems(["Choose at least one CSV file."]);
+
+    const found: string[] = [];
+    files.forEach((f, i) => {
+      if (accountIds[i] == null) found.push(`${f.name}: choose a bank account.`);
+      if (f.size === 0) found.push(`${f.name}: the file is empty.`);
+      if (f.size > MAX_FILE_BYTES) found.push(`${f.name}: file is too large (limit 1 MB).`);
+    });
+    if (found.length) return setProblems(found);
+
+    setBusy(true);
+    try {
+      const all: ImportRow[] = [];
+      const warnings: string[] = [];
+      for (const [i, file] of files.entries()) {
+        const account = accounts.find((a) => a.id === accountIds[i])!;
+        const { rows, errors } = await parseBankCsv(await file.text());
+        if (rows.length === 0) {
+          found.push(...(errors.length ? errors : ["No transactions found."]).map((m) => `${file.name}: ${m}`));
+          continue;
+        }
+        warnings.push(...errors.map((m) => `${file.name}: ${m}`));
+        for (const r of rows) {
+          all.push({ ...r, key: all.length, account_id: account.id, account_name: account.name });
+        }
+      }
+      if (found.length) return setProblems(found);
+      if (all.length > MAX_ROWS) {
+        return setProblems([`${all.length} transactions in total. Import at most ${MAX_ROWS} at a time.`]);
+      }
+      setProblems([]);
+      onParsed(all, warnings);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
-    <Dialog open={open} onClose={onClose} title="Import transactions">
-      <form onSubmit={submit}>
-        <p>
-          Choose a bank CSV file. Supported columns: Posted Date, Payee or Description, and either
-          Amount or Debit and Credit. Transactions you have already imported are skipped.
-        </p>
-        <div style={{ marginBottom: 12 }}>
-          Bank account:{" "}
-          <AccountSelect
-            accounts={accounts}
-            value={accountId}
-            onChange={setAccountId}
-            onCreated={onAccountsChanged}
-          />
-        </div>
-        <input name="file" type="file" accept=".csv,text/csv" required />
-        {problems.length > 0 && (
-          <ul style={{ color: "crimson", maxHeight: 120, overflow: "auto" }}>
-            {problems.slice(0, 10).map((p) => (
-              <li key={p}>{p}</li>
+    <form onSubmit={submit}>
+      <p>
+        Choose one or more bank CSV files and set the bank account for each. Supported columns:
+        Posted Date, Payee or Description, and either Amount or Debit and Credit. Transactions you
+        have already imported are skipped.
+      </p>
+      <input
+        type="file"
+        accept=".csv,text/csv"
+        multiple
+        required
+        onChange={(e) => {
+          const picked = Array.from(e.target.files ?? []);
+          setFiles(picked);
+          setAccountIds(picked.map(() => null));
+          setProblems([]);
+        }}
+      />
+      {files.length > 0 && (
+        <table style={{ marginTop: 12, borderCollapse: "collapse", width: "100%" }}>
+          <thead>
+            <tr style={{ textAlign: "left" }}>
+              <th>File</th>
+              <th>Bank account</th>
+            </tr>
+          </thead>
+          <tbody>
+            {files.map((f, i) => (
+              <tr key={`${f.name}-${i}`}>
+                <td style={{ paddingRight: 12 }}>{f.name}</td>
+                <td>
+                  <AccountSelect
+                    accounts={accounts}
+                    value={accountIds[i] ?? null}
+                    onChange={(id) => setAccountFor(i, id)}
+                    onCreated={onAccountsChanged}
+                  />
+                </td>
+              </tr>
             ))}
-            {problems.length > 10 && <li>…and {problems.length - 10} more</li>}
-          </ul>
-        )}
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 16 }}>
-          <button type="button" onClick={onClose}>Cancel</button>
-          <button type="submit">Upload</button>
-        </div>
-      </form>
-    </Dialog>
+          </tbody>
+        </table>
+      )}
+      {problems.length > 0 && (
+        <ul style={{ color: "crimson", maxHeight: 120, overflow: "auto" }}>
+          {problems.slice(0, 10).map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+          {problems.length > 10 && <li>…and {problems.length - 10} more</li>}
+        </ul>
+      )}
+      <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 16 }}>
+        <button type="button" onClick={onClose}>Cancel</button>
+        <button type="submit" disabled={busy}>{busy ? "Reading…" : "Upload"}</button>
+      </div>
+    </form>
   );
 }
 
 export function ReviewDialog({
   open,
-  account,
+  warnings,
   rows,
   categories,
   onChange,
@@ -96,7 +179,7 @@ export function ReviewDialog({
   onImported,
 }: {
   open: boolean;
-  account: Account | null;
+  warnings: string[];
   rows: ImportRow[];
   categories: Category[];
   onChange: (rows: ImportRow[]) => void;
@@ -146,8 +229,15 @@ export function ReviewDialog({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          account_id: account?.id,
-          transactions: rows.map(({ key: _key, ...t }) => t),
+          transactions: rows.map((r) => ({
+            date: r.date,
+            amount_cents: r.amount_cents,
+            description: r.description,
+            reference: r.reference,
+            category_id: r.category_id,
+            suspicious: r.suspicious,
+            account_id: r.account_id,
+          })),
         }),
       });
       if (!res.ok) {
@@ -166,9 +256,17 @@ export function ReviewDialog({
 
   return (
     <Dialog open={open} onClose={onClose} title={`Review ${rows.length} transactions`} width={900}>
-      <p style={{ margin: "0 0 8px" }}>
-        Bank account: <strong>{account?.name}</strong>
-      </p>
+      {warnings.length > 0 && (
+        <details style={{ marginBottom: 8, color: "#8a5a00" }}>
+          <summary>{warnings.length} rows could not be read and were left out</summary>
+          <ul style={{ maxHeight: 100, overflow: "auto" }}>
+            {warnings.slice(0, 20).map((w) => (
+              <li key={w}>{w}</li>
+            ))}
+            {warnings.length > 20 && <li>…and {warnings.length - 20} more</li>}
+          </ul>
+        </details>
+      )}
       <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
         <input
           value={newCategory}
@@ -192,6 +290,7 @@ export function ReviewDialog({
             <tr style={{ textAlign: "left", position: "sticky", top: 0, background: "white" }}>
               <th>Date</th>
               <th>Payee</th>
+              <th>Bank account</th>
               <th style={{ textAlign: "right" }}>Amount</th>
               <th>Category</th>
               <th>Suspicious</th>
@@ -202,6 +301,7 @@ export function ReviewDialog({
               <tr key={r.key} style={{ background: r.suspicious ? "#fff0f0" : undefined }}>
                 <td>{r.date}</td>
                 <td>{r.description}</td>
+                <td>{r.account_name}</td>
                 <td style={{ textAlign: "right" }}>{fmt(r.amount_cents)}</td>
                 <td>
                   <select
