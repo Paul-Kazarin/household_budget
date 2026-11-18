@@ -1,13 +1,20 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { type ImportRow } from "./csv";
+import { AccountSelect, type Account } from "./AccountSelect";
 import { TransactionsDialog, type Detail, type Kind } from "./TransactionsDialog";
 import { SummaryTable, monthLabel, type SummaryRow } from "./SummaryTable";
 import { ReviewDialog, UploadDialog, type Category, type ImportResult } from "./ImportDialogs";
 
 const fmt = (cents: number) => (cents / 100).toFixed(2);
 
+type Balance = { id: number; name: string; total_cents: number };
+
 export function App() {
   const [summary, setSummary] = useState<SummaryRow[]>([]);
+  const [balances, setBalances] = useState<Balance[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [manualAccountId, setManualAccountId] = useState<number | null>(null);
+  const [importAccount, setImportAccount] = useState<Account | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -16,9 +23,15 @@ export function App() {
   const [detail, setDetail] = useState<Detail | null>(null);
 
   const load = async () => {
-    const res = await fetch("/api/summary");
-    if (!res.ok) return setError("Failed to load summary");
-    setSummary(await res.json());
+    const [sum, bal] = await Promise.all([fetch("/api/summary"), fetch("/api/balances")]);
+    if (!sum.ok || !bal.ok) return setError("Failed to load data");
+    setSummary(await sum.json());
+    setBalances(await bal.json());
+  };
+
+  const loadAccounts = async () => {
+    const res = await fetch("/api/accounts");
+    if (res.ok) setAccounts(await res.json());
   };
 
   const loadCategories = async () => {
@@ -29,11 +42,13 @@ export function App() {
   useEffect(() => {
     load();
     loadCategories();
+    loadAccounts();
   }, []);
 
   const add = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
+    if (manualAccountId === null) return setError("Choose a bank account.");
     const f = new FormData(form);
     const res = await fetch("/api/transactions", {
       method: "POST",
@@ -43,6 +58,7 @@ export function App() {
         amount_cents: Math.round(Number(f.get("amount")) * 100),
         description: f.get("description"),
         category_id: f.get("category_id") ? Number(f.get("category_id")) : null,
+        account_id: manualAccountId,
       }),
     });
     if (!res.ok) return setError("Failed to add transaction");
@@ -77,16 +93,50 @@ export function App() {
     : "";
   const select = (kind: Kind) => (category: string | null, month: string) =>
     setDetail({ category, month, kind });
-  const balance = summary.reduce((sum, r) => sum + r.total_cents, 0);
+  const balance = balances.reduce((sum, b) => sum + b.total_cents, 0);
 
   return (
     <main style={{ maxWidth: 1100, margin: "2rem auto", fontFamily: "sans-serif" }}>
       <h1>Personal Budget</h1>
-      <p>Balance: <strong>{fmt(balance)}</strong></p>
+      <section style={{ marginBottom: 16 }}>
+        <h2>Balance</h2>
+        <table style={{ borderCollapse: "collapse" }}>
+          <thead>
+            <tr>
+              <th style={{ textAlign: "left", padding: "4px 16px 4px 0", borderBottom: "1px solid #999" }}>Bank account</th>
+              <th style={{ textAlign: "right", padding: "4px 0 4px 16px", borderBottom: "1px solid #999" }}>Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {balances.map((b) => (
+              <tr key={b.id}>
+                <td style={{ padding: "4px 16px 4px 0" }}>{b.name}</td>
+                <td style={{ padding: "4px 0 4px 16px", textAlign: "right", color: b.total_cents < 0 ? "#b00020" : undefined }}>
+                  {fmt(b.total_cents)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr style={{ fontWeight: "bold", borderTop: "2px solid #333" }}>
+              <td style={{ padding: "4px 16px 4px 0" }}>Total</td>
+              <td style={{ padding: "4px 0 4px 16px", textAlign: "right", color: balance < 0 ? "#b00020" : undefined }}>
+                {fmt(balance)}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </section>
       <div style={{ marginBottom: 16 }}>
         <button onClick={() => setStage("upload")}>Import transactions</button>
       </div>
-      <form onSubmit={add} style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+      <form onSubmit={add} style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
+        <AccountSelect
+          accounts={accounts}
+          value={manualAccountId}
+          onChange={setManualAccountId}
+          onCreated={loadAccounts}
+        />
         <input name="date" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} />
         <input name="amount" type="number" step="0.01" required placeholder="-12.50" />
         <input name="description" placeholder="Description" style={{ flex: 1 }} />
@@ -121,14 +171,18 @@ export function App() {
       />
       <UploadDialog
         open={stage === "upload"}
+        accounts={accounts}
+        onAccountsChanged={loadAccounts}
         onClose={closeImport}
-        onParsed={(r) => {
+        onParsed={(r, account) => {
           setRows(r);
+          setImportAccount(account);
           setStage("review");
         }}
       />
       <ReviewDialog
         open={stage === "review"}
+        account={importAccount}
         rows={rows}
         categories={categories}
         onChange={setRows}

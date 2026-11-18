@@ -77,6 +77,44 @@ app.delete("/api/categories/:id", async (c) => {
   return c.body(null, 204);
 });
 
+// Bank accounts
+app.get("/api/accounts", async (c) => {
+  const { results } = await c.env.DB.prepare(
+    "SELECT id, name FROM bank_accounts ORDER BY name"
+  ).all();
+  return c.json(results);
+});
+
+app.post("/api/accounts", async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const name = typeof body?.name === "string" ? body.name.trim() : "";
+  if (!name || name.length > 100) return c.json({ error: "Invalid name" }, 400);
+  try {
+    const row = await c.env.DB.prepare(
+      "INSERT INTO bank_accounts (name) VALUES (?) RETURNING id, name"
+    )
+      .bind(name)
+      .first();
+    return c.json(row, 201);
+  } catch {
+    return c.json({ error: "Bank account already exists" }, 409);
+  }
+});
+
+// Balance per bank account (sum of all its transactions)
+app.get("/api/balances", async (c) => {
+  const { results } = await c.env.DB.prepare(
+    `SELECT a.id, a.name, COALESCE(SUM(t.amount_cents), 0) AS total_cents
+     FROM bank_accounts a LEFT JOIN transactions t ON t.account_id = a.id
+     GROUP BY a.id, a.name
+     ORDER BY a.name`
+  ).all();
+  return c.json(results);
+});
+
+const accountExists = async (db: D1Database, id: number) =>
+  (await db.prepare("SELECT 1 FROM bank_accounts WHERE id = ?").bind(id).first()) !== null;
+
 // Transactions
 // Optional filters: ?month=YYYY-MM, ?category=<name> ("Uncategorized" matches no category),
 // ?kind=expense|income
@@ -110,10 +148,14 @@ app.post("/api/transactions", async (c) => {
     !b ||
     !isDate(b.date) ||
     !Number.isInteger(b.amount_cents) ||
+    !Number.isInteger(b.account_id) ||
     (b.description != null && typeof b.description !== "string") ||
     (b.category_id != null && !Number.isInteger(b.category_id))
   ) {
     return c.json({ error: "Invalid transaction" }, 400);
+  }
+  if (!(await accountExists(c.env.DB, b.account_id))) {
+    return c.json({ error: "Unknown account" }, 400);
   }
   if (b.category_id != null) {
     const exists = await c.env.DB.prepare("SELECT 1 FROM categories WHERE id = ?")
@@ -122,10 +164,17 @@ app.post("/api/transactions", async (c) => {
     if (!exists) return c.json({ error: "Unknown category" }, 400);
   }
   const row = await c.env.DB.prepare(
-    `INSERT INTO transactions (date, amount_cents, description, category_id)
-     VALUES (?, ?, ?, ?) RETURNING id, date, amount_cents, description, category_id`
+    `INSERT INTO transactions (date, amount_cents, description, category_id, account_id)
+     VALUES (?, ?, ?, ?, ?)
+     RETURNING id, date, amount_cents, description, category_id, account_id`
   )
-    .bind(b.date, b.amount_cents, (b.description ?? "").slice(0, 500), b.category_id ?? null)
+    .bind(
+      b.date,
+      b.amount_cents,
+      (b.description ?? "").slice(0, 500),
+      b.category_id ?? null,
+      b.account_id
+    )
     .first();
   return c.json(row, 201);
 });
@@ -223,6 +272,11 @@ app.post("/api/transactions/import", async (c) => {
     items.push(item);
   }
 
+  const accountId = body.account_id;
+  if (!Number.isInteger(accountId) || !(await accountExists(c.env.DB, accountId))) {
+    return c.json({ error: "Unknown account" }, 400);
+  }
+
   const { results: cats } = await c.env.DB.prepare("SELECT id FROM categories").all<{ id: number }>();
   const validIds = new Set(cats.map((r) => r.id));
   if (items.some((t) => t.category_id != null && !validIds.has(t.category_id))) {
@@ -231,12 +285,20 @@ app.post("/api/transactions/import", async (c) => {
 
   const stmt = c.env.DB.prepare(
     `INSERT OR IGNORE INTO transactions
-       (date, amount_cents, description, category_id, reference, suspicious)
-     VALUES (?, ?, ?, ?, ?, ?)`
+       (date, amount_cents, description, category_id, reference, suspicious, account_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
   );
   const results = await c.env.DB.batch(
     items.map((t) =>
-      stmt.bind(t.date, t.amount_cents, t.description, t.category_id, t.reference, t.suspicious ? 1 : 0)
+      stmt.bind(
+        t.date,
+        t.amount_cents,
+        t.description,
+        t.category_id,
+        t.reference,
+        t.suspicious ? 1 : 0,
+        accountId
+      )
     )
   );
   const inserted = items.filter((_, i) => (results[i].meta.changes ?? 0) > 0);

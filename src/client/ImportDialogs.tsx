@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Dialog } from "./Dialog";
+import { AccountSelect, type Account } from "./AccountSelect";
 import { parseBankCsv, type ImportRow } from "./csv";
 
 export type Category = { id: number; name: string };
@@ -23,24 +24,31 @@ const payeeKey = (description: string) => {
 
 export function UploadDialog({
   open,
+  accounts,
+  onAccountsChanged,
   onClose,
   onParsed,
 }: {
   open: boolean;
+  accounts: Account[];
+  onAccountsChanged: () => Promise<void> | void;
   onClose: () => void;
-  onParsed: (rows: ImportRow[]) => void;
+  onParsed: (rows: ImportRow[], account: Account) => void;
 }) {
   const [problems, setProblems] = useState<string[]>([]);
+  const [accountId, setAccountId] = useState<number | null>(null);
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const account = accounts.find((a) => a.id === accountId);
+    if (!account) return setProblems(["Choose a bank account."]);
     const file = new FormData(e.currentTarget).get("file");
     if (!(file instanceof File) || file.size === 0) return setProblems(["Choose a CSV file."]);
     if (file.size > MAX_FILE_BYTES) return setProblems(["File is too large (limit 1 MB)."]);
     const { rows, errors } = parseBankCsv(await file.text());
     if (rows.length === 0) return setProblems(errors.length ? errors : ["No transactions found."]);
     setProblems([]);
-    onParsed(rows);
+    onParsed(rows, account);
   };
 
   return (
@@ -50,6 +58,15 @@ export function UploadDialog({
           Choose a bank CSV file with the columns Posted Date, Payee and Amount. Reference Number
           is used to skip transactions you have already imported.
         </p>
+        <div style={{ marginBottom: 12 }}>
+          Bank account:{" "}
+          <AccountSelect
+            accounts={accounts}
+            value={accountId}
+            onChange={setAccountId}
+            onCreated={onAccountsChanged}
+          />
+        </div>
         <input name="file" type="file" accept=".csv,text/csv" required />
         {problems.length > 0 && (
           <ul style={{ color: "crimson", maxHeight: 120, overflow: "auto" }}>
@@ -70,6 +87,7 @@ export function UploadDialog({
 
 export function ReviewDialog({
   open,
+  account,
   rows,
   categories,
   onChange,
@@ -78,6 +96,7 @@ export function ReviewDialog({
   onImported,
 }: {
   open: boolean;
+  account: Account | null;
   rows: ImportRow[];
   categories: Category[];
   onChange: (rows: ImportRow[]) => void;
@@ -127,6 +146,7 @@ export function ReviewDialog({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          account_id: account?.id,
           transactions: rows.map(({ key: _key, ...t }) => t),
         }),
       });
@@ -146,6 +166,9 @@ export function ReviewDialog({
 
   return (
     <Dialog open={open} onClose={onClose} title={`Review ${rows.length} transactions`} width={900}>
+      <p style={{ margin: "0 0 8px" }}>
+        Bank account: <strong>{account?.name}</strong>
+      </p>
       <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
         <input
           value={newCategory}

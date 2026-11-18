@@ -55,6 +55,24 @@ Deletes a category. Transactions that used it keep existing, and their `category
 
 Response: `204` with no body. Returns `204` even if the id does not exist.
 
+## Bank accounts
+
+Bank account object: `{ "id": number, "name": string }`
+
+### `GET /api/accounts`
+Returns all bank accounts sorted by name.
+
+### `POST /api/accounts`
+Request: `{ "name": "Chase" }` (1 to 100 characters, unique).
+
+Responses: `201` with the created account, `400` for an invalid name, `409` `{ "error": "Bank account already exists" }`.
+
+### `GET /api/balances`
+Returns the sum of all transactions per bank account, including accounts with no transactions.
+```json
+[{ "id": 1, "name": "Bank of America", "total_cents": 8590 }]
+```
+
 ## Transactions
 
 Transaction object:
@@ -66,6 +84,7 @@ Transaction object:
 | `amount_cents` | integer | Negative is an expense, positive is income |
 | `description` | string | Up to 500 characters |
 | `category_id` | integer or null | |
+| `account_id` | integer | Required when creating. Must be an existing bank account. |
 | `suspicious` | 0 or 1 | Returned by `GET`. Set by import. |
 
 ### `GET /api/transactions`
@@ -99,9 +118,11 @@ Request:
   "date": "2025-01-02",
   "amount_cents": -1250,
   "description": "Lunch",
-  "category_id": 1
+  "category_id": 1,
+  "account_id": 1
 }
 ```
+- `account_id`: required, an existing bank account id.
 - `date`: required, format `YYYY-MM-DD`.
 - `amount_cents`: required, integer.
 - `description`: optional string, truncated to 500 characters.
@@ -109,7 +130,7 @@ Request:
 
 Responses:
 - `201`: the created transaction (without the `category` name field).
-- `400`: `{ "error": "Invalid transaction" }`, or `{ "error": "Unknown category" }` when `category_id` does not exist.
+- `400`: `{ "error": "Invalid transaction" }`, `{ "error": "Unknown category" }` when `category_id` does not exist, or `{ "error": "Unknown account" }` when `account_id` does not exist.
 
 ### `GET /api/summary`
 Returns the sum of all transactions per category, month and kind. `kind` is `expense` for negative amounts and `income` for zero or positive amounts, so a category with both has two rows per month. Transactions without a category are grouped as `Uncategorized`. Only combinations that have transactions are returned.
@@ -125,9 +146,12 @@ Response `200`:
 ### `POST /api/transactions/import`
 Saves up to 500 reviewed transactions in one call. Rows whose `reference` already exists in the database are skipped, so importing the same file twice is safe. Transactions flagged `suspicious` that were newly saved are emailed to `SUSPICIOUS_EMAIL_TO`. The transactions are saved before the email is attempted, so an email failure does not lose data.
 
+All rows are saved to the one bank account given in `account_id`.
+
 Request:
 ```json
 {
+  "account_id": 1,
   "transactions": [
     {
       "date": "2026-11-17",
@@ -150,7 +174,7 @@ Responses:
   { "imported": 2, "skipped_duplicates": 0, "suspicious": 1,
     "email_sent": false, "email_note": "Email is not configured" }
   ```
-- `400`: `{ "error": "..." }` for an empty or oversized list, an invalid row, or an unknown category.
+- `400`: `{ "error": "..." }` for an empty or oversized list, an invalid row, an unknown category, or an unknown account.
 
 ### `DELETE /api/transactions/:id`
 Deletes a transaction.
@@ -162,5 +186,5 @@ Response: `204` with no body. Returns `204` even if the id does not exist.
 ```
 curl -X POST http://localhost:8787/api/transactions \
   -H 'content-type: application/json' \
-  -d '{"date":"2025-01-02","amount_cents":-1250,"description":"Lunch"}'
+  -d '{"date":"2025-01-02","amount_cents":-1250,"description":"Lunch","account_id":1}'
 ```
