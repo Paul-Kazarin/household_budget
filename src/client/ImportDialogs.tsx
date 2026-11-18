@@ -13,6 +13,7 @@ export type ImportResult = {
 
 const MAX_FILE_BYTES = 1_000_000;
 const fmt = (cents: number) => (cents / 100).toFixed(2);
+const payeeKey = (description: string) => description.trim().replace(/\s+/g, " ").toUpperCase();
 
 export function UploadDialog({
   open,
@@ -81,9 +82,21 @@ export function ReviewDialog({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [newCategory, setNewCategory] = useState("");
+  const [applyToSamePayee, setApplyToSamePayee] = useState(true);
 
   const update = (key: number, patch: Partial<ImportRow>) =>
     onChange(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+
+  const setCategory = (row: ImportRow, category_id: number | null) => {
+    const key = payeeKey(row.description);
+    onChange(
+      rows.map((r) =>
+        r.key === row.key || (applyToSamePayee && payeeKey(r.description) === key)
+          ? { ...r, category_id }
+          : r
+      )
+    );
+  };
 
   const addCategory = async () => {
     const name = newCategory.trim();
@@ -136,6 +149,14 @@ export function ReviewDialog({
         />
         <button type="button" onClick={addCategory}>Add category</button>
       </div>
+      <label style={{ display: "block", marginBottom: 8 }}>
+        <input
+          type="checkbox"
+          checked={applyToSamePayee}
+          onChange={(e) => setApplyToSamePayee(e.target.checked)}
+        />{" "}
+        Apply a category to all rows with the same payee
+      </label>
       <div style={{ maxHeight: "55vh", overflow: "auto" }}>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
@@ -156,9 +177,7 @@ export function ReviewDialog({
                 <td>
                   <select
                     value={r.category_id ?? ""}
-                    onChange={(e) =>
-                      update(r.key, { category_id: e.target.value ? Number(e.target.value) : null })
-                    }
+                    onChange={(e) => setCategory(r, e.target.value ? Number(e.target.value) : null)}
                   >
                     <option value="">Uncategorized</option>
                     {categories.map((c) => (
