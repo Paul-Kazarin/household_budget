@@ -10,7 +10,8 @@ type Tx = {
   suspicious: number;
 };
 
-export type Detail = { category: string | null; month: string };
+export type Kind = "expense" | "income";
+export type Detail = { category: string | null; month: string; kind: Kind };
 
 const fmt = (cents: number) => (cents / 100).toFixed(2);
 
@@ -30,7 +31,7 @@ export function TransactionsDialog({
 
   const load = useCallback(async () => {
     if (!detail) return;
-    const q = new URLSearchParams({ month: detail.month });
+    const q = new URLSearchParams({ month: detail.month, kind: detail.kind });
     if (detail.category) q.set("category", detail.category);
     const res = await fetch(`/api/transactions?${q}`);
     if (!res.ok) return setError("Failed to load transactions");

@@ -74,6 +74,7 @@ Returns up to 500 transactions, newest first (by date, then id). Each item also 
 Optional query parameters:
 - `month`: `YYYY-MM`. Returns `400` if malformed.
 - `category`: a category name, or `Uncategorized` for transactions without one.
+- `kind`: `expense` (negative amounts) or `income` (zero or positive). Returns `400` otherwise.
 
 Response `200`:
 ```json
@@ -111,13 +112,13 @@ Responses:
 - `400`: `{ "error": "Invalid transaction" }`
 
 ### `GET /api/summary`
-Returns the sum of all transactions per category and month. Transactions without a category are grouped as `Uncategorized`. Only combinations that have transactions are returned.
+Returns the sum of all transactions per category, month and kind. `kind` is `expense` for negative amounts and `income` for zero or positive amounts, so a category with both has two rows per month. Transactions without a category are grouped as `Uncategorized`. Only combinations that have transactions are returned.
 
 Response `200`:
 ```json
 [
-  { "category": "Dining", "month": "2026-11", "total_cents": -1250 },
-  { "category": "Uncategorized", "month": "2026-11", "total_cents": 5000 }
+  { "category": "Dining", "month": "2026-11", "kind": "expense", "total_cents": -1250 },
+  { "category": "Uncategorized", "month": "2026-11", "kind": "income", "total_cents": 5000 }
 ]
 ```
 

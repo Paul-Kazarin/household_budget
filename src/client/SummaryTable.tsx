@@ -1,0 +1,121 @@
+import type { CSSProperties } from "react";
+
+export type SummaryRow = {
+  category: string;
+  month: string;
+  kind: "expense" | "income";
+  total_cents: number;
+};
+
+const UNCATEGORIZED = "Uncategorized";
+export const monthLabel = (m: string) =>
+  new Date(`${m}-01T00:00:00Z`).toLocaleDateString(undefined, {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+const fmt = (cents: number) => (cents / 100).toFixed(2);
+
+const linkButton: CSSProperties = {
+  background: "none",
+  border: "none",
+  padding: 0,
+  font: "inherit",
+  color: "inherit",
+  cursor: "pointer",
+  textDecoration: "underline dotted",
+};
+const th = (align: "left" | "right"): CSSProperties => ({
+  textAlign: align,
+  padding: "6px 10px",
+  borderBottom: "1px solid #999",
+  whiteSpace: "nowrap",
+});
+const td = (align: "left" | "right", value?: number): CSSProperties => ({
+  textAlign: align,
+  padding: "4px 10px",
+  borderBottom: "1px solid #eee",
+  whiteSpace: "nowrap",
+  color: value !== undefined && value < 0 ? "#b00020" : undefined,
+});
+
+export function SummaryTable({
+  title,
+  rows,
+  months,
+  onSelect,
+}: {
+  title: string;
+  rows: SummaryRow[];
+  months: string[];
+  onSelect: (category: string | null, month: string) => void;
+}) {
+  const names = [...new Set(rows.map((r) => r.category))].sort((a, b) =>
+    a === UNCATEGORIZED ? 1 : b === UNCATEGORIZED ? -1 : a.localeCompare(b)
+  );
+  const cell = new Map(rows.map((r) => [`${r.category}|${r.month}`, r.total_cents]));
+  const monthTotal = (m: string) =>
+    rows.filter((r) => r.month === m).reduce((sum, r) => sum + r.total_cents, 0);
+
+  return (
+    <section style={{ marginBottom: 32 }}>
+      <h2>{title}</h2>
+      {rows.length === 0 ? (
+        <p>No {title.toLowerCase()} yet.</p>
+      ) : (
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ borderCollapse: "collapse", width: "100%" }}>
+            <thead>
+              <tr>
+                <th style={th("left")}>Category</th>
+                {months.map((m) => (
+                  <th key={m} style={th("right")}>{monthLabel(m)}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {names.map((name) => (
+                <tr key={name}>
+                  <td style={td("left")}>{name}</td>
+                  {months.map((m) => {
+                    const v = cell.get(`${name}|${m}`);
+                    return (
+                      <td key={m} style={td("right", v)}>
+                        {v !== undefined && (
+                          <button style={linkButton} title="Show transactions" onClick={() => onSelect(name, m)}>
+                            {fmt(v)}
+                          </button>
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr style={{ fontWeight: "bold", borderTop: "2px solid #333" }}>
+                <td style={td("left")}>Total</td>
+                {months.map((m) => {
+                  const hasData = rows.some((r) => r.month === m);
+                  return (
+                    <td key={m} style={td("right", monthTotal(m))}>
+                      {hasData && (
+                        <button
+                          style={linkButton}
+                          title="Show all transactions for the month"
+                          onClick={() => onSelect(null, m)}
+                        >
+                          {fmt(monthTotal(m))}
+                        </button>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}

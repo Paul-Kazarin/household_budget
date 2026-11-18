@@ -78,10 +78,15 @@ app.delete("/api/categories/:id", async (c) => {
 });
 
 // Transactions
-// Optional filters: ?month=YYYY-MM and ?category=<name> ("Uncategorized" matches no category)
+// Optional filters: ?month=YYYY-MM, ?category=<name> ("Uncategorized" matches no category),
+// ?kind=expense|income
 app.get("/api/transactions", async (c) => {
   const month = c.req.query("month") ?? null;
   const category = c.req.query("category") ?? null;
+  const kind = c.req.query("kind") ?? null;
+  if (kind !== null && kind !== "expense" && kind !== "income") {
+    return c.json({ error: "Invalid kind" }, 400);
+  }
   if (month !== null && !/^\d{4}-\d{2}$/.test(month)) {
     return c.json({ error: "Invalid month" }, 400);
   }
@@ -91,9 +96,10 @@ app.get("/api/transactions", async (c) => {
      FROM transactions t LEFT JOIN categories c ON c.id = t.category_id
      WHERE (?1 IS NULL OR substr(t.date, 1, 7) = ?1)
        AND (?2 IS NULL OR COALESCE(c.name, 'Uncategorized') = ?2)
+       AND (?3 IS NULL OR (CASE WHEN t.amount_cents < 0 THEN 'expense' ELSE 'income' END) = ?3)
      ORDER BY t.date DESC, t.id DESC LIMIT 500`
   )
-    .bind(month, category)
+    .bind(month, category, kind)
     .all();
   return c.json(results);
 });
@@ -118,14 +124,15 @@ app.post("/api/transactions", async (c) => {
   return c.json(row, 201);
 });
 
-// Totals per category and month (all transactions, no row limit)
+// Totals per category, month and kind: expense (negative) or income (zero or positive)
 app.get("/api/summary", async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT COALESCE(c.name, 'Uncategorized') AS category,
             substr(t.date, 1, 7) AS month,
+            CASE WHEN t.amount_cents < 0 THEN 'expense' ELSE 'income' END AS kind,
             SUM(t.amount_cents) AS total_cents
      FROM transactions t LEFT JOIN categories c ON c.id = t.category_id
-     GROUP BY category, month
+     GROUP BY category, month, kind
      ORDER BY month, category`
   ).all();
   return c.json(results);
