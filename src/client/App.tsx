@@ -42,6 +42,7 @@ export function App() {
         date: f.get("date"),
         amount_cents: Math.round(Number(f.get("amount")) * 100),
         description: f.get("description"),
+        category_id: f.get("category_id") ? Number(f.get("category_id")) : null,
       }),
     });
     if (!res.ok) return setError("Failed to add transaction");
@@ -89,6 +90,12 @@ export function App() {
         <input name="date" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} />
         <input name="amount" type="number" step="0.01" required placeholder="-12.50" />
         <input name="description" placeholder="Description" style={{ flex: 1 }} />
+        <select name="category_id" defaultValue="">
+          <option value="">Uncategorized</option>
+          {categories.map((c) => (
+            <option key={c.id} value={c.id}>{c.name}</option>
+          ))}
+        </select>
         <button>Add</button>
       </form>
       {notice && <p style={{ background: "#eef7ee", padding: 8 }}>{notice}</p>}

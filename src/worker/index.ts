@@ -115,6 +115,12 @@ app.post("/api/transactions", async (c) => {
   ) {
     return c.json({ error: "Invalid transaction" }, 400);
   }
+  if (b.category_id != null) {
+    const exists = await c.env.DB.prepare("SELECT 1 FROM categories WHERE id = ?")
+      .bind(b.category_id)
+      .first();
+    if (!exists) return c.json({ error: "Unknown category" }, 400);
+  }
   const row = await c.env.DB.prepare(
     `INSERT INTO transactions (date, amount_cents, description, category_id)
      VALUES (?, ?, ?, ?) RETURNING id, date, amount_cents, description, category_id`

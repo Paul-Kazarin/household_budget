@@ -109,7 +109,7 @@ Request:
 
 Responses:
 - `201`: the created transaction (without the `category` name field).
-- `400`: `{ "error": "Invalid transaction" }`
+- `400`: `{ "error": "Invalid transaction" }`, or `{ "error": "Unknown category" }` when `category_id` does not exist.
 
 ### `GET /api/summary`
 Returns the sum of all transactions per category, month and kind. `kind` is `expense` for negative amounts and `income` for zero or positive amounts, so a category with both has two rows per month. Transactions without a category are grouped as `Uncategorized`. Only combinations that have transactions are returned.
