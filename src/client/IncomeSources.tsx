@@ -1,3 +1,4 @@
+import { estimatedMonthlyTotalCents } from "./income";
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
 
 type Source = {
@@ -200,8 +201,25 @@ export function IncomeSources() {
               )
             )}
           </tbody>
+          {sources.length > 0 && (
+            <tfoot>
+              <tr style={{ fontWeight: "bold" }}>
+                <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={3}>Estimated monthly total</td>
+                <td style={{ ...tdNoWrap, textAlign: "right", borderTop: "2px solid #333" }}>
+                  {fmt(estimatedMonthlyTotalCents(sources))}
+                </td>
+                <td style={{ ...td, borderTop: "2px solid #333" }} />
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
+      {sources.length > 0 && (
+        <p style={{ fontSize: 13, margin: "8px 0 0" }}>
+          Monthly equivalents: weekly × 52 ÷ 12, every 2 weeks × 26 ÷ 12, twice a month × 2,
+          quarterly ÷ 3, yearly ÷ 12.
+        </p>
+      )}
 
       <h3>Add income</h3>
       <form onSubmit={add} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>

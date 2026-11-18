@@ -1,0 +1,19 @@
+// Payments per month for each frequency (averaged over a year).
+const PER_MONTH: Record<string, number> = {
+  weekly: 52 / 12,
+  biweekly: 26 / 12,
+  semimonthly: 2,
+  monthly: 1,
+  quarterly: 1 / 3,
+  yearly: 1 / 12,
+};
+
+/** Monthly equivalent of an amount in cents, unrounded. Unknown frequencies count as 0. */
+export function monthlyEquivalentCents(amountCents: number, frequency: string): number {
+  return amountCents * (PER_MONTH[frequency] ?? 0);
+}
+
+/** Estimated monthly total in cents, rounded once after summing. */
+export function estimatedMonthlyTotalCents(sources: { amount_cents: number; frequency: string }[]): number {
+  return Math.round(sources.reduce((sum, s) => sum + monthlyEquivalentCents(s.amount_cents, s.frequency), 0));
+}
