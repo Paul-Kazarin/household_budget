@@ -9,9 +9,9 @@
   },
   "vars": {
     // Cloudflare Zero Trust > Settings > Custom Pages shows your team domain
-    "ACCESS_TEAM_DOMAIN": "YOUR_TEAM.cloudflareaccess.com",
+    "ACCESS_TEAM_DOMAIN": "rapid-union-feff.cloudflareaccess.com",
     // Zero Trust > Access > Applications > your app > Application Audience (AUD) Tag
-    "ACCESS_AUD": "YOUR_AUD_TAG"
+    "ACCESS_AUD": "409da38713be710ed96a87586fff2eabb98fb6b469457817fa8af686e638ecef"
   },
   "d1_databases": [
     {
