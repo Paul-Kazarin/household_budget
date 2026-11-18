@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { AccountSelect, type Account } from "./AccountSelect";
-import { isUnpaidThisMonth } from "./payments";
+import { isDueNow } from "./payments";
 
 type Payment = {
   id: number;
@@ -231,7 +231,7 @@ export function MonthlyPayments({
                   </td>
                 </tr>
               ) : (
-                <tr key={p.id} style={{ background: isUnpaidThisMonth(p, today) ? UNPAID_BG : undefined }}>
+                <tr key={p.id} style={{ background: isDueNow(p, today) ? UNPAID_BG : undefined }}>
                   <td style={td}>{p.account}</td>
                   <td style={td}>{p.where_to}</td>
                   <td style={td}>{p.what_for}</td>
@@ -264,10 +264,10 @@ export function MonthlyPayments({
           )}
         </table>
       </div>
-      {payments.some((p) => isUnpaidThisMonth(p, today)) && (
+      {payments.some((p) => isDueNow(p, today)) && (
         <p style={{ fontSize: 13, margin: "8px 0 0" }}>
-          <span style={{ background: UNPAID_BG, padding: "1px 6px" }}>Highlighted</span> = due this
-          month and no payment recorded yet.
+          <span style={{ background: UNPAID_BG, padding: "1px 6px" }}>Highlighted</span> = due today,
+          or its day has passed and the last payment date is before this month.
         </p>
       )}
 

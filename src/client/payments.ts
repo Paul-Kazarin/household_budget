@@ -3,15 +3,20 @@ export type DuePayment = { day_of_month: number; last_payment_date: string | nul
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /**
- * True when the payment is due this month (today is on or after its day, with the day
- * capped to the month's length) and no payment is recorded in the current month.
+ * Whether to highlight a payment as due.
+ * - With a last payment date: due when today has reached its day of the month (day capped to the
+ *   month's length) and the last payment is before this month, i.e. a tracked payment was missed.
+ * - Without a last payment date: only on the due day itself. Once the day has passed, the row is
+ *   no longer flagged, because there is no payment history to say it was missed.
  */
-export function isUnpaidThisMonth(p: DuePayment, today: Date): boolean {
+export function isDueNow(p: DuePayment, today: Date): boolean {
   const year = today.getFullYear();
   const month = today.getMonth(); // 0-based
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const dueDay = Math.min(p.day_of_month, daysInMonth);
+
+  if (p.last_payment_date === null) return today.getDate() === dueDay;
+
   if (today.getDate() < dueDay) return false;
-  const monthStart = `${year}-${pad(month + 1)}-01`;
-  return p.last_payment_date === null || p.last_payment_date < monthStart;
+  return p.last_payment_date < `${year}-${pad(month + 1)}-01`;
 }
