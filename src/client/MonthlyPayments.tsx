@@ -32,12 +32,12 @@ const AHEAD_BG = "#ffc0cb"; // pink: day of month is today or still ahead
 const BEHIND_BG = "#c8f0c8"; // green: day of month has passed
 const th: CSSProperties = {
   textAlign: "left",
-  padding: "6px 6px",
+  padding: "6px 4px",
   borderBottom: "1px solid #999",
   verticalAlign: "bottom",
 };
 // Text columns may wrap; numbers, dates and buttons stay on one line.
-const td: CSSProperties = { padding: "4px 6px", borderBottom: "1px solid #eee", verticalAlign: "top" };
+const td: CSSProperties = { padding: "4px 4px", borderBottom: "1px solid #eee", verticalAlign: "top" };
 const tdNoWrap: CSSProperties = { ...td, whiteSpace: "nowrap" };
 
 export function MonthlyPayments({
@@ -159,7 +159,16 @@ export function MonthlyPayments({
   const total = payments.reduce((sum, p) => sum + p.amount_cents, 0);
 
   return (
-    <section>
+    <section
+      aria-label="Monthly payments"
+      style={{
+        background: "#fff",
+        border: "1px solid #d0d4da",
+        borderRadius: 8,
+        boxShadow: "0 1px 3px rgba(0,0,0,0.08)",
+        padding: 12,
+      }}
+    >
       <h2 style={{ marginTop: 0 }}>Monthly payments</h2>
       {error && <p style={{ color: "crimson" }}>{error}</p>}
       <div style={{ overflowX: "auto" }}>

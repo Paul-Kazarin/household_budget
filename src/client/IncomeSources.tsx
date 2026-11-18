@@ -34,11 +34,11 @@ const frequencyLabel = (v: string) => FREQUENCIES.find((f) => f.value === v)?.la
 const fmt = (cents: number) => (cents / 100).toFixed(2);
 const th: CSSProperties = {
   textAlign: "left",
-  padding: "6px 6px",
+  padding: "6px 4px",
   borderBottom: "1px solid #999",
   verticalAlign: "bottom",
 };
-const td: CSSProperties = { padding: "4px 6px", borderBottom: "1px solid #eee", verticalAlign: "top" };
+const td: CSSProperties = { padding: "4px 4px", borderBottom: "1px solid #eee", verticalAlign: "top" };
 const tdNoWrap: CSSProperties = { ...td, whiteSpace: "nowrap" };
 
 function FrequencySelect({
@@ -154,7 +154,16 @@ export function IncomeSources({
   };
 
   return (
-    <section style={{ marginTop: 32 }}>
+    <section
+      aria-label="Income"
+      style={{
+        background: "#fff",
+        border: "1px solid #d0d4da",
+        borderRadius: 8,
+        boxShadow: "0 1px 3px rgba(0,0,0,0.08)",
+        padding: 12,
+      }}
+    >
       <h2 style={{ marginTop: 0 }}>Income</h2>
       {error && <p style={{ color: "crimson" }}>{error}</p>}
       <div style={{ overflowX: "auto" }}>

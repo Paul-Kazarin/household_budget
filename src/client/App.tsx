@@ -140,7 +140,17 @@ export function App() {
       />
 
       </div>
-      <div style={{ minWidth: 0, padding: "1.5rem" }}>
+      <div
+        style={{
+          minWidth: 0,
+          padding: "1rem",
+          background: "#f3f4f6",
+          display: "flex",
+          flexDirection: "column",
+          gap: 24,
+          alignItems: "stretch",
+        }}
+      >
         <MonthlyPayments
           accounts={accounts}
           onAccountsChanged={loadAccounts}
