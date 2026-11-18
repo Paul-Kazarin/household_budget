@@ -435,4 +435,74 @@ app.delete("/api/monthly-payments/:id", async (c) => {
   return c.body(null, 204);
 });
 
+// Expected income (who gets paid, by whom, how often)
+const FREQUENCIES = ["weekly", "biweekly", "semimonthly", "monthly", "quarterly", "yearly"];
+
+const text = (max: number) => (v: unknown) =>
+  typeof v === "string" && v.trim() !== "" && v.trim().length <= max ? v.trim() : undefined;
+
+// Field name -> validator returning the cleaned value, or undefined when invalid.
+const INCOME_FIELDS: Record<string, (v: unknown) => string | number | undefined> = {
+  who: text(100),
+  where_from: text(200),
+  frequency: (v) => (typeof v === "string" && FREQUENCIES.includes(v) ? v : undefined),
+  amount_cents: (v) => (Number.isInteger(v) && (v as number) > 0 ? (v as number) : undefined),
+};
+
+// Returns the validated fields, or null if invalid. With requireAll=false only the sent fields are checked.
+function parseIncome(b: any, requireAll: boolean): Record<string, string | number> | null {
+  if (!b || typeof b !== "object") return null;
+  const out: Record<string, string | number> = {};
+  for (const [key, validate] of Object.entries(INCOME_FIELDS)) {
+    if (!(key in b)) {
+      if (requireAll) return null;
+      continue;
+    }
+    const v = validate(b[key]);
+    if (v === undefined) return null;
+    out[key] = v;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+app.get("/api/income-sources", async (c) => {
+  const { results } = await c.env.DB.prepare(
+    "SELECT id, who, where_from, frequency, amount_cents FROM income_sources ORDER BY who, where_from, id"
+  ).all();
+  return c.json(results);
+});
+
+app.post("/api/income-sources", async (c) => {
+  const f = parseIncome(await c.req.json().catch(() => null), true);
+  if (!f) return c.json({ error: "Invalid income source" }, 400);
+  const row = await c.env.DB.prepare(
+    `INSERT INTO income_sources (who, where_from, frequency, amount_cents)
+     VALUES (?, ?, ?, ?) RETURNING id, who, where_from, frequency, amount_cents`
+  )
+    .bind(f.who, f.where_from, f.frequency, f.amount_cents)
+    .first();
+  return c.json(row, 201);
+});
+
+// Partial update: send only the fields to change.
+app.patch("/api/income-sources/:id", async (c) => {
+  const f = parseIncome(await c.req.json().catch(() => null), false);
+  if (!f) return c.json({ error: "Invalid income source" }, 400);
+  const keys = Object.keys(f); // fixed whitelist from INCOME_FIELDS, safe to interpolate
+  const res = await c.env.DB.prepare(
+    `UPDATE income_sources SET ${keys.map((k) => `${k} = ?`).join(", ")} WHERE id = ?`
+  )
+    .bind(...keys.map((k) => f[k]), Number(c.req.param("id")))
+    .run();
+  if (!res.meta.changes) return c.json({ error: "Not found" }, 404);
+  return c.body(null, 204);
+});
+
+app.delete("/api/income-sources/:id", async (c) => {
+  await c.env.DB.prepare("DELETE FROM income_sources WHERE id = ?")
+    .bind(Number(c.req.param("id")))
+    .run();
+  return c.body(null, 204);
+});
+
 export default app;

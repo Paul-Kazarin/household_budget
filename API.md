@@ -215,6 +215,34 @@ Responses: `204`, `400` for an invalid field or no fields (`{ "error": "Invalid 
 ### `DELETE /api/monthly-payments/:id`
 Response: `204` with no body. Returns `204` even if the id does not exist.
 
+## Income sources
+
+Expected income, shown in the "Income" table on the right of the page. This is separate from income transactions.
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | integer | |
+| `who` | string | 1 to 100 characters |
+| `where_from` | string | 1 to 200 characters |
+| `frequency` | string | `weekly`, `biweekly`, `semimonthly`, `monthly`, `quarterly` or `yearly` |
+| `amount_cents` | integer | Greater than 0 |
+
+### `GET /api/income-sources`
+Returns all income sources ordered by `who`, then `where_from`.
+
+### `POST /api/income-sources`
+Creates an income source. All four fields are required.
+
+Responses: `201` with the created record, `400` `{ "error": "Invalid income source" }`.
+
+### `PATCH /api/income-sources/:id`
+Partial update. Send only the fields to change, using the same rules as `POST`.
+
+Responses: `204`, `400` for an invalid field or no recognized fields, `404` if the id does not exist.
+
+### `DELETE /api/income-sources/:id`
+Response: `204` with no body. Returns `204` even if the id does not exist.
+
 ## Example
 
 ```

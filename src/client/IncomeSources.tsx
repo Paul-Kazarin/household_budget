@@ -1,0 +1,216 @@
+import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
+
+type Source = {
+  id: number;
+  who: string;
+  where_from: string;
+  frequency: string;
+  amount_cents: number;
+};
+
+type Draft = { who: string; where_from: string; frequency: string; amount: string };
+
+const FREQUENCIES: { value: string; label: string }[] = [
+  { value: "weekly", label: "Weekly" },
+  { value: "biweekly", label: "Every 2 weeks" },
+  { value: "semimonthly", label: "Twice a month" },
+  { value: "monthly", label: "Monthly" },
+  { value: "quarterly", label: "Quarterly" },
+  { value: "yearly", label: "Yearly" },
+];
+const frequencyLabel = (v: string) => FREQUENCIES.find((f) => f.value === v)?.label ?? v;
+
+const fmt = (cents: number) => (cents / 100).toFixed(2);
+const th: CSSProperties = {
+  textAlign: "left",
+  padding: "6px 6px",
+  borderBottom: "1px solid #999",
+  verticalAlign: "bottom",
+};
+const td: CSSProperties = { padding: "4px 6px", borderBottom: "1px solid #eee", verticalAlign: "top" };
+const tdNoWrap: CSSProperties = { ...td, whiteSpace: "nowrap" };
+
+function FrequencySelect({
+  value,
+  onChange,
+  name,
+}: {
+  value?: string;
+  onChange?: (v: string) => void;
+  name?: string;
+}) {
+  return (
+    <select
+      aria-label="Frequency"
+      name={name}
+      value={value}
+      defaultValue={value === undefined ? "monthly" : undefined}
+      onChange={onChange ? (e) => onChange(e.target.value) : undefined}
+    >
+      {FREQUENCIES.map((f) => (
+        <option key={f.value} value={f.value}>{f.label}</option>
+      ))}
+    </select>
+  );
+}
+
+export function IncomeSources() {
+  const [sources, setSources] = useState<Source[]>([]);
+  const [error, setError] = useState("");
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+
+  const load = useCallback(async () => {
+    const res = await fetch("/api/income-sources");
+    if (!res.ok) return setError("Failed to load income");
+    setSources(await res.json());
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const add = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const f = new FormData(form);
+    const res = await fetch("/api/income-sources", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        who: f.get("who"),
+        where_from: f.get("where_from"),
+        frequency: f.get("frequency"),
+        amount_cents: Math.round(Number(f.get("amount")) * 100),
+      }),
+    });
+    if (!res.ok) return setError("Could not add the income. Check the fields and try again.");
+    setError("");
+    form.reset();
+    load();
+  };
+
+  const startEdit = (s: Source) => {
+    setEditingId(s.id);
+    setError("");
+    setDraft({ who: s.who, where_from: s.where_from, frequency: s.frequency, amount: fmt(s.amount_cents) });
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setDraft(null);
+  };
+
+  const saveEdit = async () => {
+    if (editingId === null || !draft) return;
+    const res = await fetch(`/api/income-sources/${editingId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        who: draft.who,
+        where_from: draft.where_from,
+        frequency: draft.frequency,
+        amount_cents: Math.round(Number(draft.amount) * 100),
+      }),
+    });
+    if (!res.ok) return setError("Could not save. Check the fields and try again.");
+    setError("");
+    cancelEdit();
+    load();
+  };
+
+  const remove = async (s: Source) => {
+    if (!window.confirm(`Delete the income from "${s.where_from}" for ${s.who} (${fmt(s.amount_cents)})?`)) return;
+    const res = await fetch(`/api/income-sources/${s.id}`, { method: "DELETE" });
+    if (!res.ok) return setError("Could not delete the income.");
+    load();
+  };
+
+  return (
+    <section style={{ marginTop: 32 }}>
+      <h2 style={{ marginTop: 0 }}>Income</h2>
+      {error && <p style={{ color: "crimson" }}>{error}</p>}
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ borderCollapse: "collapse", width: "100%" }}>
+          <thead>
+            <tr>
+              <th style={th}>Who</th>
+              <th style={th}>Where from</th>
+              <th style={th}>Frequency</th>
+              <th style={{ ...th, textAlign: "right" }}>Amount</th>
+              <th style={th} />
+            </tr>
+          </thead>
+          <tbody>
+            {sources.length === 0 && (
+              <tr>
+                <td style={td} colSpan={5}>No income yet.</td>
+              </tr>
+            )}
+            {sources.map((s) =>
+              editingId === s.id && draft ? (
+                <tr key={s.id} style={{ background: "#eef4ff" }}>
+                  <td style={td}>
+                    <input
+                      aria-label="Who"
+                      value={draft.who}
+                      maxLength={100}
+                      style={{ width: 100 }}
+                      onChange={(e) => setDraft({ ...draft, who: e.target.value })}
+                    />
+                  </td>
+                  <td style={td}>
+                    <input
+                      aria-label="Where from"
+                      value={draft.where_from}
+                      maxLength={200}
+                      style={{ width: 120 }}
+                      onChange={(e) => setDraft({ ...draft, where_from: e.target.value })}
+                    />
+                  </td>
+                  <td style={tdNoWrap}>
+                    <FrequencySelect value={draft.frequency} onChange={(v) => setDraft({ ...draft, frequency: v })} />
+                  </td>
+                  <td style={tdNoWrap}>
+                    <input
+                      aria-label="Amount"
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      value={draft.amount}
+                      style={{ width: 90, textAlign: "right" }}
+                      onChange={(e) => setDraft({ ...draft, amount: e.target.value })}
+                    />
+                  </td>
+                  <td style={tdNoWrap}>
+                    <button onClick={saveEdit}>Save</button> <button onClick={cancelEdit}>Cancel</button>
+                  </td>
+                </tr>
+              ) : (
+                <tr key={s.id}>
+                  <td style={td}>{s.who}</td>
+                  <td style={td}>{s.where_from}</td>
+                  <td style={tdNoWrap}>{frequencyLabel(s.frequency)}</td>
+                  <td style={{ ...tdNoWrap, textAlign: "right" }}>{fmt(s.amount_cents)}</td>
+                  <td style={tdNoWrap}>
+                    <button onClick={() => startEdit(s)} aria-label={`Edit ${s.where_from}`}>Edit</button>{" "}
+                    <button onClick={() => remove(s)} aria-label={`Delete ${s.where_from}`}>×</button>
+                  </td>
+                </tr>
+              )
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Add income</h3>
+      <form onSubmit={add} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <input name="who" placeholder="Who" required maxLength={100} />
+        <input name="where_from" placeholder="Where from" required maxLength={200} />
+        <FrequencySelect name="frequency" />
+        <input name="amount" type="number" step="0.01" min="0.01" placeholder="Amount" required style={{ width: 90 }} />
+        <button>Add</button>
+      </form>
+    </section>
+  );
+}
