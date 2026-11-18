@@ -41,8 +41,11 @@ app.use("/api/*", async (c, next) => {
   return next();
 });
 
-const isDate = (v: unknown): v is string =>
-  typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const isDate = (v: unknown): v is string => {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+};
 
 app.get("/api/health", (c) => c.json({ ok: true }));
 
@@ -326,6 +329,71 @@ app.post("/api/transactions/import", async (c) => {
 
 app.delete("/api/transactions/:id", async (c) => {
   await c.env.DB.prepare("DELETE FROM transactions WHERE id = ?")
+    .bind(Number(c.req.param("id")))
+    .run();
+  return c.body(null, 204);
+});
+
+// Monthly payments (recurring payments tracker)
+app.get("/api/monthly-payments", async (c) => {
+  const { results } = await c.env.DB.prepare(
+    `SELECT p.id, p.account_id, a.name AS account, p.where_to, p.what_for,
+            p.amount_cents, p.day_of_month, p.last_payment_date
+     FROM monthly_payments p JOIN bank_accounts a ON a.id = p.account_id
+     ORDER BY p.day_of_month, p.id`
+  ).all();
+  return c.json(results);
+});
+
+app.post("/api/monthly-payments", async (c) => {
+  const b = await c.req.json().catch(() => null);
+  const whereTo = typeof b?.where_to === "string" ? b.where_to.trim() : "";
+  const whatFor = b?.what_for == null ? "" : b.what_for;
+  if (
+    !b ||
+    !whereTo ||
+    whereTo.length > 200 ||
+    typeof whatFor !== "string" ||
+    whatFor.length > 200 ||
+    !Number.isInteger(b.account_id) ||
+    !Number.isInteger(b.amount_cents) ||
+    b.amount_cents <= 0 ||
+    !Number.isInteger(b.day_of_month) ||
+    b.day_of_month < 1 ||
+    b.day_of_month > 31 ||
+    (b.last_payment_date != null && !isDate(b.last_payment_date))
+  ) {
+    return c.json({ error: "Invalid monthly payment" }, 400);
+  }
+  if (!(await accountExists(c.env.DB, b.account_id))) {
+    return c.json({ error: "Unknown account" }, 400);
+  }
+  const row = await c.env.DB.prepare(
+    `INSERT INTO monthly_payments
+       (account_id, where_to, what_for, amount_cents, day_of_month, last_payment_date)
+     VALUES (?, ?, ?, ?, ?, ?)
+     RETURNING id, account_id, where_to, what_for, amount_cents, day_of_month, last_payment_date`
+  )
+    .bind(b.account_id, whereTo, whatFor.trim(), b.amount_cents, b.day_of_month, b.last_payment_date ?? null)
+    .first();
+  return c.json(row, 201);
+});
+
+// Only the last payment date can be changed after creation.
+app.patch("/api/monthly-payments/:id", async (c) => {
+  const b = await c.req.json().catch(() => null);
+  if (!b || !("last_payment_date" in b) || (b.last_payment_date !== null && !isDate(b.last_payment_date))) {
+    return c.json({ error: "Invalid last_payment_date" }, 400);
+  }
+  const res = await c.env.DB.prepare("UPDATE monthly_payments SET last_payment_date = ? WHERE id = ?")
+    .bind(b.last_payment_date, Number(c.req.param("id")))
+    .run();
+  if (!res.meta.changes) return c.json({ error: "Not found" }, 404);
+  return c.body(null, 204);
+});
+
+app.delete("/api/monthly-payments/:id", async (c) => {
+  await c.env.DB.prepare("DELETE FROM monthly_payments WHERE id = ?")
     .bind(Number(c.req.param("id")))
     .run();
   return c.body(null, 204);

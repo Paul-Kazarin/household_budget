@@ -182,6 +182,37 @@ Deletes a transaction.
 
 Response: `204` with no body. Returns `204` even if the id does not exist.
 
+## Monthly payments
+
+Monthly payment object:
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | integer | |
+| `account_id` | integer | "Where from": an existing bank account |
+| `account` | string | Bank account name (returned by `GET` only) |
+| `where_to` | string | 1 to 200 characters |
+| `what_for` | string | Up to 200 characters, may be empty |
+| `amount_cents` | integer | Greater than 0 |
+| `day_of_month` | integer | 1 to 31 |
+| `last_payment_date` | string or null | `YYYY-MM-DD`, must be a real date |
+
+### `GET /api/monthly-payments`
+Returns all monthly payments ordered by `day_of_month`, then id.
+
+### `POST /api/monthly-payments`
+Creates a monthly payment. `what_for` and `last_payment_date` are optional.
+
+Responses: `201` with the created payment, `400` `{ "error": "Invalid monthly payment" }` or `{ "error": "Unknown account" }`.
+
+### `PATCH /api/monthly-payments/:id`
+Changes only the last payment date. Request: `{ "last_payment_date": "2026-11-15" }`, or `null` to clear it.
+
+Responses: `204`, `400` for an invalid date, `404` if the id does not exist.
+
+### `DELETE /api/monthly-payments/:id`
+Response: `204` with no body. Returns `204` even if the id does not exist.
+
 ## Example
 
 ```

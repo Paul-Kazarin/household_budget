@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { type ImportRow } from "./csv";
 import { AccountSelect, type Account } from "./AccountSelect";
+import { MonthlyPayments } from "./MonthlyPayments";
 import { TransactionsDialog, type Detail, type Kind } from "./TransactionsDialog";
 import { SummaryTable, monthLabel, type SummaryRow } from "./SummaryTable";
 import { ReviewDialog, UploadDialog, type Category, type ImportResult } from "./ImportDialogs";
@@ -174,7 +175,9 @@ export function App() {
       />
 
       </div>
-      <div aria-hidden="true" />
+      <div style={{ minWidth: 0, padding: "1.5rem" }}>
+        <MonthlyPayments accounts={accounts} onAccountsChanged={loadAccounts} />
+      </div>
 
       <TransactionsDialog
         detail={detail}
