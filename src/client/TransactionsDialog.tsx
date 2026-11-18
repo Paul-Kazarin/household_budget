@@ -7,6 +7,7 @@ type Tx = {
   amount_cents: number;
   description: string;
   category: string;
+  account: string | null;
   suspicious: number;
 };
 
@@ -66,6 +67,7 @@ export function TransactionsDialog({
               <tr style={{ textAlign: "left" }}>
                 <th>Date</th>
                 <th>Payee</th>
+                <th>Bank account</th>
                 {!detail?.category && <th>Category</th>}
                 <th style={{ textAlign: "right" }}>Amount</th>
                 <th />
@@ -79,6 +81,7 @@ export function TransactionsDialog({
                     {t.suspicious ? "⚠ " : ""}
                     {t.description}
                   </td>
+                  <td>{t.account ?? ""}</td>
                   {!detail?.category && <td>{t.category}</td>}
                   <td style={{ textAlign: "right", color: t.amount_cents < 0 ? "#b00020" : undefined }}>
                     {fmt(t.amount_cents)}

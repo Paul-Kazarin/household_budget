@@ -130,8 +130,11 @@ app.get("/api/transactions", async (c) => {
   }
   const { results } = await c.env.DB.prepare(
     `SELECT t.id, t.date, t.amount_cents, t.description, t.category_id, t.suspicious,
-            COALESCE(c.name, 'Uncategorized') AS category
-     FROM transactions t LEFT JOIN categories c ON c.id = t.category_id
+            COALESCE(c.name, 'Uncategorized') AS category,
+            a.name AS account
+     FROM transactions t
+       LEFT JOIN categories c ON c.id = t.category_id
+       LEFT JOIN bank_accounts a ON a.id = t.account_id
      WHERE (?1 IS NULL OR substr(t.date, 1, 7) = ?1)
        AND (?2 IS NULL OR COALESCE(c.name, 'Uncategorized') = ?2)
        AND (?3 IS NULL OR (CASE WHEN t.amount_cents < 0 THEN 'expense' ELSE 'income' END) = ?3)
