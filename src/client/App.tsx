@@ -177,8 +177,13 @@ export function App() {
 
       </div>
       <div style={{ minWidth: 0, padding: "1.5rem" }}>
-        <MonthlyPayments accounts={accounts} onAccountsChanged={loadAccounts} />
-        <IncomeSources />
+        <MonthlyPayments
+          accounts={accounts}
+          onAccountsChanged={loadAccounts}
+          categories={categories}
+          onCategoriesChanged={loadCategories}
+        />
+        <IncomeSources categories={categories} onCategoriesChanged={loadCategories} />
       </div>
 
       <TransactionsDialog

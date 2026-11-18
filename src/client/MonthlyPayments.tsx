@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { AccountSelect, type Account } from "./AccountSelect";
 import { dayTiming } from "./payments";
+import { CategorySelect } from "./CategorySelect";
+import type { Category } from "./ImportDialogs";
 
 type Payment = {
   id: number;
@@ -8,6 +10,8 @@ type Payment = {
   account: string;
   where_to: string;
   what_for: string;
+  category_id: number | null;
+  category: string | null;
   amount_cents: number;
   day_of_month: number;
   last_payment_date: string | null;
@@ -17,6 +21,7 @@ type Draft = {
   account_id: number | null;
   where_to: string;
   what_for: string;
+  category_id: number | null;
   amount: string;
   day: string;
   last: string;
@@ -38,13 +43,18 @@ const tdNoWrap: CSSProperties = { ...td, whiteSpace: "nowrap" };
 export function MonthlyPayments({
   accounts,
   onAccountsChanged,
+  categories,
+  onCategoriesChanged,
 }: {
   accounts: Account[];
   onAccountsChanged: () => Promise<void> | void;
+  categories: Category[];
+  onCategoriesChanged: () => Promise<void> | void;
 }) {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [error, setError] = useState("");
   const [accountId, setAccountId] = useState<number | null>(null);
+  const [categoryId, setCategoryId] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
 
@@ -70,6 +80,7 @@ export function MonthlyPayments({
         account_id: accountId,
         where_to: f.get("where_to"),
         what_for: f.get("what_for"),
+        category_id: categoryId,
         amount_cents: Math.round(Number(f.get("amount")) * 100),
         day_of_month: Number(f.get("day")),
         last_payment_date: f.get("last") || null,
@@ -78,6 +89,7 @@ export function MonthlyPayments({
     if (!res.ok) return setError("Could not add the payment. Check the fields and try again.");
     setError("");
     form.reset();
+    setCategoryId(null);
     load();
   };
 
@@ -102,6 +114,7 @@ export function MonthlyPayments({
       account_id: p.account_id,
       where_to: p.where_to,
       what_for: p.what_for,
+      category_id: p.category_id,
       amount: fmt(p.amount_cents),
       day: String(p.day_of_month),
       last: p.last_payment_date ?? "",
@@ -123,6 +136,7 @@ export function MonthlyPayments({
         account_id: draft.account_id,
         where_to: draft.where_to,
         what_for: draft.what_for,
+        category_id: draft.category_id,
         amount_cents: Math.round(Number(draft.amount) * 100),
         day_of_month: Number(draft.day),
         last_payment_date: draft.last || null,
@@ -155,6 +169,7 @@ export function MonthlyPayments({
               <th style={th}>Where from</th>
               <th style={th}>Where to</th>
               <th style={th}>What for</th>
+              <th style={th}>Category</th>
               <th style={{ ...th, textAlign: "right" }}>Amount</th>
               <th style={{ ...th, textAlign: "right" }}>Day of<br />month</th>
               <th style={th}>Last payment<br />date</th>
@@ -164,7 +179,7 @@ export function MonthlyPayments({
           <tbody>
             {payments.length === 0 && (
               <tr>
-                <td style={td} colSpan={7}>No monthly payments yet.</td>
+                <td style={td} colSpan={8}>No monthly payments yet.</td>
               </tr>
             )}
             {payments.map((p) =>
@@ -194,6 +209,14 @@ export function MonthlyPayments({
                       maxLength={200}
                       style={{ width: 90 }}
                       onChange={(e) => setDraft({ ...draft, what_for: e.target.value })}
+                    />
+                  </td>
+                  <td style={td}>
+                    <CategorySelect
+                      categories={categories}
+                      value={draft.category_id}
+                      onChange={(id) => setDraft({ ...draft, category_id: id })}
+                      onCreated={onCategoriesChanged}
                     />
                   </td>
                   <td style={tdNoWrap}>
@@ -236,6 +259,7 @@ export function MonthlyPayments({
                   <td style={td}>{p.account}</td>
                   <td style={td}>{p.where_to}</td>
                   <td style={td}>{p.what_for}</td>
+                  <td style={td}>{p.category ?? ""}</td>
                   <td style={{ ...tdNoWrap, textAlign: "right" }}>{fmt(p.amount_cents)}</td>
                   <td style={{ ...tdNoWrap, textAlign: "right" }}>{p.day_of_month}</td>
                   <td style={tdNoWrap}>
@@ -257,7 +281,7 @@ export function MonthlyPayments({
           {payments.length > 0 && (
             <tfoot>
               <tr style={{ fontWeight: "bold" }}>
-                <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={3}>Total per month</td>
+                <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={4}>Total per month</td>
                 <td style={{ ...tdNoWrap, textAlign: "right", borderTop: "2px solid #333" }}>{fmt(total)}</td>
                 <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={3} />
               </tr>
@@ -283,6 +307,12 @@ export function MonthlyPayments({
         />
         <input name="where_to" placeholder="Where to" required maxLength={200} />
         <input name="what_for" placeholder="What for" maxLength={200} />
+        <CategorySelect
+          categories={categories}
+          value={categoryId}
+          onChange={setCategoryId}
+          onCreated={onCategoriesChanged}
+        />
         <input name="amount" type="number" step="0.01" min="0.01" placeholder="Amount" required style={{ width: 90 }} />
         <input name="day" type="number" min="1" max="31" step="1" placeholder="Day (1-31)" required style={{ width: 90 }} />
         <label>

@@ -193,6 +193,8 @@ Monthly payment object:
 | `account` | string | Bank account name (returned by `GET` only) |
 | `where_to` | string | 1 to 200 characters |
 | `what_for` | string | Up to 200 characters, may be empty |
+| `category_id` | integer or null | Optional. An existing category. |
+| `category` | string or null | Category name (returned by `GET` only) |
 | `amount_cents` | integer | Greater than 0 |
 | `day_of_month` | integer | 1 to 31 |
 | `last_payment_date` | string or null | `YYYY-MM-DD`, must be a real date |
@@ -203,14 +205,14 @@ Returns all monthly payments ordered by `day_of_month`, then id.
 ### `POST /api/monthly-payments`
 Creates a monthly payment. `what_for` and `last_payment_date` are optional.
 
-Responses: `201` with the created payment, `400` `{ "error": "Invalid monthly payment" }` or `{ "error": "Unknown account" }`.
+Responses: `201` with the created payment, `400` `{ "error": "Invalid monthly payment" }`, `{ "error": "Unknown account" }` or `{ "error": "Unknown category" }`.
 
 ### `PATCH /api/monthly-payments/:id`
 Partial update. Send only the fields to change, using the same rules as `POST`. `last_payment_date` may be `null` to clear it.
 
 Request example: `{ "last_payment_date": "2026-11-15" }`
 
-Responses: `204`, `400` for an invalid field or no fields (`{ "error": "Invalid monthly payment" }`) or an unknown `account_id` (`{ "error": "Unknown account" }`), `404` if the id does not exist.
+Responses: `204`, `400` for an invalid field or no fields (`{ "error": "Invalid monthly payment" }`) an unknown `account_id` (`{ "error": "Unknown account" }`) or an unknown `category_id` (`{ "error": "Unknown category" }`), `404` if the id does not exist. Send `"category_id": null` to clear the category.
 
 ### `DELETE /api/monthly-payments/:id`
 Response: `204` with no body. Returns `204` even if the id does not exist.
@@ -224,6 +226,8 @@ Expected income, shown in the "Income" table on the right of the page. This is s
 | `id` | integer | |
 | `who` | string | 1 to 100 characters |
 | `where_from` | string | 1 to 200 characters |
+| `category_id` | integer or null | Optional. An existing category. |
+| `category` | string or null | Category name (returned by `GET` only) |
 | `frequency` | string | `weekly`, `biweekly`, `semimonthly`, `monthly`, `quarterly` or `yearly` |
 | `amount_cents` | integer | Greater than 0 |
 
@@ -231,14 +235,14 @@ Expected income, shown in the "Income" table on the right of the page. This is s
 Returns all income sources ordered by `who`, then `where_from`.
 
 ### `POST /api/income-sources`
-Creates an income source. All four fields are required.
+Creates an income source. `who`, `where_from`, `frequency` and `amount_cents` are required. `category_id` is optional.
 
-Responses: `201` with the created record, `400` `{ "error": "Invalid income source" }`.
+Responses: `201` with the created record, `400` `{ "error": "Invalid income source" }` or `{ "error": "Unknown category" }`.
 
 ### `PATCH /api/income-sources/:id`
 Partial update. Send only the fields to change, using the same rules as `POST`.
 
-Responses: `204`, `400` for an invalid field or no recognized fields, `404` if the id does not exist.
+Responses: `204`, `400` for an invalid field, no recognized fields, or an unknown category, `404` if the id does not exist. Send `"category_id": null` to clear the category.
 
 ### `DELETE /api/income-sources/:id`
 Response: `204` with no body. Returns `204` even if the id does not exist.

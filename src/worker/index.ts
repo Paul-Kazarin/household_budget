@@ -118,6 +118,9 @@ app.get("/api/balances", async (c) => {
 const accountExists = async (db: D1Database, id: number) =>
   (await db.prepare("SELECT 1 FROM bank_accounts WHERE id = ?").bind(id).first()) !== null;
 
+const categoryExists = async (db: D1Database, id: number) =>
+  (await db.prepare("SELECT 1 FROM categories WHERE id = ?").bind(id).first()) !== null;
+
 // Transactions
 // Optional filters: ?month=YYYY-MM, ?category=<name> ("Uncategorized" matches no category),
 // ?kind=expense|income
@@ -338,8 +341,11 @@ app.delete("/api/transactions/:id", async (c) => {
 app.get("/api/monthly-payments", async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT p.id, p.account_id, a.name AS account, p.where_to, p.what_for,
+            p.category_id, c.name AS category,
             p.amount_cents, p.day_of_month, p.last_payment_date
-     FROM monthly_payments p JOIN bank_accounts a ON a.id = p.account_id
+     FROM monthly_payments p
+       JOIN bank_accounts a ON a.id = p.account_id
+       LEFT JOIN categories c ON c.id = p.category_id
      ORDER BY p.day_of_month, p.id`
   ).all();
   return c.json(results);
@@ -361,20 +367,33 @@ app.post("/api/monthly-payments", async (c) => {
     !Number.isInteger(b.day_of_month) ||
     b.day_of_month < 1 ||
     b.day_of_month > 31 ||
-    (b.last_payment_date != null && !isDate(b.last_payment_date))
+    (b.last_payment_date != null && !isDate(b.last_payment_date)) ||
+    (b.category_id != null && !Number.isInteger(b.category_id))
   ) {
     return c.json({ error: "Invalid monthly payment" }, 400);
   }
   if (!(await accountExists(c.env.DB, b.account_id))) {
     return c.json({ error: "Unknown account" }, 400);
   }
+  if (b.category_id != null && !(await categoryExists(c.env.DB, b.category_id))) {
+    return c.json({ error: "Unknown category" }, 400);
+  }
   const row = await c.env.DB.prepare(
     `INSERT INTO monthly_payments
-       (account_id, where_to, what_for, amount_cents, day_of_month, last_payment_date)
-     VALUES (?, ?, ?, ?, ?, ?)
-     RETURNING id, account_id, where_to, what_for, amount_cents, day_of_month, last_payment_date`
+       (account_id, where_to, what_for, amount_cents, day_of_month, last_payment_date, category_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     RETURNING id, account_id, where_to, what_for, category_id, amount_cents, day_of_month,
+               last_payment_date`
   )
-    .bind(b.account_id, whereTo, whatFor.trim(), b.amount_cents, b.day_of_month, b.last_payment_date ?? null)
+    .bind(
+      b.account_id,
+      whereTo,
+      whatFor.trim(),
+      b.amount_cents,
+      b.day_of_month,
+      b.last_payment_date ?? null,
+      b.category_id ?? null
+    )
     .first();
   return c.json(row, 201);
 });
@@ -392,6 +411,14 @@ app.patch("/api/monthly-payments/:id", async (c) => {
     if (!(await accountExists(c.env.DB, b.account_id))) return c.json({ error: "Unknown account" }, 400);
     sets.push("account_id = ?");
     vals.push(b.account_id);
+  }
+  if ("category_id" in b) {
+    if (b.category_id !== null && !Number.isInteger(b.category_id)) return invalid();
+    if (b.category_id !== null && !(await categoryExists(c.env.DB, b.category_id))) {
+      return c.json({ error: "Unknown category" }, 400);
+    }
+    sets.push("category_id = ?");
+    vals.push(b.category_id);
   }
   if ("where_to" in b) {
     const v = typeof b.where_to === "string" ? b.where_to.trim() : "";
@@ -442,20 +469,23 @@ const text = (max: number) => (v: unknown) =>
   typeof v === "string" && v.trim() !== "" && v.trim().length <= max ? v.trim() : undefined;
 
 // Field name -> validator returning the cleaned value, or undefined when invalid.
-const INCOME_FIELDS: Record<string, (v: unknown) => string | number | undefined> = {
+type IncomeValue = string | number | null;
+const INCOME_FIELDS: Record<string, (v: unknown) => IncomeValue | undefined> = {
   who: text(100),
   where_from: text(200),
   frequency: (v) => (typeof v === "string" && FREQUENCIES.includes(v) ? v : undefined),
   amount_cents: (v) => (Number.isInteger(v) && (v as number) > 0 ? (v as number) : undefined),
+  category_id: (v) => (v === null || Number.isInteger(v) ? (v as number | null) : undefined),
 };
+const OPTIONAL_INCOME_FIELDS = new Set(["category_id"]);
 
 // Returns the validated fields, or null if invalid. With requireAll=false only the sent fields are checked.
-function parseIncome(b: any, requireAll: boolean): Record<string, string | number> | null {
+function parseIncome(b: any, requireAll: boolean): Record<string, IncomeValue> | null {
   if (!b || typeof b !== "object") return null;
-  const out: Record<string, string | number> = {};
+  const out: Record<string, IncomeValue> = {};
   for (const [key, validate] of Object.entries(INCOME_FIELDS)) {
     if (!(key in b)) {
-      if (requireAll) return null;
+      if (requireAll && !OPTIONAL_INCOME_FIELDS.has(key)) return null;
       continue;
     }
     const v = validate(b[key]);
@@ -467,7 +497,9 @@ function parseIncome(b: any, requireAll: boolean): Record<string, string | numbe
 
 app.get("/api/income-sources", async (c) => {
   const { results } = await c.env.DB.prepare(
-    "SELECT id, who, where_from, frequency, amount_cents FROM income_sources ORDER BY who, where_from, id"
+    `SELECT s.id, s.who, s.where_from, s.frequency, s.amount_cents, s.category_id, c.name AS category
+     FROM income_sources s LEFT JOIN categories c ON c.id = s.category_id
+     ORDER BY s.who, s.where_from, s.id`
   ).all();
   return c.json(results);
 });
@@ -475,11 +507,16 @@ app.get("/api/income-sources", async (c) => {
 app.post("/api/income-sources", async (c) => {
   const f = parseIncome(await c.req.json().catch(() => null), true);
   if (!f) return c.json({ error: "Invalid income source" }, 400);
+  const categoryId = (f.category_id ?? null) as number | null;
+  if (categoryId !== null && !(await categoryExists(c.env.DB, categoryId))) {
+    return c.json({ error: "Unknown category" }, 400);
+  }
   const row = await c.env.DB.prepare(
-    `INSERT INTO income_sources (who, where_from, frequency, amount_cents)
-     VALUES (?, ?, ?, ?) RETURNING id, who, where_from, frequency, amount_cents`
+    `INSERT INTO income_sources (who, where_from, frequency, amount_cents, category_id)
+     VALUES (?, ?, ?, ?, ?)
+     RETURNING id, who, where_from, frequency, amount_cents, category_id`
   )
-    .bind(f.who, f.where_from, f.frequency, f.amount_cents)
+    .bind(f.who, f.where_from, f.frequency, f.amount_cents, categoryId)
     .first();
   return c.json(row, 201);
 });
@@ -488,6 +525,9 @@ app.post("/api/income-sources", async (c) => {
 app.patch("/api/income-sources/:id", async (c) => {
   const f = parseIncome(await c.req.json().catch(() => null), false);
   if (!f) return c.json({ error: "Invalid income source" }, 400);
+  if (f.category_id != null && !(await categoryExists(c.env.DB, f.category_id as number))) {
+    return c.json({ error: "Unknown category" }, 400);
+  }
   const keys = Object.keys(f); // fixed whitelist from INCOME_FIELDS, safe to interpolate
   const res = await c.env.DB.prepare(
     `UPDATE income_sources SET ${keys.map((k) => `${k} = ?`).join(", ")} WHERE id = ?`

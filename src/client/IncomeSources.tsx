@@ -1,4 +1,6 @@
 import { estimatedMonthlyTotalCents, monthlyEquivalentCents } from "./income";
+import { CategorySelect } from "./CategorySelect";
+import type { Category } from "./ImportDialogs";
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
 
 type Source = {
@@ -7,9 +9,17 @@ type Source = {
   where_from: string;
   frequency: string;
   amount_cents: number;
+  category_id: number | null;
+  category: string | null;
 };
 
-type Draft = { who: string; where_from: string; frequency: string; amount: string };
+type Draft = {
+  who: string;
+  where_from: string;
+  category_id: number | null;
+  frequency: string;
+  amount: string;
+};
 
 const FREQUENCIES: { value: string; label: string }[] = [
   { value: "weekly", label: "Weekly" },
@@ -55,9 +65,16 @@ function FrequencySelect({
   );
 }
 
-export function IncomeSources() {
+export function IncomeSources({
+  categories,
+  onCategoriesChanged,
+}: {
+  categories: Category[];
+  onCategoriesChanged: () => Promise<void> | void;
+}) {
   const [sources, setSources] = useState<Source[]>([]);
   const [error, setError] = useState("");
+  const [categoryId, setCategoryId] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
 
@@ -81,6 +98,7 @@ export function IncomeSources() {
       body: JSON.stringify({
         who: f.get("who"),
         where_from: f.get("where_from"),
+        category_id: categoryId,
         frequency: f.get("frequency"),
         amount_cents: Math.round(Number(f.get("amount")) * 100),
       }),
@@ -88,13 +106,20 @@ export function IncomeSources() {
     if (!res.ok) return setError("Could not add the income. Check the fields and try again.");
     setError("");
     form.reset();
+    setCategoryId(null);
     load();
   };
 
   const startEdit = (s: Source) => {
     setEditingId(s.id);
     setError("");
-    setDraft({ who: s.who, where_from: s.where_from, frequency: s.frequency, amount: fmt(s.amount_cents) });
+    setDraft({
+      who: s.who,
+      where_from: s.where_from,
+      category_id: s.category_id,
+      frequency: s.frequency,
+      amount: fmt(s.amount_cents),
+    });
   };
 
   const cancelEdit = () => {
@@ -110,6 +135,7 @@ export function IncomeSources() {
       body: JSON.stringify({
         who: draft.who,
         where_from: draft.where_from,
+        category_id: draft.category_id,
         frequency: draft.frequency,
         amount_cents: Math.round(Number(draft.amount) * 100),
       }),
@@ -137,6 +163,7 @@ export function IncomeSources() {
             <tr>
               <th style={th}>Who</th>
               <th style={th}>Where from</th>
+              <th style={th}>Category</th>
               <th style={th}>Frequency</th>
               <th style={{ ...th, textAlign: "right" }}>Amount</th>
               <th style={{ ...th, textAlign: "right" }}>Per month</th>
@@ -146,7 +173,7 @@ export function IncomeSources() {
           <tbody>
             {sources.length === 0 && (
               <tr>
-                <td style={td} colSpan={6}>No income yet.</td>
+                <td style={td} colSpan={7}>No income yet.</td>
               </tr>
             )}
             {sources.map((s) =>
@@ -168,6 +195,14 @@ export function IncomeSources() {
                       maxLength={200}
                       style={{ width: 120 }}
                       onChange={(e) => setDraft({ ...draft, where_from: e.target.value })}
+                    />
+                  </td>
+                  <td style={td}>
+                    <CategorySelect
+                      categories={categories}
+                      value={draft.category_id}
+                      onChange={(id) => setDraft({ ...draft, category_id: id })}
+                      onCreated={onCategoriesChanged}
                     />
                   </td>
                   <td style={tdNoWrap}>
@@ -193,6 +228,7 @@ export function IncomeSources() {
                 <tr key={s.id}>
                   <td style={td}>{s.who}</td>
                   <td style={td}>{s.where_from}</td>
+                  <td style={td}>{s.category ?? ""}</td>
                   <td style={tdNoWrap}>{frequencyLabel(s.frequency)}</td>
                   <td style={{ ...tdNoWrap, textAlign: "right" }}>{fmt(s.amount_cents)}</td>
                   <td style={{ ...tdNoWrap, textAlign: "right" }}>
@@ -209,7 +245,7 @@ export function IncomeSources() {
           {sources.length > 0 && (
             <tfoot>
               <tr style={{ fontWeight: "bold" }}>
-                <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={4}>Estimated monthly total</td>
+                <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={5}>Estimated monthly total</td>
                 <td style={{ ...tdNoWrap, textAlign: "right", borderTop: "2px solid #333" }}>
                   {fmt(estimatedMonthlyTotalCents(sources))}
                 </td>
@@ -230,6 +266,12 @@ export function IncomeSources() {
       <form onSubmit={add} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <input name="who" placeholder="Who" required maxLength={100} />
         <input name="where_from" placeholder="Where from" required maxLength={200} />
+        <CategorySelect
+          categories={categories}
+          value={categoryId}
+          onChange={setCategoryId}
+          onCreated={onCategoriesChanged}
+        />
         <FrequencySelect name="frequency" />
         <input name="amount" type="number" step="0.01" min="0.01" placeholder="Amount" required style={{ width: 90 }} />
         <button>Add</button>
