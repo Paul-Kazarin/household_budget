@@ -1,4 +1,4 @@
-import { estimatedMonthlyTotalCents } from "./income";
+import { estimatedMonthlyTotalCents, monthlyEquivalentCents } from "./income";
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
 
 type Source = {
@@ -139,13 +139,14 @@ export function IncomeSources() {
               <th style={th}>Where from</th>
               <th style={th}>Frequency</th>
               <th style={{ ...th, textAlign: "right" }}>Amount</th>
+              <th style={{ ...th, textAlign: "right" }}>Per month</th>
               <th style={th} />
             </tr>
           </thead>
           <tbody>
             {sources.length === 0 && (
               <tr>
-                <td style={td} colSpan={5}>No income yet.</td>
+                <td style={td} colSpan={6}>No income yet.</td>
               </tr>
             )}
             {sources.map((s) =>
@@ -183,6 +184,7 @@ export function IncomeSources() {
                       onChange={(e) => setDraft({ ...draft, amount: e.target.value })}
                     />
                   </td>
+                  <td style={tdNoWrap} />
                   <td style={tdNoWrap}>
                     <button onClick={saveEdit}>Save</button> <button onClick={cancelEdit}>Cancel</button>
                   </td>
@@ -193,6 +195,9 @@ export function IncomeSources() {
                   <td style={td}>{s.where_from}</td>
                   <td style={tdNoWrap}>{frequencyLabel(s.frequency)}</td>
                   <td style={{ ...tdNoWrap, textAlign: "right" }}>{fmt(s.amount_cents)}</td>
+                  <td style={{ ...tdNoWrap, textAlign: "right" }}>
+                    {fmt(monthlyEquivalentCents(s.amount_cents, s.frequency))}
+                  </td>
                   <td style={tdNoWrap}>
                     <button onClick={() => startEdit(s)} aria-label={`Edit ${s.where_from}`}>Edit</button>{" "}
                     <button onClick={() => remove(s)} aria-label={`Delete ${s.where_from}`}>×</button>
@@ -204,7 +209,7 @@ export function IncomeSources() {
           {sources.length > 0 && (
             <tfoot>
               <tr style={{ fontWeight: "bold" }}>
-                <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={3}>Estimated monthly total</td>
+                <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={4}>Estimated monthly total</td>
                 <td style={{ ...tdNoWrap, textAlign: "right", borderTop: "2px solid #333" }}>
                   {fmt(estimatedMonthlyTotalCents(sources))}
                 </td>

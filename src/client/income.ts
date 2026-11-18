@@ -8,12 +8,15 @@ const PER_MONTH: Record<string, number> = {
   yearly: 1 / 12,
 };
 
-/** Monthly equivalent of an amount in cents, unrounded. Unknown frequencies count as 0. */
+/** Monthly equivalent of an amount in cents, rounded to a whole cent. Unknown frequencies count as 0. */
 export function monthlyEquivalentCents(amountCents: number, frequency: string): number {
-  return amountCents * (PER_MONTH[frequency] ?? 0);
+  return Math.round(amountCents * (PER_MONTH[frequency] ?? 0));
 }
 
-/** Estimated monthly total in cents, rounded once after summing. */
+/**
+ * Estimated monthly total in cents: the sum of the rounded per-row monthly amounts, so the
+ * total always equals the sum of the numbers shown in the table.
+ */
 export function estimatedMonthlyTotalCents(sources: { amount_cents: number; frequency: string }[]): number {
-  return Math.round(sources.reduce((sum, s) => sum + monthlyEquivalentCents(s.amount_cents, s.frequency), 0));
+  return sources.reduce((sum, s) => sum + monthlyEquivalentCents(s.amount_cents, s.frequency), 0);
 }
