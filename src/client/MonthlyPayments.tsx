@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { AccountSelect, type Account } from "./AccountSelect";
+import { isUnpaidThisMonth } from "./payments";
 
 type Payment = {
   id: number;
@@ -12,7 +13,17 @@ type Payment = {
   last_payment_date: string | null;
 };
 
+type Draft = {
+  account_id: number | null;
+  where_to: string;
+  what_for: string;
+  amount: string;
+  day: string;
+  last: string;
+};
+
 const fmt = (cents: number) => (cents / 100).toFixed(2);
+const UNPAID_BG = "#fff3cd";
 const th: CSSProperties = {
   textAlign: "left",
   padding: "6px 6px",
@@ -33,6 +44,8 @@ export function MonthlyPayments({
   const [payments, setPayments] = useState<Payment[]>([]);
   const [error, setError] = useState("");
   const [accountId, setAccountId] = useState<number | null>(null);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/monthly-payments");
@@ -81,12 +94,54 @@ export function MonthlyPayments({
     }
   };
 
+  const startEdit = (p: Payment) => {
+    setEditingId(p.id);
+    setError("");
+    setDraft({
+      account_id: p.account_id,
+      where_to: p.where_to,
+      what_for: p.what_for,
+      amount: fmt(p.amount_cents),
+      day: String(p.day_of_month),
+      last: p.last_payment_date ?? "",
+    });
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setDraft(null);
+  };
+
+  const saveEdit = async () => {
+    if (editingId === null || !draft) return;
+    if (draft.account_id === null) return setError("Choose where the payment comes from.");
+    const res = await fetch(`/api/monthly-payments/${editingId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        account_id: draft.account_id,
+        where_to: draft.where_to,
+        what_for: draft.what_for,
+        amount_cents: Math.round(Number(draft.amount) * 100),
+        day_of_month: Number(draft.day),
+        last_payment_date: draft.last || null,
+      }),
+    });
+    if (!res.ok) return setError("Could not save. Check the fields and try again.");
+    setError("");
+    cancelEdit();
+    load();
+  };
+
   const remove = async (p: Payment) => {
     if (!window.confirm(`Delete the monthly payment to "${p.where_to}" (${fmt(p.amount_cents)})?`)) return;
     const res = await fetch(`/api/monthly-payments/${p.id}`, { method: "DELETE" });
     if (!res.ok) return setError("Could not delete the payment.");
     load();
   };
+
+  const today = new Date();
+  const total = payments.reduce((sum, p) => sum + p.amount_cents, 0);
 
   return (
     <section>
@@ -111,29 +166,110 @@ export function MonthlyPayments({
                 <td style={td} colSpan={7}>No monthly payments yet.</td>
               </tr>
             )}
-            {payments.map((p) => (
-              <tr key={p.id}>
-                <td style={td}>{p.account}</td>
-                <td style={td}>{p.where_to}</td>
-                <td style={td}>{p.what_for}</td>
-                <td style={{ ...tdNoWrap, textAlign: "right" }}>{fmt(p.amount_cents)}</td>
-                <td style={{ ...tdNoWrap, textAlign: "right" }}>{p.day_of_month}</td>
-                <td style={tdNoWrap}>
-                  <input
-                    type="date"
-                    aria-label={`Last payment date for ${p.where_to}`}
-                    value={p.last_payment_date ?? ""}
-                    onChange={(e) => setLastPayment(p, e.target.value)}
-                  />
-                </td>
-                <td style={tdNoWrap}>
-                  <button onClick={() => remove(p)} aria-label={`Delete ${p.where_to}`}>×</button>
-                </td>
-              </tr>
-            ))}
+            {payments.map((p) =>
+              editingId === p.id && draft ? (
+                <tr key={p.id} style={{ background: "#eef4ff" }}>
+                  <td style={td}>
+                    <AccountSelect
+                      accounts={accounts}
+                      value={draft.account_id}
+                      onChange={(id) => setDraft({ ...draft, account_id: id })}
+                      onCreated={onAccountsChanged}
+                    />
+                  </td>
+                  <td style={td}>
+                    <input
+                      aria-label="Where to"
+                      value={draft.where_to}
+                      maxLength={200}
+                      style={{ width: 90 }}
+                      onChange={(e) => setDraft({ ...draft, where_to: e.target.value })}
+                    />
+                  </td>
+                  <td style={td}>
+                    <input
+                      aria-label="What for"
+                      value={draft.what_for}
+                      maxLength={200}
+                      style={{ width: 90 }}
+                      onChange={(e) => setDraft({ ...draft, what_for: e.target.value })}
+                    />
+                  </td>
+                  <td style={tdNoWrap}>
+                    <input
+                      aria-label="Amount"
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      value={draft.amount}
+                      style={{ width: 80, textAlign: "right" }}
+                      onChange={(e) => setDraft({ ...draft, amount: e.target.value })}
+                    />
+                  </td>
+                  <td style={tdNoWrap}>
+                    <input
+                      aria-label="Day of month"
+                      type="number"
+                      min="1"
+                      max="31"
+                      step="1"
+                      value={draft.day}
+                      style={{ width: 50, textAlign: "right" }}
+                      onChange={(e) => setDraft({ ...draft, day: e.target.value })}
+                    />
+                  </td>
+                  <td style={tdNoWrap}>
+                    <input
+                      aria-label="Last payment date"
+                      type="date"
+                      value={draft.last}
+                      onChange={(e) => setDraft({ ...draft, last: e.target.value })}
+                    />
+                  </td>
+                  <td style={tdNoWrap}>
+                    <button onClick={saveEdit}>Save</button> <button onClick={cancelEdit}>Cancel</button>
+                  </td>
+                </tr>
+              ) : (
+                <tr key={p.id} style={{ background: isUnpaidThisMonth(p, today) ? UNPAID_BG : undefined }}>
+                  <td style={td}>{p.account}</td>
+                  <td style={td}>{p.where_to}</td>
+                  <td style={td}>{p.what_for}</td>
+                  <td style={{ ...tdNoWrap, textAlign: "right" }}>{fmt(p.amount_cents)}</td>
+                  <td style={{ ...tdNoWrap, textAlign: "right" }}>{p.day_of_month}</td>
+                  <td style={tdNoWrap}>
+                    <input
+                      type="date"
+                      aria-label={`Last payment date for ${p.where_to}`}
+                      value={p.last_payment_date ?? ""}
+                      onChange={(e) => setLastPayment(p, e.target.value)}
+                    />
+                  </td>
+                  <td style={tdNoWrap}>
+                    <button onClick={() => startEdit(p)} aria-label={`Edit ${p.where_to}`}>Edit</button>{" "}
+                    <button onClick={() => remove(p)} aria-label={`Delete ${p.where_to}`}>×</button>
+                  </td>
+                </tr>
+              )
+            )}
           </tbody>
+          {payments.length > 0 && (
+            <tfoot>
+              <tr style={{ fontWeight: "bold" }}>
+                <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={3}>Total per month</td>
+                <td style={{ ...tdNoWrap, textAlign: "right", borderTop: "2px solid #333" }}>{fmt(total)}</td>
+                <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={3} />
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
+      {payments.some((p) => isUnpaidThisMonth(p, today)) && (
+        <p style={{ fontSize: 13, margin: "8px 0 0" }}>
+          <span style={{ background: UNPAID_BG, padding: "1px 6px" }}>Highlighted</span> = due this
+          month and no payment recorded yet.
+        </p>
+      )}
 
       <h3>Add a monthly payment</h3>
       <form onSubmit={add} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>

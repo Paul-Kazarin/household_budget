@@ -379,14 +379,50 @@ app.post("/api/monthly-payments", async (c) => {
   return c.json(row, 201);
 });
 
-// Only the last payment date can be changed after creation.
+// Partial update: send only the fields to change.
 app.patch("/api/monthly-payments/:id", async (c) => {
   const b = await c.req.json().catch(() => null);
-  if (!b || !("last_payment_date" in b) || (b.last_payment_date !== null && !isDate(b.last_payment_date))) {
-    return c.json({ error: "Invalid last_payment_date" }, 400);
+  const invalid = () => c.json({ error: "Invalid monthly payment" }, 400);
+  if (!b || typeof b !== "object") return invalid();
+
+  const sets: string[] = [];
+  const vals: unknown[] = [];
+  if ("account_id" in b) {
+    if (!Number.isInteger(b.account_id)) return invalid();
+    if (!(await accountExists(c.env.DB, b.account_id))) return c.json({ error: "Unknown account" }, 400);
+    sets.push("account_id = ?");
+    vals.push(b.account_id);
   }
-  const res = await c.env.DB.prepare("UPDATE monthly_payments SET last_payment_date = ? WHERE id = ?")
-    .bind(b.last_payment_date, Number(c.req.param("id")))
+  if ("where_to" in b) {
+    const v = typeof b.where_to === "string" ? b.where_to.trim() : "";
+    if (!v || v.length > 200) return invalid();
+    sets.push("where_to = ?");
+    vals.push(v);
+  }
+  if ("what_for" in b) {
+    if (typeof b.what_for !== "string" || b.what_for.length > 200) return invalid();
+    sets.push("what_for = ?");
+    vals.push(b.what_for.trim());
+  }
+  if ("amount_cents" in b) {
+    if (!Number.isInteger(b.amount_cents) || b.amount_cents <= 0) return invalid();
+    sets.push("amount_cents = ?");
+    vals.push(b.amount_cents);
+  }
+  if ("day_of_month" in b) {
+    if (!Number.isInteger(b.day_of_month) || b.day_of_month < 1 || b.day_of_month > 31) return invalid();
+    sets.push("day_of_month = ?");
+    vals.push(b.day_of_month);
+  }
+  if ("last_payment_date" in b) {
+    if (b.last_payment_date !== null && !isDate(b.last_payment_date)) return invalid();
+    sets.push("last_payment_date = ?");
+    vals.push(b.last_payment_date);
+  }
+  if (sets.length === 0) return invalid();
+
+  const res = await c.env.DB.prepare(`UPDATE monthly_payments SET ${sets.join(", ")} WHERE id = ?`)
+    .bind(...vals, Number(c.req.param("id")))
     .run();
   if (!res.meta.changes) return c.json({ error: "Not found" }, 404);
   return c.body(null, 204);

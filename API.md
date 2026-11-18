@@ -206,9 +206,11 @@ Creates a monthly payment. `what_for` and `last_payment_date` are optional.
 Responses: `201` with the created payment, `400` `{ "error": "Invalid monthly payment" }` or `{ "error": "Unknown account" }`.
 
 ### `PATCH /api/monthly-payments/:id`
-Changes only the last payment date. Request: `{ "last_payment_date": "2026-11-15" }`, or `null` to clear it.
+Partial update. Send only the fields to change, using the same rules as `POST`. `last_payment_date` may be `null` to clear it.
 
-Responses: `204`, `400` for an invalid date, `404` if the id does not exist.
+Request example: `{ "last_payment_date": "2026-11-15" }`
+
+Responses: `204`, `400` for an invalid field or no fields (`{ "error": "Invalid monthly payment" }`) or an unknown `account_id` (`{ "error": "Unknown account" }`), `404` if the id does not exist.
 
 ### `DELETE /api/monthly-payments/:id`
 Response: `204` with no body. Returns `204` even if the id does not exist.
