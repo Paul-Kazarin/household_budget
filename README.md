@@ -5,6 +5,35 @@ React (Vite) frontend and Hono API on a single Cloudflare Worker, with D1 (SQLit
 - URL: https://personal-budget.kazarinp.workers.dev
 - Code: https://github.com/Paul-Kazarin/personal_budget (main)
 
+## Tech stack
+
+**Languages**
+- TypeScript for the frontend, the API, and the Vite config.
+- SQL (SQLite dialect) for the schema and migrations in `migrations/`.
+- JSON for config files (`wrangler.jsonc`, `package.json`, `tsconfig.json`).
+- HTML for the single `index.html` page.
+
+**Frontend**
+- React (function components and hooks, no router or state library).
+- Vite as the dev server and build tool.
+- Inline React styles with no CSS framework. Dialogs use the native `<dialog>` element.
+- CSV parsing is hand-written in `src/client/csv.ts`.
+
+**Backend**
+- Hono as the web framework for the REST API, running as a Cloudflare Worker.
+- jose to verify the Cloudflare Access token on each API request.
+
+**Data**
+- Cloudflare D1 (hosted SQLite) through the Worker binding. No ORM: plain SQL with parameterized queries.
+
+**Tooling and services**
+- Wrangler, Cloudflare's CLI, for deploys, local development, and database management.
+- Cloudflare Access for login.
+- Resend for suspicious-transaction emails.
+- Git and GitHub for source control.
+
+There is no automated test framework.
+
 ## Setup
 ```
 npm install
