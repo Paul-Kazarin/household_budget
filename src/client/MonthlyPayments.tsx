@@ -7,6 +7,7 @@ import {
 import { AccountSelect, type Account } from "./AccountSelect";
 import { dayTiming } from "./payments";
 import { CategorySelect } from "./CategorySelect";
+import { cardStyle } from "./cardStyle";
 import type { Category } from "./ImportDialogs";
 
 export type Payment = {
@@ -178,13 +179,7 @@ export function MonthlyPayments({
   return (
     <section
       aria-label="Monthly payments"
-      style={{
-        background: "#fff",
-        border: "1px solid #d0d4da",
-        borderRadius: 8,
-        boxShadow: "0 1px 3px rgba(0,0,0,0.08)",
-        padding: 12,
-      }}
+      style={cardStyle}
     >
       <h2 style={{ marginTop: 0 }}>Monthly payments</h2>
       {error && <p style={{ color: "crimson" }}>{error}</p>}

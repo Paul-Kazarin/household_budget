@@ -4,6 +4,7 @@ import { AccountSelect, type Account } from "./AccountSelect";
 import { MonthlyPayments, type Payment } from "./MonthlyPayments";
 import { IncomeSources, type Source } from "./IncomeSources";
 import { buildProjection, monthKey } from "./projection";
+import { cardStyle, panelStyle } from "./cardStyle";
 import { TransactionsDialog, type Detail, type Kind } from "./TransactionsDialog";
 import { SummaryTable, monthLabel, type SummaryRow } from "./SummaryTable";
 import { ReviewDialog, UploadDialog, type Category, type ImportResult } from "./ImportDialogs";
@@ -132,12 +133,16 @@ export function App() {
       }}
     >
       {/* minWidth 0 lets wide tables scroll inside the half instead of stretching it */}
-      <div style={{ minWidth: 0, padding: "1.5rem", borderRight: "1px solid #ccc" }}>
-      <h1 style={{ marginTop: 0 }}>Personal Budget</h1>
+      <div style={{ ...panelStyle, borderRight: "1px solid #d0d4da" }}>
+      <h1 style={{ margin: 0 }}>Personal Budget</h1>
+      {notice && <p style={{ background: "#eef7ee", padding: 8, margin: 0 }}>{notice}</p>}
+      {error && <p style={{ color: "crimson", margin: 0 }}>{error}</p>}
+      <section aria-label="Add transactions" style={cardStyle}>
+      <h2 style={{ marginTop: 0 }}>Add transactions</h2>
       <div style={{ marginBottom: 16 }}>
         <button onClick={() => setStage("upload")}>Import transactions</button>
       </div>
-      <form onSubmit={add} style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
+      <form onSubmit={add} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <AccountSelect
           accounts={accounts}
           value={manualAccountId}
@@ -155,8 +160,7 @@ export function App() {
         </select>
         <button>Add</button>
       </form>
-      {notice && <p style={{ background: "#eef7ee", padding: 8 }}>{notice}</p>}
-      {error && <p style={{ color: "crimson" }}>{error}</p>}
+      </section>
       <SummaryTable
         title="Expenses"
         rows={allRows.filter((r) => r.kind === "expense")}
@@ -177,17 +181,7 @@ export function App() {
       />
 
       </div>
-      <div
-        style={{
-          minWidth: 0,
-          padding: "1rem",
-          background: "#f3f4f6",
-          display: "flex",
-          flexDirection: "column",
-          gap: 24,
-          alignItems: "stretch",
-        }}
-      >
+      <div style={panelStyle}>
         <MonthlyPayments
           accounts={accounts}
           onAccountsChanged={loadAccounts}

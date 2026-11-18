@@ -1,5 +1,6 @@
 import { useEffect, useRef, type CSSProperties } from "react";
 import { UNCATEGORIZED } from "./projection";
+import { cardStyle } from "./cardStyle";
 
 export type SummaryRow = {
   category: string;
@@ -80,8 +81,9 @@ export function SummaryTable({
   const monthTotal = (m: string) =>
     rows.filter((r) => r.month === m).reduce((sum, r) => sum + r.total_cents, 0);
 
-  // Show the current month by default (as the last visible column): scroll when the table first
-  // appears and whenever the set of months changes, not on every reload, so the user's position stays.
+  // Show the current month by default, centered in the space right of the frozen Category column,
+  // so a few past and future months are visible around it. Scroll when the table first appears and
+  // whenever the set of months changes, not on every reload, so the user's position stays.
   const scrollRef = useRef<HTMLDivElement>(null);
   const hasRows = rows.length > 0;
   const monthsKey = months.join(",");
@@ -89,12 +91,18 @@ export function SummaryTable({
     const el = scrollRef.current;
     if (!el) return;
     const th = el.querySelector<HTMLElement>(`th[data-month="${currentMonth}"]`);
-    el.scrollLeft = th ? Math.max(0, th.offsetLeft + th.offsetWidth - el.clientWidth) : el.scrollWidth;
+    if (!th) {
+      el.scrollLeft = el.scrollWidth;
+      return;
+    }
+    const frozenWidth = el.querySelector<HTMLElement>("th")?.offsetWidth ?? 0;
+    const monthCenter = th.offsetLeft + th.offsetWidth / 2;
+    el.scrollLeft = Math.max(0, monthCenter - (frozenWidth + (el.clientWidth - frozenWidth) / 2));
   }, [hasRows, monthsKey, currentMonth]);
 
   return (
-    <section style={{ marginBottom: 32 }}>
-      <h2>{title}</h2>
+    <section aria-label={title} style={cardStyle}>
+      <h2 style={{ marginTop: 0 }}>{title}</h2>
       {rows.length === 0 ? (
         <p>No {title.toLowerCase()} yet.</p>
       ) : (

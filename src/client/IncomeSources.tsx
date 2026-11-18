@@ -1,5 +1,6 @@
 import { estimatedMonthlyTotalCents, monthlyEquivalentCents } from "./income";
 import { CategorySelect } from "./CategorySelect";
+import { cardStyle } from "./cardStyle";
 import type { Category } from "./ImportDialogs";
 import {
   useState,
@@ -171,13 +172,7 @@ export function IncomeSources({
   return (
     <section
       aria-label="Income"
-      style={{
-        background: "#fff",
-        border: "1px solid #d0d4da",
-        borderRadius: 8,
-        boxShadow: "0 1px 3px rgba(0,0,0,0.08)",
-        padding: 12,
-      }}
+      style={cardStyle}
     >
       <h2 style={{ marginTop: 0 }}>Income</h2>
       {error && <p style={{ color: "crimson" }}>{error}</p>}
