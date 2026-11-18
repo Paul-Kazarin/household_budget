@@ -1,22 +1,11 @@
-export type DuePayment = { day_of_month: number; last_payment_date: string | null };
-
-const pad = (n: number) => String(n).padStart(2, "0");
+export type Timing = "ahead" | "behind";
 
 /**
- * Whether to highlight a payment as due.
- * - With a last payment date: due when today has reached its day of the month (day capped to the
- *   month's length) and the last payment is before this month, i.e. a tracked payment was missed.
- * - Without a last payment date: only on the due day itself. Once the day has passed, the row is
- *   no longer flagged, because there is no payment history to say it was missed.
+ * Compares a payment's day of the month with today's date.
+ * "ahead": the day is today or later this month. "behind": the day has already passed.
+ * The day is capped to the month's length, so day 31 counts as the 28th in a 28-day February.
  */
-export function isDueNow(p: DuePayment, today: Date): boolean {
-  const year = today.getFullYear();
-  const month = today.getMonth(); // 0-based
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const dueDay = Math.min(p.day_of_month, daysInMonth);
-
-  if (p.last_payment_date === null) return today.getDate() === dueDay;
-
-  if (today.getDate() < dueDay) return false;
-  return p.last_payment_date < `${year}-${pad(month + 1)}-01`;
+export function dayTiming(dayOfMonth: number, today: Date): Timing {
+  const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+  return today.getDate() <= Math.min(dayOfMonth, daysInMonth) ? "ahead" : "behind";
 }

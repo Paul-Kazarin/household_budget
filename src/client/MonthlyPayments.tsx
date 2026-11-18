@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { AccountSelect, type Account } from "./AccountSelect";
-import { isDueNow } from "./payments";
+import { dayTiming } from "./payments";
 
 type Payment = {
   id: number;
@@ -23,7 +23,8 @@ type Draft = {
 };
 
 const fmt = (cents: number) => (cents / 100).toFixed(2);
-const UNPAID_BG = "#fff3cd";
+const AHEAD_BG = "#ffc0cb"; // pink: day of month is today or still ahead
+const BEHIND_BG = "#c8f0c8"; // green: day of month has passed
 const th: CSSProperties = {
   textAlign: "left",
   padding: "6px 6px",
@@ -231,7 +232,7 @@ export function MonthlyPayments({
                   </td>
                 </tr>
               ) : (
-                <tr key={p.id} style={{ background: isDueNow(p, today) ? UNPAID_BG : undefined }}>
+                <tr key={p.id} style={{ background: dayTiming(p.day_of_month, today) === "ahead" ? AHEAD_BG : BEHIND_BG }}>
                   <td style={td}>{p.account}</td>
                   <td style={td}>{p.where_to}</td>
                   <td style={td}>{p.what_for}</td>
@@ -264,10 +265,11 @@ export function MonthlyPayments({
           )}
         </table>
       </div>
-      {payments.some((p) => isDueNow(p, today)) && (
+      {payments.length > 0 && (
         <p style={{ fontSize: 13, margin: "8px 0 0" }}>
-          <span style={{ background: UNPAID_BG, padding: "1px 6px" }}>Highlighted</span> = due today,
-          or its day has passed and the last payment date is before this month.
+          <span style={{ background: AHEAD_BG, padding: "1px 6px" }}>Pink</span> = day of month is
+          today or still ahead. <span style={{ background: BEHIND_BG, padding: "1px 6px" }}>Green</span>{" "}
+          = day of month has passed.
         </p>
       )}
 
