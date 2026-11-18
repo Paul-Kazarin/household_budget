@@ -7,6 +7,9 @@ type Env = {
     ACCESS_TEAM_DOMAIN?: string; // e.g. myteam.cloudflareaccess.com
     ACCESS_AUD?: string; // Application Audience (AUD) tag
     DISABLE_AUTH?: string; // "true" only in .dev.vars for local development
+    RESEND_API_KEY?: string; // secret: wrangler secret put RESEND_API_KEY
+    SUSPICIOUS_EMAIL_TO?: string; // where suspicious-transaction emails go
+    EMAIL_FROM?: string; // defaults to Resend's sandbox sender
   };
 };
 
@@ -77,7 +80,7 @@ app.delete("/api/categories/:id", async (c) => {
 // Transactions
 app.get("/api/transactions", async (c) => {
   const { results } = await c.env.DB.prepare(
-    `SELECT t.id, t.date, t.amount_cents, t.description, t.category_id, c.name AS category
+    `SELECT t.id, t.date, t.amount_cents, t.description, t.category_id, t.suspicious, c.name AS category
      FROM transactions t LEFT JOIN categories c ON c.id = t.category_id
      ORDER BY t.date DESC, t.id DESC LIMIT 500`
   ).all();
@@ -102,6 +105,117 @@ app.post("/api/transactions", async (c) => {
     .bind(b.date, b.amount_cents, (b.description ?? "").slice(0, 500), b.category_id ?? null)
     .first();
   return c.json(row, 201);
+});
+
+type ImportItem = {
+  date: string;
+  amount_cents: number;
+  description: string;
+  reference: string | null;
+  category_id: number | null;
+  suspicious: boolean;
+};
+
+const MAX_IMPORT = 500;
+
+function parseImportItem(x: any): ImportItem | null {
+  if (
+    !x ||
+    !isDate(x.date) ||
+    !Number.isInteger(x.amount_cents) ||
+    typeof x.description !== "string" ||
+    (x.reference != null && (typeof x.reference !== "string" || x.reference.length > 100)) ||
+    (x.category_id != null && !Number.isInteger(x.category_id)) ||
+    typeof x.suspicious !== "boolean"
+  ) {
+    return null;
+  }
+  return {
+    date: x.date,
+    amount_cents: x.amount_cents,
+    description: x.description.trim().slice(0, 500),
+    reference: x.reference ? x.reference.trim() || null : null,
+    category_id: x.category_id ?? null,
+    suspicious: x.suspicious,
+  };
+}
+
+async function sendSuspiciousEmail(
+  env: Env["Bindings"],
+  items: ImportItem[]
+): Promise<{ sent: boolean; reason?: string }> {
+  if (!env.RESEND_API_KEY || !env.SUSPICIOUS_EMAIL_TO) {
+    return { sent: false, reason: "Email is not configured" };
+  }
+  const lines = items.map(
+    (t) =>
+      `${t.date}  ${(t.amount_cents / 100).toFixed(2).padStart(10)}  ${t.description}` +
+      (t.reference ? `  (ref ${t.reference})` : "")
+  );
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${env.RESEND_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: env.EMAIL_FROM || "Personal Budget <onboarding@resend.dev>",
+        to: [env.SUSPICIOUS_EMAIL_TO],
+        subject: `Personal Budget: ${items.length} suspicious transaction(s) to investigate`,
+        text: `These transactions were flagged as suspicious during import:\n\n${lines.join("\n")}\n`,
+      }),
+    });
+    if (!res.ok) return { sent: false, reason: `Email service returned ${res.status}` };
+    return { sent: true };
+  } catch {
+    return { sent: false, reason: "Could not reach email service" };
+  }
+}
+
+app.post("/api/transactions/import", async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const list = body?.transactions;
+  if (!Array.isArray(list) || list.length === 0 || list.length > MAX_IMPORT) {
+    return c.json({ error: `Provide 1 to ${MAX_IMPORT} transactions` }, 400);
+  }
+  const items: ImportItem[] = [];
+  for (const x of list) {
+    const item = parseImportItem(x);
+    if (!item) return c.json({ error: "Invalid transaction in import" }, 400);
+    items.push(item);
+  }
+
+  const { results: cats } = await c.env.DB.prepare("SELECT id FROM categories").all<{ id: number }>();
+  const validIds = new Set(cats.map((r) => r.id));
+  if (items.some((t) => t.category_id != null && !validIds.has(t.category_id))) {
+    return c.json({ error: "Unknown category" }, 400);
+  }
+
+  const stmt = c.env.DB.prepare(
+    `INSERT OR IGNORE INTO transactions
+       (date, amount_cents, description, category_id, reference, suspicious)
+     VALUES (?, ?, ?, ?, ?, ?)`
+  );
+  const results = await c.env.DB.batch(
+    items.map((t) =>
+      stmt.bind(t.date, t.amount_cents, t.description, t.category_id, t.reference, t.suspicious ? 1 : 0)
+    )
+  );
+  const inserted = items.filter((_, i) => (results[i].meta.changes ?? 0) > 0);
+  const suspicious = inserted.filter((t) => t.suspicious);
+
+  const email = suspicious.length
+    ? await sendSuspiciousEmail(c.env, suspicious)
+    : { sent: false, reason: "No suspicious transactions" };
+
+  return c.json({
+    imported: inserted.length,
+    skipped_duplicates: items.length - inserted.length,
+    suspicious: suspicious.length,
+    email_sent: email.sent,
+    email_note: email.reason ?? null,
+  });
 });
 
 app.delete("/api/transactions/:id", async (c) => {

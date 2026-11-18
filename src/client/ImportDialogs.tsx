@@ -1,0 +1,194 @@
+import { useState, type FormEvent } from "react";
+import { Dialog } from "./Dialog";
+import { parseBankCsv, type ImportRow } from "./csv";
+
+export type Category = { id: number; name: string };
+export type ImportResult = {
+  imported: number;
+  skipped_duplicates: number;
+  suspicious: number;
+  email_sent: boolean;
+  email_note: string | null;
+};
+
+const MAX_FILE_BYTES = 1_000_000;
+const fmt = (cents: number) => (cents / 100).toFixed(2);
+
+export function UploadDialog({
+  open,
+  onClose,
+  onParsed,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onParsed: (rows: ImportRow[]) => void;
+}) {
+  const [problems, setProblems] = useState<string[]>([]);
+
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const file = new FormData(e.currentTarget).get("file");
+    if (!(file instanceof File) || file.size === 0) return setProblems(["Choose a CSV file."]);
+    if (file.size > MAX_FILE_BYTES) return setProblems(["File is too large (limit 1 MB)."]);
+    const { rows, errors } = parseBankCsv(await file.text());
+    if (rows.length === 0) return setProblems(errors.length ? errors : ["No transactions found."]);
+    setProblems([]);
+    onParsed(rows);
+  };
+
+  return (
+    <Dialog open={open} onClose={onClose} title="Import transactions">
+      <form onSubmit={submit}>
+        <p>
+          Choose a bank CSV file with the columns Posted Date, Payee and Amount. Reference Number
+          is used to skip transactions you have already imported.
+        </p>
+        <input name="file" type="file" accept=".csv,text/csv" required />
+        {problems.length > 0 && (
+          <ul style={{ color: "crimson", maxHeight: 120, overflow: "auto" }}>
+            {problems.slice(0, 10).map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+            {problems.length > 10 && <li>…and {problems.length - 10} more</li>}
+          </ul>
+        )}
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 16 }}>
+          <button type="button" onClick={onClose}>Cancel</button>
+          <button type="submit">Upload</button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+export function ReviewDialog({
+  open,
+  rows,
+  categories,
+  onChange,
+  onCategoriesChanged,
+  onClose,
+  onImported,
+}: {
+  open: boolean;
+  rows: ImportRow[];
+  categories: Category[];
+  onChange: (rows: ImportRow[]) => void;
+  onCategoriesChanged: () => void;
+  onClose: () => void;
+  onImported: (result: ImportResult) => void;
+}) {
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [newCategory, setNewCategory] = useState("");
+
+  const update = (key: number, patch: Partial<ImportRow>) =>
+    onChange(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+
+  const addCategory = async () => {
+    const name = newCategory.trim();
+    if (!name) return;
+    const res = await fetch("/api/categories", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    if (res.status === 409) return setError("That category already exists.");
+    if (!res.ok) return setError("Could not add category.");
+    setError("");
+    setNewCategory("");
+    onCategoriesChanged();
+  };
+
+  const submit = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/transactions/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          transactions: rows.map(({ key: _key, ...t }) => t),
+        }),
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        return setError(body?.error ?? "Import failed.");
+      }
+      onImported(await res.json());
+    } catch {
+      setError("Import failed. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const flagged = rows.filter((r) => r.suspicious).length;
+
+  return (
+    <Dialog open={open} onClose={onClose} title={`Review ${rows.length} transactions`} width={900}>
+      <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
+        <input
+          value={newCategory}
+          onChange={(e) => setNewCategory(e.target.value)}
+          placeholder="New category"
+          maxLength={100}
+        />
+        <button type="button" onClick={addCategory}>Add category</button>
+      </div>
+      <div style={{ maxHeight: "55vh", overflow: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead>
+            <tr style={{ textAlign: "left", position: "sticky", top: 0, background: "white" }}>
+              <th>Date</th>
+              <th>Payee</th>
+              <th style={{ textAlign: "right" }}>Amount</th>
+              <th>Category</th>
+              <th>Suspicious</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.key} style={{ background: r.suspicious ? "#fff0f0" : undefined }}>
+                <td>{r.date}</td>
+                <td>{r.description}</td>
+                <td style={{ textAlign: "right" }}>{fmt(r.amount_cents)}</td>
+                <td>
+                  <select
+                    value={r.category_id ?? ""}
+                    onChange={(e) =>
+                      update(r.key, { category_id: e.target.value ? Number(e.target.value) : null })
+                    }
+                  >
+                    <option value="">Uncategorized</option>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+                </td>
+                <td style={{ textAlign: "center" }}>
+                  <input
+                    type="checkbox"
+                    checked={r.suspicious}
+                    aria-label={`Suspicious: ${r.description}`}
+                    onChange={(e) => update(r.key, { suspicious: e.target.checked })}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {error && <p style={{ color: "crimson" }}>{error}</p>}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 16 }}>
+        <span>{flagged > 0 ? `${flagged} flagged: will be emailed for investigation` : "None flagged"}</span>
+        <span style={{ display: "flex", gap: 8 }}>
+          <button type="button" onClick={onClose} disabled={busy}>Cancel</button>
+          <button type="button" onClick={submit} disabled={busy}>
+            {busy ? "Saving…" : `Import ${rows.length} transactions`}
+          </button>
+        </span>
+      </div>
+    </Dialog>
+  );
+}

@@ -2,6 +2,9 @@
 
 React (Vite) frontend and Hono API on a single Cloudflare Worker, with D1 (SQLite) storage.
 
+- URL: https://personal-budget.kazarinp.workers.dev
+- Code: https://github.com/Paul-Kazarin/personal_budget (main)
+
 ## Setup
 ```
 npm install
@@ -22,6 +25,21 @@ npx wrangler d1 create budget-db     # paste database_id into wrangler.jsonc
 npm run db:migrate:remote
 npm run deploy
 ```
+
+## Importing transactions
+
+Use the "Import transactions" button. Upload a bank CSV with the columns `Posted Date`, `Payee` and `Amount` (`Reference Number` is optional but lets the app skip transactions you already imported). Assign categories, tick "Suspicious" where needed, and import.
+
+### Suspicious transaction emails
+
+Flagged transactions are emailed through [Resend](https://resend.com) (free tier). The transactions are saved even if the email fails.
+
+1. Create a Resend account and an API key.
+2. Set `SUSPICIOUS_EMAIL_TO` in `wrangler.jsonc` to the email address you signed up to Resend with. Without a verified domain, Resend only delivers to that address.
+3. Store the key as a secret: `npx wrangler secret put RESEND_API_KEY`.
+4. Optional: for local testing, add `RESEND_API_KEY=...` and `SUSPICIOUS_EMAIL_TO=...` to `.dev.vars`.
+
+To send from your own address or to other recipients, verify a domain in Resend and set `EMAIL_FROM`.
 
 ## Authentication (Cloudflare Access)
 

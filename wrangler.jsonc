@@ -8,6 +8,9 @@
     "run_worker_first": ["/api/*"]
   },
   "vars": {
+    // Address that receives suspicious-transaction emails (must be the Resend account's email
+    // while using the onboarding@resend.dev sender). Leave empty to disable emails.
+    "SUSPICIOUS_EMAIL_TO": "kazarinp@gmail.com",
     // Cloudflare Zero Trust > Settings > Custom Pages shows your team domain
     "ACCESS_TEAM_DOMAIN": "rapid-union-feff.cloudflareaccess.com",
     // Zero Trust > Access > Applications > your app > Application Audience (AUD) Tag

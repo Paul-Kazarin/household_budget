@@ -66,6 +66,7 @@ Transaction object:
 | `amount_cents` | integer | Negative is an expense, positive is income |
 | `description` | string | Up to 500 characters |
 | `category_id` | integer or null | |
+| `suspicious` | 0 or 1 | Returned by `GET`. Set by import. |
 
 ### `GET /api/transactions`
 Returns up to 500 transactions, newest first (by date, then id). Each item also includes `category` (the category name or `null`).
@@ -104,6 +105,36 @@ Request:
 Responses:
 - `201`: the created transaction (without the `category` name field).
 - `400`: `{ "error": "Invalid transaction" }`
+
+### `POST /api/transactions/import`
+Saves up to 500 reviewed transactions in one call. Rows whose `reference` already exists in the database are skipped, so importing the same file twice is safe. Transactions flagged `suspicious` that were newly saved are emailed to `SUSPICIOUS_EMAIL_TO`. The transactions are saved before the email is attempted, so an email failure does not lose data.
+
+Request:
+```json
+{
+  "transactions": [
+    {
+      "date": "2026-11-17",
+      "amount_cents": -6543,
+      "description": "HARMONS - BANGERTER #1 DRAPER UT",
+      "reference": "55263526321970079790065",
+      "category_id": 1,
+      "suspicious": false
+    }
+  ]
+}
+```
+- `reference`: string up to 100 characters, or `null`.
+- `category_id`: an existing category id, or `null`.
+- `suspicious`: required boolean.
+
+Responses:
+- `200`:
+  ```json
+  { "imported": 2, "skipped_duplicates": 0, "suspicious": 1,
+    "email_sent": false, "email_note": "Email is not configured" }
+  ```
+- `400`: `{ "error": "..." }` for an empty or oversized list, an invalid row, or an unknown category.
 
 ### `DELETE /api/transactions/:id`
 Deletes a transaction.
