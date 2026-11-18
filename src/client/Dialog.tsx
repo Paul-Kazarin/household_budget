@@ -14,6 +14,8 @@ export function Dialog({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const openRef = useRef(open);
+  openRef.current = open;
 
   useEffect(() => {
     const d = ref.current;
@@ -25,7 +27,11 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      onClose={onClose}
+      // The browser also fires "close" when we close the dialog from code (open=false).
+      // Only treat it as a user cancel (Esc) while the parent still wants it open.
+      onClose={() => {
+        if (openRef.current) onClose();
+      }}
       style={{ width, maxWidth: "95vw", border: "1px solid #999", borderRadius: 8, padding: 16 }}
     >
       <h2 style={{ marginTop: 0 }}>{title}</h2>
