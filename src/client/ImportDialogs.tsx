@@ -13,7 +13,13 @@ export type ImportResult = {
 
 const MAX_FILE_BYTES = 1_000_000;
 const fmt = (cents: number) => (cents / 100).toFixed(2);
-const payeeKey = (description: string) => description.trim().replace(/\s+/g, " ").toUpperCase();
+// Groups payees ignoring store/reference numbers: tokens with "#", or an optional
+// letter followed by digits (e.g. "#03332", "F8209", "025389", "CONF#z12jv0cbj").
+const payeeKey = (description: string) => {
+  const tokens = description.trim().toUpperCase().split(/\s+/);
+  const kept = tokens.filter((t) => !t.includes("#") && !/^[A-Z]?\d+$/.test(t));
+  return (kept.length ? kept : tokens).join(" ");
+};
 
 export function UploadDialog({
   open,
