@@ -45,7 +45,7 @@ export function UploadDialog({
     const file = new FormData(e.currentTarget).get("file");
     if (!(file instanceof File) || file.size === 0) return setProblems(["Choose a CSV file."]);
     if (file.size > MAX_FILE_BYTES) return setProblems(["File is too large (limit 1 MB)."]);
-    const { rows, errors } = parseBankCsv(await file.text());
+    const { rows, errors } = await parseBankCsv(await file.text());
     if (rows.length === 0) return setProblems(errors.length ? errors : ["No transactions found."]);
     setProblems([]);
     onParsed(rows, account);
@@ -55,8 +55,8 @@ export function UploadDialog({
     <Dialog open={open} onClose={onClose} title="Import transactions">
       <form onSubmit={submit}>
         <p>
-          Choose a bank CSV file with the columns Posted Date, Payee and Amount. Reference Number
-          is used to skip transactions you have already imported.
+          Choose a bank CSV file. Supported columns: Posted Date, Payee or Description, and either
+          Amount or Debit and Credit. Transactions you have already imported are skipped.
         </p>
         <div style={{ marginBottom: 12 }}>
           Bank account:{" "}

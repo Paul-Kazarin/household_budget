@@ -28,7 +28,14 @@ npm run deploy
 
 ## Importing transactions
 
-Use the "Import transactions" button. Upload a bank CSV with the columns `Posted Date`, `Payee` and `Amount` (`Reference Number` is optional but lets the app skip transactions you already imported). Assign categories, tick "Suspicious" where needed, and import.
+Use the "Import transactions" button, choose (or add) the bank account, and upload a bank CSV. Two layouts are supported:
+
+- `Posted Date`, `Payee` or `Description`, `Amount`, and optionally `Reference Number`.
+- `Posted Date`, `Description` or `Payee`, `Debit`, `Credit` (card exports). Debits become expenses and credits become income. `Card No.` is used if present.
+
+Rows are dated by `Posted Date`. Already-imported rows are skipped on re-import: by the bank's reference number when the file has one, otherwise by a generated key built from the posted date, card number, description and amount.
+
+Then assign categories, tick "Suspicious" where needed, and import.
 
 ### Suspicious transaction emails
 

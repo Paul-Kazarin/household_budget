@@ -61,7 +61,25 @@ function parseAmount(v: string): number | null {
   return Math.round(Number(s) * 100);
 }
 
-export function parseBankCsv(text: string): { rows: ImportRow[]; errors: string[] } {
+// Blank cells count as 0; anything else must be a valid number.
+function parseOptionalAmount(v: string | undefined): number | null {
+  return (v ?? "").trim() === "" ? 0 : parseAmount(v!);
+}
+
+async function sha256Hex(input: string): Promise<string> {
+  const bytes = new TextEncoder().encode(input);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Parses a bank CSV. Supported layouts:
+ * - Posted Date, Payee (or Description), Amount, optional Reference Number
+ * - Posted Date, Description (or Payee), Debit, Credit (card exports; debit = expense)
+ * Rows without a bank reference number get a generated key (posted date, card number,
+ * description, amount, and a counter for identical rows) so re-importing a file is safe.
+ */
+export async function parseBankCsv(text: string): Promise<{ rows: ImportRow[]; errors: string[] }> {
   const table = parseCsv(text);
   if (table.length === 0) return { rows: [], errors: ["The file is empty."] };
 
@@ -69,44 +87,70 @@ export function parseBankCsv(text: string): { rows: ImportRow[]; errors: string[
   const col = (...names: string[]) => header.findIndex((h) => names.includes(h));
   const iDate = col("posted date", "date");
   const iAmount = col("amount");
+  const iDebit = col("debit");
+  const iCredit = col("credit");
   const iPayee = col("payee", "description");
   const iRef = col("reference number", "reference");
-  if (iDate < 0 || iAmount < 0 || iPayee < 0) {
+  const iCard = col("card no.", "card no", "card number");
+  const hasAmounts = iAmount >= 0 || iDebit >= 0 || iCredit >= 0;
+  if (iDate < 0 || iPayee < 0 || !hasAmounts) {
     return {
       rows: [],
-      errors: ["Missing columns. Expected at least: Posted Date, Payee, Amount."],
+      errors: [
+        "Missing columns. Expected Posted Date, Payee or Description, and either Amount or Debit/Credit.",
+      ],
     };
   }
 
   const rows: ImportRow[] = [];
   const errors: string[] = [];
-  const seen = new Set<string>();
-  table.slice(1).forEach((r, idx) => {
+  const seenRefs = new Set<string>();
+  const occurrences = new Map<string, number>();
+
+  for (const [idx, r] of table.slice(1).entries()) {
     const line = idx + 2;
     const date = parseDate(r[iDate] ?? "");
-    const amount = parseAmount(r[iAmount] ?? "");
+    let amount: number | null;
+    if (iAmount >= 0) {
+      amount = parseAmount(r[iAmount] ?? "");
+    } else {
+      const debit = parseOptionalAmount(iDebit >= 0 ? r[iDebit] : "");
+      const credit = parseOptionalAmount(iCredit >= 0 ? r[iCredit] : "");
+      const blank = (iDebit < 0 || (r[iDebit] ?? "").trim() === "") &&
+        (iCredit < 0 || (r[iCredit] ?? "").trim() === "");
+      amount = debit === null || credit === null || blank ? null : credit - debit;
+    }
     if (!date || amount === null) {
       errors.push(`Line ${line}: invalid date or amount, row skipped.`);
-      return;
+      continue;
     }
-    const reference = iRef >= 0 ? (r[iRef] ?? "").trim() || null : null;
+    const description = (r[iPayee] ?? "").trim();
+
+    let reference = iRef >= 0 ? (r[iRef] ?? "").trim() || null : null;
     if (reference) {
-      if (seen.has(reference)) {
+      if (seenRefs.has(reference)) {
         errors.push(`Line ${line}: duplicate reference number in file, row skipped.`);
-        return;
+        continue;
       }
-      seen.add(reference);
+      seenRefs.add(reference);
+    } else {
+      const card = iCard >= 0 ? (r[iCard] ?? "").trim() : "";
+      const base = [date, card, description.toUpperCase(), amount].join("|");
+      const n = (occurrences.get(base) ?? 0) + 1;
+      occurrences.set(base, n);
+      reference = `gen:${await sha256Hex(`${base}|${n}`)}`;
     }
+
     rows.push({
       key: rows.length,
       date,
       amount_cents: amount,
-      description: (r[iPayee] ?? "").trim(),
+      description,
       reference,
       category_id: null,
       suspicious: false,
     });
-  });
+  }
   if (rows.length > 500) {
     return { rows: [], errors: ["Too many rows. Import at most 500 transactions at a time."] };
   }
