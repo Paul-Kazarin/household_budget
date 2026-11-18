@@ -183,6 +183,7 @@ export function ReviewDialog({
                 <td>
                   <select
                     value={r.category_id ?? ""}
+                    style={r.category_id == null ? { background: "#ffc0cb" } : undefined}
                     onChange={(e) => setCategory(r, e.target.value ? Number(e.target.value) : null)}
                   >
                     <option value="">Uncategorized</option>
