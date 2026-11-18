@@ -1,6 +1,4 @@
 import {
-  useCallback,
-  useEffect,
   useState,
   type CSSProperties,
   type FormEvent,
@@ -11,7 +9,7 @@ import { dayTiming } from "./payments";
 import { CategorySelect } from "./CategorySelect";
 import type { Category } from "./ImportDialogs";
 
-type Payment = {
+export type Payment = {
   id: number;
   account_id: number;
   account: string;
@@ -52,28 +50,24 @@ export function MonthlyPayments({
   onAccountsChanged,
   categories,
   onCategoriesChanged,
+  payments,
+  setPayments,
+  reload,
 }: {
+  payments: Payment[];
+  setPayments: React.Dispatch<React.SetStateAction<Payment[]>>;
+  reload: () => Promise<void> | void;
   accounts: Account[];
   onAccountsChanged: () => Promise<void> | void;
   categories: Category[];
   onCategoriesChanged: () => Promise<void> | void;
 }) {
-  const [payments, setPayments] = useState<Payment[]>([]);
   const [error, setError] = useState("");
   const [accountId, setAccountId] = useState<number | null>(null);
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
 
-  const load = useCallback(async () => {
-    const res = await fetch("/api/monthly-payments");
-    if (!res.ok) return setError("Failed to load monthly payments");
-    setPayments(await res.json());
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
 
   const add = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -97,7 +91,7 @@ export function MonthlyPayments({
     setError("");
     form.reset();
     setCategoryId(null);
-    load();
+    reload();
   };
 
   const setLastPayment = async (p: Payment, value: string) => {
@@ -110,7 +104,7 @@ export function MonthlyPayments({
     });
     if (!res.ok) {
       setError("Could not save the date.");
-      load();
+      reload();
     }
   };
 
@@ -152,7 +146,7 @@ export function MonthlyPayments({
     if (!res.ok) return setError("Could not save. Check the fields and try again.");
     setError("");
     cancelEdit();
-    load();
+    reload();
   };
 
   // Enter saves and Escape cancels while a row is being edited. Enter on a button or dropdown keeps
@@ -175,7 +169,7 @@ export function MonthlyPayments({
     if (!window.confirm(`Delete the monthly payment to "${p.where_to}" (${fmt(p.amount_cents)})?`)) return;
     const res = await fetch(`/api/monthly-payments/${p.id}`, { method: "DELETE" });
     if (!res.ok) return setError("Could not delete the payment.");
-    load();
+    reload();
   };
 
   const today = new Date();

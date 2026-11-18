@@ -1,4 +1,5 @@
 import { useEffect, useRef, type CSSProperties } from "react";
+import { UNCATEGORIZED } from "./projection";
 
 export type SummaryRow = {
   category: string;
@@ -7,7 +8,6 @@ export type SummaryRow = {
   total_cents: number;
 };
 
-const UNCATEGORIZED = "Uncategorized";
 export const monthLabel = (m: string) =>
   new Date(`${m}-01T00:00:00Z`).toLocaleDateString(undefined, {
     month: "short",
@@ -15,6 +15,10 @@ export const monthLabel = (m: string) =>
     timeZone: "UTC",
   });
 const fmt = (cents: number) => (cents / 100).toFixed(2);
+
+// Projected (future) months use blue: dark blue for the month label, blue for the values.
+const PROJECTED_LABEL = "#0b2a6f";
+const PROJECTED_VALUE = "#1d6fe0";
 
 const linkButton: CSSProperties = {
   background: "none",
@@ -34,20 +38,21 @@ const frozen: CSSProperties = {
   minWidth: 150,
   borderRight: "1px solid #ccc",
 };
-const th = (align: "left" | "right", first = false): CSSProperties => ({
+const th = (align: "left" | "right", first = false, projected = false): CSSProperties => ({
   textAlign: align,
   padding: "6px 10px",
   borderBottom: "1px solid #999",
   whiteSpace: "nowrap",
   minWidth: first ? undefined : 90,
+  color: projected ? PROJECTED_LABEL : undefined,
   ...(first ? frozen : {}),
 });
-const td = (align: "left" | "right", value?: number, first = false): CSSProperties => ({
+const td = (align: "left" | "right", value?: number, first = false, projected = false): CSSProperties => ({
   textAlign: align,
   padding: "4px 10px",
   borderBottom: "1px solid #eee",
   whiteSpace: "nowrap",
-  color: value !== undefined && value < 0 ? "#b00020" : undefined,
+  color: projected ? PROJECTED_VALUE : value !== undefined && value < 0 ? "#b00020" : undefined,
   ...(first ? frozen : {}),
 });
 
@@ -55,11 +60,17 @@ export function SummaryTable({
   title,
   rows,
   months,
+  projectedMonths,
+  currentMonth,
+  projectionSource,
   onSelect,
 }: {
   title: string;
   rows: SummaryRow[];
   months: string[];
+  projectedMonths: Set<string>;
+  currentMonth: string;
+  projectionSource: string;
   onSelect: (category: string | null, month: string) => void;
 }) {
   const names = [...new Set(rows.map((r) => r.category))].sort((a, b) =>
@@ -69,15 +80,17 @@ export function SummaryTable({
   const monthTotal = (m: string) =>
     rows.filter((r) => r.month === m).reduce((sum, r) => sum + r.total_cents, 0);
 
-  // Show the latest months by default: scroll to the right end when the table first appears
-  // and whenever the set of months changes (not on every reload, so the user's position stays).
+  // Show the current month by default (as the last visible column): scroll when the table first
+  // appears and whenever the set of months changes, not on every reload, so the user's position stays.
   const scrollRef = useRef<HTMLDivElement>(null);
   const hasRows = rows.length > 0;
   const monthsKey = months.join(",");
   useEffect(() => {
     const el = scrollRef.current;
-    if (el) el.scrollLeft = el.scrollWidth;
-  }, [hasRows, monthsKey]);
+    if (!el) return;
+    const th = el.querySelector<HTMLElement>(`th[data-month="${currentMonth}"]`);
+    el.scrollLeft = th ? Math.max(0, th.offsetLeft + th.offsetWidth - el.clientWidth) : el.scrollWidth;
+  }, [hasRows, monthsKey, currentMonth]);
 
   return (
     <section style={{ marginBottom: 32 }}>
@@ -91,7 +104,9 @@ export function SummaryTable({
               <tr>
                 <th style={th("left", true)}>Category</th>
                 {months.map((m) => (
-                  <th key={m} style={th("right")}>{monthLabel(m)}</th>
+                  <th key={m} data-month={m} style={th("right", false, projectedMonths.has(m))}>
+                    {monthLabel(m)}
+                  </th>
                 ))}
               </tr>
             </thead>
@@ -101,13 +116,17 @@ export function SummaryTable({
                   <td style={td("left", undefined, true)}>{name}</td>
                   {months.map((m) => {
                     const v = cell.get(`${name}|${m}`);
+                    const projected = projectedMonths.has(m);
                     return (
-                      <td key={m} style={td("right", v)}>
-                        {v !== undefined && (
-                          <button style={linkButton} title="Show transactions" onClick={() => onSelect(name, m)}>
-                            {fmt(v)}
-                          </button>
-                        )}
+                      <td key={m} style={td("right", v, false, projected)}>
+                        {v !== undefined &&
+                          (projected ? (
+                            fmt(v)
+                          ) : (
+                            <button style={linkButton} title="Show transactions" onClick={() => onSelect(name, m)}>
+                              {fmt(v)}
+                            </button>
+                          ))}
                       </td>
                     );
                   })}
@@ -119,17 +138,24 @@ export function SummaryTable({
                 <td style={{ ...td("left", undefined, true), borderTop: "2px solid #333" }}>Total</td>
                 {months.map((m) => {
                   const hasData = rows.some((r) => r.month === m);
+                  const projected = projectedMonths.has(m);
                   return (
-                    <td key={m} style={{ ...td("right", monthTotal(m)), borderTop: "2px solid #333" }}>
-                      {hasData && (
-                        <button
-                          style={linkButton}
-                          title="Show all transactions for the month"
-                          onClick={() => onSelect(null, m)}
-                        >
-                          {fmt(monthTotal(m))}
-                        </button>
-                      )}
+                    <td
+                      key={m}
+                      style={{ ...td("right", monthTotal(m), false, projected), borderTop: "2px solid #333" }}
+                    >
+                      {hasData &&
+                        (projected ? (
+                          fmt(monthTotal(m))
+                        ) : (
+                          <button
+                            style={linkButton}
+                            title="Show all transactions for the month"
+                            onClick={() => onSelect(null, m)}
+                          >
+                            {fmt(monthTotal(m))}
+                          </button>
+                        ))}
                     </td>
                   );
                 })}
@@ -137,6 +163,11 @@ export function SummaryTable({
             </tfoot>
           </table>
         </div>
+      )}
+      {rows.length > 0 && projectedMonths.size > 0 && (
+        <p style={{ fontSize: 13, margin: "6px 0 0", color: PROJECTED_LABEL }}>
+          Blue months are projections from {projectionSource}, not actual transactions.
+        </p>
       )}
     </section>
   );

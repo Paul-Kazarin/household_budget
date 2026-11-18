@@ -2,15 +2,13 @@ import { estimatedMonthlyTotalCents, monthlyEquivalentCents } from "./income";
 import { CategorySelect } from "./CategorySelect";
 import type { Category } from "./ImportDialogs";
 import {
-  useCallback,
-  useEffect,
   useState,
   type CSSProperties,
   type FormEvent,
   type KeyboardEvent,
 } from "react";
 
-type Source = {
+export type Source = {
   id: number;
   who: string;
   where_from: string;
@@ -75,25 +73,19 @@ function FrequencySelect({
 export function IncomeSources({
   categories,
   onCategoriesChanged,
+  sources,
+  reload,
 }: {
+  sources: Source[];
+  reload: () => Promise<void> | void;
   categories: Category[];
   onCategoriesChanged: () => Promise<void> | void;
 }) {
-  const [sources, setSources] = useState<Source[]>([]);
   const [error, setError] = useState("");
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
 
-  const load = useCallback(async () => {
-    const res = await fetch("/api/income-sources");
-    if (!res.ok) return setError("Failed to load income");
-    setSources(await res.json());
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
 
   const add = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -114,7 +106,7 @@ export function IncomeSources({
     setError("");
     form.reset();
     setCategoryId(null);
-    load();
+    reload();
   };
 
   const startEdit = (s: Source) => {
@@ -150,7 +142,7 @@ export function IncomeSources({
     if (!res.ok) return setError("Could not save. Check the fields and try again.");
     setError("");
     cancelEdit();
-    load();
+    reload();
   };
 
   // Enter saves and Escape cancels while a row is being edited. Enter on a button or dropdown keeps
@@ -173,7 +165,7 @@ export function IncomeSources({
     if (!window.confirm(`Delete the income from "${s.where_from}" for ${s.who} (${fmt(s.amount_cents)})?`)) return;
     const res = await fetch(`/api/income-sources/${s.id}`, { method: "DELETE" });
     if (!res.ok) return setError("Could not delete the income.");
-    load();
+    reload();
   };
 
   return (

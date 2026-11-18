@@ -1,14 +1,17 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { type ImportRow } from "./csv";
 import { AccountSelect, type Account } from "./AccountSelect";
-import { MonthlyPayments } from "./MonthlyPayments";
-import { IncomeSources } from "./IncomeSources";
+import { MonthlyPayments, type Payment } from "./MonthlyPayments";
+import { IncomeSources, type Source } from "./IncomeSources";
+import { buildProjection, monthKey } from "./projection";
 import { TransactionsDialog, type Detail, type Kind } from "./TransactionsDialog";
 import { SummaryTable, monthLabel, type SummaryRow } from "./SummaryTable";
 import { ReviewDialog, UploadDialog, type Category, type ImportResult } from "./ImportDialogs";
 
 export function App() {
   const [summary, setSummary] = useState<SummaryRow[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [incomeSources, setIncomeSources] = useState<Source[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [manualAccountId, setManualAccountId] = useState<number | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -25,6 +28,18 @@ export function App() {
     setSummary(await res.json());
   };
 
+  const loadPayments = async () => {
+    const res = await fetch("/api/monthly-payments");
+    if (res.ok) setPayments(await res.json());
+    else setError("Failed to load monthly payments");
+  };
+
+  const loadIncomeSources = async () => {
+    const res = await fetch("/api/income-sources");
+    if (res.ok) setIncomeSources(await res.json());
+    else setError("Failed to load income");
+  };
+
   const loadAccounts = async () => {
     const res = await fetch("/api/accounts");
     if (res.ok) setAccounts(await res.json());
@@ -39,6 +54,8 @@ export function App() {
     load();
     loadCategories();
     loadAccounts();
+    loadPayments();
+    loadIncomeSources();
   }, []);
 
   const add = async (e: FormEvent<HTMLFormElement>) => {
@@ -84,7 +101,21 @@ export function App() {
     load();
   };
 
-  const months = [...new Set(summary.map((r) => r.month))].sort();
+  // Five years of projected months after the current one, built from Monthly payments (expenses)
+  // and Income (income). Months that already have real transactions are not projected.
+  const today = new Date();
+  const currentMonth = monthKey(today);
+  const projection = buildProjection({
+    payments,
+    sources: incomeSources,
+    today,
+    actualMonths: new Set(summary.map((r) => r.month)),
+  });
+  const projectedMonths = new Set(projection.months);
+  const allRows: SummaryRow[] = [...summary, ...projection.rows];
+  const months = [
+    ...new Set([...summary.map((r) => r.month), ...projection.months, currentMonth]),
+  ].sort();
   const detailTitle = detail
     ? `${detail.kind === "expense" ? "Expenses" : "Income"} · ${detail.category ?? "All categories"} · ${monthLabel(detail.month)}`
     : "";
@@ -128,14 +159,20 @@ export function App() {
       {error && <p style={{ color: "crimson" }}>{error}</p>}
       <SummaryTable
         title="Expenses"
-        rows={summary.filter((r) => r.kind === "expense")}
+        rows={allRows.filter((r) => r.kind === "expense")}
         months={months}
+        projectedMonths={projectedMonths}
+        currentMonth={currentMonth}
+        projectionSource="Monthly payments"
         onSelect={select("expense")}
       />
       <SummaryTable
         title="Income"
-        rows={summary.filter((r) => r.kind === "income")}
+        rows={allRows.filter((r) => r.kind === "income")}
         months={months}
+        projectedMonths={projectedMonths}
+        currentMonth={currentMonth}
+        projectionSource="the Income table (monthly equivalents)"
         onSelect={select("income")}
       />
 
@@ -156,8 +193,16 @@ export function App() {
           onAccountsChanged={loadAccounts}
           categories={categories}
           onCategoriesChanged={loadCategories}
+          payments={payments}
+          setPayments={setPayments}
+          reload={loadPayments}
         />
-        <IncomeSources categories={categories} onCategoriesChanged={loadCategories} />
+        <IncomeSources
+          categories={categories}
+          onCategoriesChanged={loadCategories}
+          sources={incomeSources}
+          reload={loadIncomeSources}
+        />
       </div>
 
       <TransactionsDialog
