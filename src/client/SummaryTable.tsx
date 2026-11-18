@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 
 export type SummaryRow = {
   category: string;
@@ -69,13 +69,23 @@ export function SummaryTable({
   const monthTotal = (m: string) =>
     rows.filter((r) => r.month === m).reduce((sum, r) => sum + r.total_cents, 0);
 
+  // Show the latest months by default: scroll to the right end when the table first appears
+  // and whenever the set of months changes (not on every reload, so the user's position stays).
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const hasRows = rows.length > 0;
+  const monthsKey = months.join(",");
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollLeft = el.scrollWidth;
+  }, [hasRows, monthsKey]);
+
   return (
     <section style={{ marginBottom: 32 }}>
       <h2>{title}</h2>
       {rows.length === 0 ? (
         <p>No {title.toLowerCase()} yet.</p>
       ) : (
-        <div style={{ overflowX: "auto" }}>
+        <div ref={scrollRef} style={{ overflowX: "auto" }}>
           <table style={{ borderCollapse: "separate", borderSpacing: 0, width: "100%" }}>
             <thead>
               <tr>
