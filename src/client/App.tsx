@@ -7,13 +7,8 @@ import { TransactionsDialog, type Detail, type Kind } from "./TransactionsDialog
 import { SummaryTable, monthLabel, type SummaryRow } from "./SummaryTable";
 import { ReviewDialog, UploadDialog, type Category, type ImportResult } from "./ImportDialogs";
 
-const fmt = (cents: number) => (cents / 100).toFixed(2);
-
-type Balance = { id: number; name: string; total_cents: number };
-
 export function App() {
   const [summary, setSummary] = useState<SummaryRow[]>([]);
-  const [balances, setBalances] = useState<Balance[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [manualAccountId, setManualAccountId] = useState<number | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -25,10 +20,9 @@ export function App() {
   const [detail, setDetail] = useState<Detail | null>(null);
 
   const load = async () => {
-    const [sum, bal] = await Promise.all([fetch("/api/summary"), fetch("/api/balances")]);
-    if (!sum.ok || !bal.ok) return setError("Failed to load data");
-    setSummary(await sum.json());
-    setBalances(await bal.json());
+    const res = await fetch("/api/summary");
+    if (!res.ok) return setError("Failed to load data");
+    setSummary(await res.json());
   };
 
   const loadAccounts = async () => {
@@ -96,7 +90,6 @@ export function App() {
     : "";
   const select = (kind: Kind) => (category: string | null, month: string) =>
     setDetail({ category, month, kind });
-  const balance = balances.reduce((sum, b) => sum + b.total_cents, 0);
 
   return (
     <main
@@ -110,35 +103,6 @@ export function App() {
       {/* minWidth 0 lets wide tables scroll inside the half instead of stretching it */}
       <div style={{ minWidth: 0, padding: "1.5rem", borderRight: "1px solid #ccc" }}>
       <h1 style={{ marginTop: 0 }}>Personal Budget</h1>
-      <section style={{ marginBottom: 16 }}>
-        <h2>Balance</h2>
-        <table style={{ borderCollapse: "collapse" }}>
-          <thead>
-            <tr>
-              <th style={{ textAlign: "left", padding: "4px 16px 4px 0", borderBottom: "1px solid #999" }}>Bank account</th>
-              <th style={{ textAlign: "right", padding: "4px 0 4px 16px", borderBottom: "1px solid #999" }}>Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            {balances.map((b) => (
-              <tr key={b.id}>
-                <td style={{ padding: "4px 16px 4px 0" }}>{b.name}</td>
-                <td style={{ padding: "4px 0 4px 16px", textAlign: "right", color: b.total_cents < 0 ? "#b00020" : undefined }}>
-                  {fmt(b.total_cents)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr style={{ fontWeight: "bold", borderTop: "2px solid #333" }}>
-              <td style={{ padding: "4px 16px 4px 0" }}>Total</td>
-              <td style={{ padding: "4px 0 4px 16px", textAlign: "right", color: balance < 0 ? "#b00020" : undefined }}>
-                {fmt(balance)}
-              </td>
-            </tr>
-          </tfoot>
-        </table>
-      </section>
       <div style={{ marginBottom: 16 }}>
         <button onClick={() => setStage("upload")}>Import transactions</button>
       </div>
