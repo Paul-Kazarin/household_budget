@@ -69,7 +69,11 @@ Transaction object:
 | `suspicious` | 0 or 1 | Returned by `GET`. Set by import. |
 
 ### `GET /api/transactions`
-Returns up to 500 transactions, newest first (by date, then id). Each item also includes `category` (the category name or `null`).
+Returns up to 500 transactions, newest first (by date, then id). Each item also includes `category` (the category name, or `Uncategorized` when none is set).
+
+Optional query parameters:
+- `month`: `YYYY-MM`. Returns `400` if malformed.
+- `category`: a category name, or `Uncategorized` for transactions without one.
 
 Response `200`:
 ```json

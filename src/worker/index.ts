@@ -78,12 +78,23 @@ app.delete("/api/categories/:id", async (c) => {
 });
 
 // Transactions
+// Optional filters: ?month=YYYY-MM and ?category=<name> ("Uncategorized" matches no category)
 app.get("/api/transactions", async (c) => {
+  const month = c.req.query("month") ?? null;
+  const category = c.req.query("category") ?? null;
+  if (month !== null && !/^\d{4}-\d{2}$/.test(month)) {
+    return c.json({ error: "Invalid month" }, 400);
+  }
   const { results } = await c.env.DB.prepare(
-    `SELECT t.id, t.date, t.amount_cents, t.description, t.category_id, t.suspicious, c.name AS category
+    `SELECT t.id, t.date, t.amount_cents, t.description, t.category_id, t.suspicious,
+            COALESCE(c.name, 'Uncategorized') AS category
      FROM transactions t LEFT JOIN categories c ON c.id = t.category_id
+     WHERE (?1 IS NULL OR substr(t.date, 1, 7) = ?1)
+       AND (?2 IS NULL OR COALESCE(c.name, 'Uncategorized') = ?2)
      ORDER BY t.date DESC, t.id DESC LIMIT 500`
-  ).all();
+  )
+    .bind(month, category)
+    .all();
   return c.json(results);
 });
 

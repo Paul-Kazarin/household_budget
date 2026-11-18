@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { type ImportRow } from "./csv";
+import { TransactionsDialog, type Detail } from "./TransactionsDialog";
 import { ReviewDialog, UploadDialog, type Category, type ImportResult } from "./ImportDialogs";
 
 type SummaryRow = { category: string; month: string; total_cents: number };
@@ -13,6 +14,16 @@ const monthLabel = (m: string) =>
   });
 
 const fmt = (cents: number) => (cents / 100).toFixed(2);
+
+const linkButton: React.CSSProperties = {
+  background: "none",
+  border: "none",
+  padding: 0,
+  font: "inherit",
+  color: "inherit",
+  cursor: "pointer",
+  textDecoration: "underline dotted",
+};
 
 const th = (align: "left" | "right"): React.CSSProperties => ({
   textAlign: align,
@@ -35,6 +46,7 @@ export function App() {
   const [notice, setNotice] = useState("");
   const [stage, setStage] = useState<"closed" | "upload" | "review">("closed");
   const [rows, setRows] = useState<ImportRow[]>([]);
+  const [detail, setDetail] = useState<Detail | null>(null);
 
   const load = async () => {
     const res = await fetch("/api/summary");
@@ -98,6 +110,9 @@ export function App() {
   const cell = new Map(summary.map((r) => [`${r.category}|${r.month}`, r.total_cents]));
   const monthTotal = (m: string) =>
     summary.filter((r) => r.month === m).reduce((sum, r) => sum + r.total_cents, 0);
+  const detailTitle = detail
+    ? `${detail.category ?? "All categories"} · ${monthLabel(detail.month)}`
+    : "";
   const balance = summary.reduce((sum, r) => sum + r.total_cents, 0);
 
   return (
@@ -134,7 +149,15 @@ export function App() {
                   <td style={td("left")}>{name}</td>
                   {months.map((m) => (
                     <td key={m} style={td("right", cell.get(`${name}|${m}`))}>
-                      {cell.has(`${name}|${m}`) ? fmt(cell.get(`${name}|${m}`)!) : ""}
+                      {cell.has(`${name}|${m}`) && (
+                        <button
+                          style={linkButton}
+                          title="Show transactions"
+                          onClick={() => setDetail({ category: name, month: m })}
+                        >
+                          {fmt(cell.get(`${name}|${m}`)!)}
+                        </button>
+                      )}
                     </td>
                   ))}
                 </tr>
@@ -144,7 +167,14 @@ export function App() {
               <tr style={{ fontWeight: "bold", borderTop: "2px solid #333" }}>
                 <td style={td("left")}>Total</td>
                 {months.map((m) => (
-                  <td key={m} style={td("right", monthTotal(m))}>{fmt(monthTotal(m))}</td>
+                  <td key={m} style={td("right", monthTotal(m))}><button
+                      style={linkButton}
+                      title="Show all transactions for the month"
+                      onClick={() => setDetail({ category: null, month: m })}
+                    >
+                      {fmt(monthTotal(m))}
+                    </button>
+                  </td>
                 ))}
               </tr>
             </tfoot>
@@ -152,6 +182,12 @@ export function App() {
         </div>
       )}
 
+      <TransactionsDialog
+        detail={detail}
+        title={detailTitle}
+        onClose={() => setDetail(null)}
+        onChanged={load}
+      />
       <UploadDialog
         open={stage === "upload"}
         onClose={closeImport}
