@@ -107,6 +107,19 @@ app.post("/api/transactions", async (c) => {
   return c.json(row, 201);
 });
 
+// Totals per category and month (all transactions, no row limit)
+app.get("/api/summary", async (c) => {
+  const { results } = await c.env.DB.prepare(
+    `SELECT COALESCE(c.name, 'Uncategorized') AS category,
+            substr(t.date, 1, 7) AS month,
+            SUM(t.amount_cents) AS total_cents
+     FROM transactions t LEFT JOIN categories c ON c.id = t.category_id
+     GROUP BY category, month
+     ORDER BY month, category`
+  ).all();
+  return c.json(results);
+});
+
 type ImportItem = {
   date: string;
   amount_cents: number;

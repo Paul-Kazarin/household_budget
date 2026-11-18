@@ -2,19 +2,34 @@ import { useEffect, useState, type FormEvent } from "react";
 import { type ImportRow } from "./csv";
 import { ReviewDialog, UploadDialog, type Category, type ImportResult } from "./ImportDialogs";
 
-type Tx = {
-  id: number;
-  date: string;
-  amount_cents: number;
-  description: string;
-  category: string | null;
-  suspicious: number;
-};
+type SummaryRow = { category: string; month: string; total_cents: number };
+
+const UNCATEGORIZED = "Uncategorized";
+const monthLabel = (m: string) =>
+  new Date(`${m}-01T00:00:00Z`).toLocaleDateString(undefined, {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 
 const fmt = (cents: number) => (cents / 100).toFixed(2);
 
+const th = (align: "left" | "right"): React.CSSProperties => ({
+  textAlign: align,
+  padding: "6px 10px",
+  borderBottom: "1px solid #999",
+  whiteSpace: "nowrap",
+});
+const td = (align: "left" | "right", value?: number): React.CSSProperties => ({
+  textAlign: align,
+  padding: "4px 10px",
+  borderBottom: "1px solid #eee",
+  whiteSpace: "nowrap",
+  color: value !== undefined && value < 0 ? "#b00020" : undefined,
+});
+
 export function App() {
-  const [txs, setTxs] = useState<Tx[]>([]);
+  const [summary, setSummary] = useState<SummaryRow[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -22,9 +37,9 @@ export function App() {
   const [rows, setRows] = useState<ImportRow[]>([]);
 
   const load = async () => {
-    const res = await fetch("/api/transactions");
-    if (!res.ok) return setError("Failed to load transactions");
-    setTxs(await res.json());
+    const res = await fetch("/api/summary");
+    if (!res.ok) return setError("Failed to load summary");
+    setSummary(await res.json());
   };
 
   const loadCategories = async () => {
@@ -56,11 +71,6 @@ export function App() {
     load();
   };
 
-  const remove = async (id: number) => {
-    await fetch(`/api/transactions/${id}`, { method: "DELETE" });
-    load();
-  };
-
   const closeImport = () => {
     setStage("closed");
     setRows([]);
@@ -81,10 +91,17 @@ export function App() {
     load();
   };
 
-  const balance = txs.reduce((s, t) => s + t.amount_cents, 0);
+  const months = [...new Set(summary.map((r) => r.month))].sort();
+  const categoryNames = [...new Set(summary.map((r) => r.category))].sort((a, b) =>
+    a === UNCATEGORIZED ? 1 : b === UNCATEGORIZED ? -1 : a.localeCompare(b)
+  );
+  const cell = new Map(summary.map((r) => [`${r.category}|${r.month}`, r.total_cents]));
+  const monthTotal = (m: string) =>
+    summary.filter((r) => r.month === m).reduce((sum, r) => sum + r.total_cents, 0);
+  const balance = summary.reduce((sum, r) => sum + r.total_cents, 0);
 
   return (
-    <main style={{ maxWidth: 760, margin: "2rem auto", fontFamily: "sans-serif" }}>
+    <main style={{ maxWidth: 1100, margin: "2rem auto", fontFamily: "sans-serif" }}>
       <h1>Personal Budget</h1>
       <p>Balance: <strong>{fmt(balance)}</strong></p>
       <div style={{ marginBottom: 16 }}>
@@ -98,20 +115,42 @@ export function App() {
       </form>
       {notice && <p style={{ background: "#eef7ee", padding: 8 }}>{notice}</p>}
       {error && <p style={{ color: "crimson" }}>{error}</p>}
-      <ul style={{ padding: 0, listStyle: "none" }}>
-        {txs.map((t) => (
-          <li key={t.id} style={{ display: "flex", gap: 12, padding: "4px 0" }}>
-            <span>{t.date}</span>
-            <span style={{ flex: 1 }}>
-              {t.suspicious ? "⚠ " : ""}
-              {t.description}
-            </span>
-            <span style={{ color: "#666" }}>{t.category ?? ""}</span>
-            <span style={{ minWidth: 70, textAlign: "right" }}>{fmt(t.amount_cents)}</span>
-            <button onClick={() => remove(t.id)} aria-label="Delete">×</button>
-          </li>
-        ))}
-      </ul>
+      {summary.length === 0 ? (
+        <p>No transactions yet. Import a CSV or add one above.</p>
+      ) : (
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ borderCollapse: "collapse", width: "100%" }}>
+            <thead>
+              <tr>
+                <th style={th("left")}>Category</th>
+                {months.map((m) => (
+                  <th key={m} style={th("right")}>{monthLabel(m)}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {categoryNames.map((name) => (
+                <tr key={name}>
+                  <td style={td("left")}>{name}</td>
+                  {months.map((m) => (
+                    <td key={m} style={td("right", cell.get(`${name}|${m}`))}>
+                      {cell.has(`${name}|${m}`) ? fmt(cell.get(`${name}|${m}`)!) : ""}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr style={{ fontWeight: "bold", borderTop: "2px solid #333" }}>
+                <td style={td("left")}>Total</td>
+                {months.map((m) => (
+                  <td key={m} style={td("right", monthTotal(m))}>{fmt(monthTotal(m))}</td>
+                ))}
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
 
       <UploadDialog
         open={stage === "upload"}

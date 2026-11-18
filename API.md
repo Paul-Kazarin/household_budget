@@ -106,6 +106,17 @@ Responses:
 - `201`: the created transaction (without the `category` name field).
 - `400`: `{ "error": "Invalid transaction" }`
 
+### `GET /api/summary`
+Returns the sum of all transactions per category and month. Transactions without a category are grouped as `Uncategorized`. Only combinations that have transactions are returned.
+
+Response `200`:
+```json
+[
+  { "category": "Dining", "month": "2026-11", "total_cents": -1250 },
+  { "category": "Uncategorized", "month": "2026-11", "total_cents": 5000 }
+]
+```
+
 ### `POST /api/transactions/import`
 Saves up to 500 reviewed transactions in one call. Rows whose `reference` already exists in the database are skipped, so importing the same file twice is safe. Transactions flagged `suspicious` that were newly saved are emailed to `SUSPICIOUS_EMAIL_TO`. The transactions are saved before the email is attempted, so an email failure does not lose data.
 
