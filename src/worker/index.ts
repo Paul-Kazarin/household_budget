@@ -106,6 +106,66 @@ app.delete("/api/categories/:id", async (c) => {
   return c.body(null, 204);
 });
 
+// Forecast overrides: your own forecast for one category in one month. The page uses them for the
+// current month, where "forecasted" is the forecast minus what is already real.
+const isMonth = (v: unknown): v is string => typeof v === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
+const isKind = (v: unknown): v is "expense" | "income" => v === "expense" || v === "income";
+
+app.get("/api/forecast-overrides", async (c) => {
+  const month = c.req.query("month");
+  if (!isMonth(month)) return c.json({ error: "Invalid month" }, 400);
+  const { results } = await c.env.DB.prepare(
+    `SELECT o.kind, o.category_id, c.name AS category, o.forecast_cents
+     FROM forecast_overrides o LEFT JOIN categories c ON c.id = o.category_id
+     WHERE o.month = ?
+     ORDER BY o.kind, c.name`
+  )
+    .bind(month)
+    .all();
+  return c.json(results);
+});
+
+// Sets (or replaces) the override for a month, kind and category. category_id null = Uncategorized.
+app.put("/api/forecast-overrides", async (c) => {
+  const b = await c.req.json().catch(() => null);
+  if (
+    !b ||
+    !isMonth(b.month) ||
+    !isKind(b.kind) ||
+    !(b.category_id === null || Number.isInteger(b.category_id)) ||
+    !Number.isSafeInteger(b.forecast_cents) ||
+    b.forecast_cents < 0
+  ) {
+    return c.json({ error: "Invalid forecast" }, 400);
+  }
+  if (b.category_id !== null && !(await categoryExists(c.env.DB, b.category_id))) {
+    return c.json({ error: "Unknown category" }, 400);
+  }
+  await c.env.DB.batch([
+    c.env.DB.prepare("DELETE FROM forecast_overrides WHERE month = ? AND kind = ? AND category_id IS ?")
+      .bind(b.month, b.kind, b.category_id),
+    c.env.DB.prepare(
+      "INSERT INTO forecast_overrides (month, kind, category_id, forecast_cents) VALUES (?, ?, ?, ?)"
+    ).bind(b.month, b.kind, b.category_id, b.forecast_cents),
+  ]);
+  return c.body(null, 204);
+});
+
+// Removes the override, so the calculated forecast applies again. Omit category_id for Uncategorized.
+app.delete("/api/forecast-overrides", async (c) => {
+  const month = c.req.query("month");
+  const kind = c.req.query("kind");
+  const raw = c.req.query("category_id");
+  const categoryId = raw === undefined || raw === "" ? null : Number(raw);
+  if (!isMonth(month) || !isKind(kind) || !(categoryId === null || Number.isInteger(categoryId))) {
+    return c.json({ error: "Invalid forecast" }, 400);
+  }
+  await c.env.DB.prepare("DELETE FROM forecast_overrides WHERE month = ? AND kind = ? AND category_id IS ?")
+    .bind(month, kind, categoryId)
+    .run();
+  return c.body(null, 204);
+});
+
 // Bank accounts
 app.get("/api/accounts", async (c) => {
   // `uses` counts everything that points at the account, so the UI can show why it cannot be deleted.

@@ -10,6 +10,7 @@ import {
   MAX_FORECAST_MONTHS,
   generateForecast,
   summarizeForecast,
+  applyForecastOverrides,
   mergeRows,
   monthKey,
 } from "./forecast";
@@ -34,10 +35,18 @@ const linkButtonStyle: React.CSSProperties = {
   cursor: "pointer",
 };
 
+type ForecastOverride = {
+  kind: "expense" | "income";
+  category_id: number | null;
+  category: string | null;
+  forecast_cents: number;
+};
+
 export function App() {
   const [summary, setSummary] = useState<SummaryRow[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [balances, setBalances] = useState<AccountBalance[]>([]);
+  const [overrides, setOverrides] = useState<ForecastOverride[]>([]);
   const [incomeSources, setIncomeSources] = useState<Source[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [manualAccountId, setManualAccountId] = useState<number | null>(null);
@@ -74,6 +83,12 @@ export function App() {
     setBalances(await bal.json());
   };
 
+  // The user's own forecasts for the current month (see the "forecasted" half of the tables).
+  const loadOverrides = async () => {
+    const res = await fetch(`/api/forecast-overrides?month=${monthKey(new Date())}`);
+    if (res.ok) setOverrides(await res.json());
+  };
+
   const loadPayments = async () => {
     const res = await fetch("/api/monthly-payments");
     if (res.ok) setPayments(await res.json());
@@ -102,6 +117,7 @@ export function App() {
     loadAccounts();
     loadPayments();
     loadIncomeSources();
+    loadOverrides();
   }, []);
 
   const add = async (e: FormEvent<HTMLFormElement>) => {
@@ -162,12 +178,40 @@ export function App() {
   const allRows: SummaryRow[] = mergeRows(summary, summarizeForecast(forecast.items));
   // The whole current month's forecast by category: the tables compare it with the real amounts.
   const currentItems = currentMonthForecast({ payments, sources: incomeSources, today });
-  const currentForecastBy = (kind: "expense" | "income") => {
+  const calculatedForecastBy = (kind: "expense" | "income") => {
     const byCategory = new Map<string, number>();
     for (const i of currentItems) {
       if (i.kind === kind) byCategory.set(i.category, (byCategory.get(i.category) ?? 0) + i.amount_cents);
     }
     return byCategory;
+  };
+  // With the user's own adjustments applied.
+  const currentForecastBy = (kind: "expense" | "income") =>
+    applyForecastOverrides(
+      calculatedForecastBy(kind),
+      overrides
+        .filter((o) => o.kind === kind)
+        .map((o) => ({ category: o.category ?? "Uncategorized", forecast_cents: o.forecast_cents })),
+      kind
+    );
+  const editForecast = (kind: "expense" | "income") => async (category: string, forecastCents: number | null) => {
+    const categoryId = category === "Uncategorized" ? null : (categories.find((c) => c.name === category)?.id ?? null);
+    if (category !== "Uncategorized" && categoryId === null) return setError("Unknown category.");
+    const month = monthKey(new Date());
+    const res =
+      forecastCents === null
+        ? await fetch(
+            `/api/forecast-overrides?month=${month}&kind=${kind}${categoryId === null ? "" : `&category_id=${categoryId}`}`,
+            { method: "DELETE" }
+          )
+        : await fetch("/api/forecast-overrides", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ month, kind, category_id: categoryId, forecast_cents: forecastCents }),
+          });
+    if (!res.ok) return setError("Could not save the forecast.");
+    setError("");
+    await loadOverrides();
   };
   const months = [
     ...new Set([...summary.map((r) => r.month), ...forecast.months, currentMonth]),
@@ -275,6 +319,8 @@ export function App() {
         projectedMonths={projectedMonths}
         currentMonth={currentMonth}
         currentForecast={currentForecastBy("expense")}
+        calculatedForecast={calculatedForecastBy("expense")}
+        onEditForecast={editForecast("expense")}
         projectionSource="Monthly payments"
         onSelect={select("expense")}
       />
@@ -286,6 +332,8 @@ export function App() {
         projectedMonths={projectedMonths}
         currentMonth={currentMonth}
         currentForecast={currentForecastBy("income")}
+        calculatedForecast={calculatedForecastBy("income")}
+        onEditForecast={editForecast("income")}
         projectionSource="the Income table (paydays from each starting date)"
         onSelect={select("income")}
       />
@@ -326,6 +374,7 @@ export function App() {
         onChanged={() => {
           // Names and ids changed: reload everything that shows a category.
           loadCategories();
+          loadOverrides();
           load();
           loadPayments();
           loadIncomeSources();

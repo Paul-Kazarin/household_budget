@@ -1,5 +1,6 @@
-import type { CSSProperties } from "react";
-import { UNCATEGORIZED, forecastedValue } from "./forecast";
+import { useState, type CSSProperties } from "react";
+import { UNCATEGORIZED, forecastFromRemaining, forecastedValue } from "./forecast";
+import { toCents } from "./money";
 import { cardStyle } from "./cardStyle";
 import {
   NEGATIVE_FUTURE_VALUE,
@@ -49,6 +50,8 @@ export function SummaryTable({
   projectedMonths,
   currentMonth,
   currentForecast,
+  calculatedForecast,
+  onEditForecast,
   projectionSource,
   onSelect,
 }: {
@@ -61,6 +64,10 @@ export function SummaryTable({
   currentMonth: string;
   /** Forecast for the whole current month by category (signed sums, expenses negative). */
   currentForecast: Map<string, number>;
+  /** The same, as calculated from Monthly payments or Income, before the user's own adjustments. */
+  calculatedForecast: Map<string, number>;
+  /** Saves the user's own forecast (positive cents) for a category this month; null goes back to the calculated one. */
+  onEditForecast: (category: string, forecastCents: number | null) => Promise<void> | void;
   projectionSource: string;
   onSelect: (category: string | null, month: string) => void;
 }) {
@@ -73,19 +80,62 @@ export function SummaryTable({
   const forecastTotal = [...currentForecast.values()].reduce((sum, v) => sum + v, 0);
 
   const hasRows = rows.length > 0 || currentForecast.size > 0;
+
+  // Adjusting the current month's forecast: click a "forecasted" cell, type what is still expected.
+  const [editing, setEditing] = useState<{ category: string; text: string } | null>(null);
+  const [editError, setEditError] = useState("");
+  const realOf = (name: string) => cell.get(`${name}|${currentMonth}`) ?? 0;
+  const isAdjusted = (name: string) => (currentForecast.get(name) ?? 0) !== (calculatedForecast.get(name) ?? 0);
+
+  const startEdit = (name: string) => {
+    const { cents } = forecastedValue(currentForecast.get(name) ?? 0, realOf(name), kind);
+    setEditing({ category: name, text: fmt(cents) });
+    setEditError("");
+  };
+  const stopEdit = () => {
+    setEditing(null);
+    setEditError("");
+  };
+  const commitEdit = async () => {
+    if (!editing) return;
+    const name = editing.category;
+    if (editing.text.trim() === "") {
+      // An empty box goes back to the calculated forecast.
+      if (isAdjusted(name)) await onEditForecast(name, null);
+      return stopEdit();
+    }
+    const typed = toCents(editing.text);
+    if (typed === null) return setEditError("Enter a valid amount.");
+    const forecast = forecastFromRemaining(typed, realOf(name), kind);
+    if (forecast === null) return setEditError("That is below zero: real is already greater than that.");
+    if (forecast === Math.abs(calculatedForecast.get(name) ?? 0)) {
+      if (isAdjusted(name)) await onEditForecast(name, null); // same as calculated: nothing to keep
+    } else if (forecast !== Math.abs(currentForecast.get(name) ?? 0)) {
+      await onEditForecast(name, forecast);
+    }
+    stopEdit();
+  };
   const scrollRef = useCenterOnMonth(currentMonth, hasRows, months.join(","));
 
   // "Forecasted" half of the current month: forecast minus real. Expenses are shown negative like the
   // other expense amounts. Blue, or pink when real is already greater than the forecast.
-  const forecastedCell = (forecast: number, real: number, bold = false) => {
-    if (forecast === 0 && real === 0) return null;
+  const forecastedCell = (forecast: number, real: number, bold = false, adjustedFrom?: number) => {
+    if (forecast === 0 && real === 0 && adjustedFrom === undefined) return null;
     const { cents, over } = forecastedValue(forecast, real, kind);
+    const base = `Forecast ${fmt(Math.abs(forecast))} minus real ${fmt(Math.abs(real))}`;
+    const title =
+      adjustedFrom !== undefined
+        ? `${base}. You adjusted it (calculated forecast ${fmt(Math.abs(adjustedFrom))}). Click to change, empty to reset.`
+        : bold
+          ? base
+          : `${base}. Click to adjust.`;
     return (
       <span
-        title={`Forecast ${fmt(Math.abs(forecast))} minus real ${fmt(Math.abs(real))}`}
+        title={title}
         style={{ color: over ? NEGATIVE_FUTURE_VALUE : PROJECTED_VALUE, fontWeight: bold ? "bold" : undefined }}
       >
         {fmt(cents)}
+        {adjustedFrom !== undefined && "*"}
       </span>
     );
   };
@@ -165,9 +215,46 @@ export function SummaryTable({
                       <td
                         key={`${m}-forecasted`}
                         data-part="forecasted"
-                        style={{ ...td("right"), ...nowCell("right") }}
+                        tabIndex={editing?.category === name ? undefined : 0}
+                        style={{ ...td("right"), ...nowCell("right"), cursor: "pointer" }}
+                        onClick={() => {
+                          if (!editing) startEdit(name);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && e.target === e.currentTarget && !editing) startEdit(name);
+                        }}
                       >
-                        {forecastedCell(currentForecast.get(name) ?? 0, v ?? 0)}
+                        {editing?.category === name ? (
+                          <>
+                            <input
+                              aria-label={`Forecasted ${name}`}
+                              type="number"
+                              step="0.01"
+                              autoFocus
+                              value={editing.text}
+                              style={{ width: 90, textAlign: "right" }}
+                              onChange={(e) => setEditing({ category: name, text: e.target.value })}
+                              onBlur={stopEdit}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  commitEdit();
+                                } else if (e.key === "Escape") {
+                                  e.preventDefault();
+                                  stopEdit();
+                                }
+                              }}
+                            />
+                            {editError && <div style={{ color: "crimson", fontSize: 11, whiteSpace: "normal", maxWidth: 160 }}>{editError}</div>}
+                          </>
+                        ) : (
+                          forecastedCell(
+                            currentForecast.get(name) ?? 0,
+                            v ?? 0,
+                            false,
+                            isAdjusted(name) ? (calculatedForecast.get(name) ?? 0) : undefined
+                          )
+                        )}
                       </td>,
                     ];
                   })}
@@ -228,7 +315,8 @@ export function SummaryTable({
           The current month is split: <strong>real</strong> is what was added or imported,{" "}
           <strong>forecasted</strong> is the month's forecast minus real{kind === "expense" ? " (shown negative, like the other expense amounts)" : ""}.{" "}
           <span style={{ color: NEGATIVE_FUTURE_VALUE }}>Pink</span> means real is already greater than the
-          forecast.
+          forecast. Click a forecasted value to adjust what you still expect this month (<strong>*</strong> marks an
+          adjusted one; clear it to go back to the calculated forecast).
         </p>
       )}
     </section>

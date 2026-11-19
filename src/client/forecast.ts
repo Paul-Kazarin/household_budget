@@ -178,6 +178,37 @@ export const forecastLeft = (forecastCents: number, realCents: number) =>
   Math.abs(forecastCents) - Math.abs(realCents);
 
 /**
+ * The month's forecast (positive cents) that makes the "forecasted" half show `typedCents`, given what
+ * is already real. Expenses take the typed amount without its sign (-300 and 300 both mean 300 left).
+ * For income a negative amount means real income is already above the forecast. Null when that would
+ * need a forecast below zero.
+ */
+export function forecastFromRemaining(
+  typedCents: number,
+  realCents: number,
+  kind: "expense" | "income"
+): number | null {
+  const remaining = kind === "expense" ? Math.abs(typedCents) : typedCents;
+  const forecast = Math.abs(realCents) + remaining;
+  return forecast < 0 ? null : forecast;
+}
+
+/**
+ * Puts the user's own forecasts in place of the calculated ones. Both maps hold signed totals by
+ * category (expenses negative); an override holds a positive amount.
+ */
+export function applyForecastOverrides(
+  calculated: Map<string, number>,
+  overrides: { category: string; forecast_cents: number }[],
+  kind: "expense" | "income"
+): Map<string, number> {
+  const out = new Map(calculated);
+  const sign = kind === "expense" ? -1 : 1;
+  for (const o of overrides) out.set(o.category, sign * o.forecast_cents || 0); // 0, never -0
+  return out;
+}
+
+/**
  * The value shown in the "forecasted" half of the current month, and whether real is already greater
  * than the forecast (shown in pink). Expenses are shown as negative amounts like every other expense
  * figure, income as positive ones. For income a negative value also means real is greater.

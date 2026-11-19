@@ -293,6 +293,29 @@ Responses: `204`, `400` for an invalid field, no recognized fields, or an unknow
 ### `DELETE /api/income-sources/:id`
 Response: `204` with no body. Returns `204` even if the id does not exist.
 
+## Forecast adjustments
+
+Your own forecast for one category in one month. The page uses them for the current month: the "forecasted" value of a category is its forecast minus what is already real, and an adjustment replaces the calculated forecast. Adjustments for other months are stored but not used.
+
+`forecast_cents` is the month's total forecast for the category, always zero or more. `category_id` is `null` for Uncategorized.
+
+### `GET /api/forecast-overrides?month=YYYY-MM`
+Returns the adjustments of that month, or `400` `{ "error": "Invalid month" }`.
+
+```json
+[{ "kind": "expense", "category_id": 7, "category": "Bills", "forecast_cents": 115000 }]
+```
+
+### `PUT /api/forecast-overrides`
+Sets or replaces the adjustment for a month, kind and category. Request: `{ "month": "2026-11", "kind": "expense", "category_id": 7, "forecast_cents": 115000 }`, where `kind` is `expense` or `income`.
+
+Responses: `204`, `400` for an invalid field or `{ "error": "Unknown category" }`.
+
+### `DELETE /api/forecast-overrides?month=YYYY-MM&kind=expense&category_id=7`
+Removes the adjustment, so the calculated forecast applies again. Leave out `category_id` for Uncategorized. Response: `204` (also when nothing was there), or `400` for an invalid month or kind.
+
+Deleting a category also removes its adjustments.
+
 ## Example
 
 ```
