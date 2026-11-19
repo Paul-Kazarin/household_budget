@@ -61,7 +61,7 @@ The Expenses and Income tables on the left continue past the current month, in b
 
 - **Expenses** come from Monthly payments. A payment is expected on its day of month every month (the last day of shorter months), up to and including its **last payment date**, the final payment. Without a last payment date it runs for the whole forecast.
 - **Income** comes from the Income table. Each source's bank account is shown in the details. Paydays start on the **starting date** and repeat at the frequency: weekly every 7 days, every 2 weeks every 14 days, twice a month on the start day and the day 15 days away, monthly, quarterly and yearly on the start day (shortened in short months). Income without a starting date is not forecast.
-- Months that already contain real transactions are shown as actual and are not forecast.
+- Real transactions dated in a future month are added to that month's forecast, and show in the details (you can delete them there). Current and past months show real transactions only.
 
 ## Importing transactions
 

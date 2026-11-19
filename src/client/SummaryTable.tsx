@@ -172,7 +172,8 @@ export function SummaryTable({
       )}
       {rows.length > 0 && projectedMonths.size > 0 && (
         <p style={{ fontSize: 13, margin: "6px 0 0", color: PROJECTED_LABEL }}>
-          Blue months are a forecast from {projectionSource}, not actual transactions. Click a cell for the details.
+          Blue months are in the future: a forecast from {projectionSource}, plus any transactions you
+          have already dated there. Click a cell for the details.
         </p>
       )}
     </section>

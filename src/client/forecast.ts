@@ -108,7 +108,8 @@ export function paydays(source: SourceLike, rangeStart: string, rangeEnd: string
 
 /**
  * Builds the forecast: one item per expected payment and payday, for the `count` months after the
- * current one (at most 60). Months that already have real transactions (`actualMonths`) are left out.
+ * current one (at most 60). Real transactions dated in those months are not part of the forecast;
+ * the page adds them on top.
  * Expenses come from Monthly payments (their day of month, up to the last payment date).
  * Income comes from the Income table (from its starting date). Sources without a starting date
  * cannot be scheduled and are counted in `unscheduledSources`.
@@ -117,11 +118,10 @@ export function generateForecast(args: {
   payments: PaymentLike[];
   sources: SourceLike[];
   today: Date;
-  actualMonths: Set<string>;
   count?: number;
 }): { items: ForecastItem[]; months: string[]; unscheduledSources: number } {
   const all = futureMonths(args.today, args.count);
-  const months = all.filter((m) => !args.actualMonths.has(m));
+  const months = all;
   const items: ForecastItem[] = [];
 
   for (const month of months) {
@@ -151,7 +151,6 @@ export function generateForecast(args: {
       continue;
     }
     for (const date of paydays(s, rangeStart, rangeEnd)) {
-      if (args.actualMonths.has(date.slice(0, 7))) continue;
       items.push({
         date,
         amount_cents: s.amount_cents,
@@ -165,6 +164,18 @@ export function generateForecast(args: {
 
   items.sort((a, b) => a.date.localeCompare(b.date) || a.description.localeCompare(b.description));
   return { items, months, unscheduledSources };
+}
+
+/** Adds up rows that share the same kind, month and category (e.g. real totals plus forecast totals). */
+export function mergeRows(...lists: ForecastRow[][]): ForecastRow[] {
+  const totals = new Map<string, ForecastRow>();
+  for (const row of lists.flat()) {
+    const key = `${row.kind}|${row.month}|${row.category}`;
+    const existing = totals.get(key);
+    if (existing) existing.total_cents += row.total_cents;
+    else totals.set(key, { ...row });
+  }
+  return [...totals.values()];
 }
 
 /** Totals per kind, month and category: the rows the Expenses and Income tables show. */

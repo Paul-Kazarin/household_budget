@@ -9,6 +9,7 @@ import {
   MAX_FORECAST_MONTHS,
   generateForecast,
   summarizeForecast,
+  mergeRows,
   monthKey,
 } from "./forecast";
 import { cardStyle, panelStyle } from "./cardStyle";
@@ -115,7 +116,7 @@ export function App() {
 
   // Forecast for the chosen number of months after the current one (at most 60): every expected payment (Monthly payments, by
   // day of month up to the last payment date) and payday (Income, from its starting date).
-  // Months that already have real transactions are not forecast.
+  // Future months also show real transactions already dated there, added to the forecast.
   const today = new Date();
   const currentMonth = monthKey(today);
   const forecast = generateForecast({
@@ -123,14 +124,14 @@ export function App() {
     sources: incomeSources,
     count: forecastMonths,
     today,
-    actualMonths: new Set(summary.map((r) => r.month)),
   });
-  const projectedMonths = new Set(forecast.months);
-  const allRows: SummaryRow[] = [...summary, ...summarizeForecast(forecast.items)];
+  const allRows: SummaryRow[] = mergeRows(summary, summarizeForecast(forecast.items));
   const months = [
     ...new Set([...summary.map((r) => r.month), ...forecast.months, currentMonth]),
   ].sort();
-  // Items behind the clicked cell when it is a forecast month.
+  // Every month after the current one is a future month, shown in blue.
+  const projectedMonths = new Set(months.filter((m) => m > currentMonth));
+  // Forecast items behind the clicked cell when it is a future month (real ones are loaded by the dialog).
   const forecastDetail =
     detail && projectedMonths.has(detail.month)
       ? forecast.items.filter(
