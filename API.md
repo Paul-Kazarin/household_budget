@@ -64,20 +64,22 @@ Response: `204` with no body. Returns `204` even if the id does not exist.
 
 ## Bank accounts
 
-Bank account object: `{ "id": number, "name": string }`. `GET` also returns `uses`.
+Bank account object: `{ "id": number, "name": string, "initial_balance_cents": number }`. `GET` also returns `uses`. `initial_balance_cents` is the opening balance in cents (may be negative, default 0).
 
 ### `GET /api/accounts`
 Returns all bank accounts sorted by name. `uses` is how many transactions, monthly payments and income sources point at the account.
 
 ### `POST /api/accounts`
-Request: `{ "name": "Chase" }` (1 to 100 characters, unique).
+Request: `{ "name": "Chase", "initial_balance_cents": 150025 }`. `name` is 1 to 100 characters and unique. `initial_balance_cents` is optional (default 0) and must be an integer.
 
-Responses: `201` with the created account, `400` for an invalid name, `409` `{ "error": "Bank account already exists" }`.
+Responses: `201` with the created account, `400` for an invalid name or initial balance, `409` `{ "error": "Bank account already exists" }`.
 
 ### `PATCH /api/accounts/:id`
-Renames a bank account. Request: `{ "name": "Chase Checking" }`, with the same rules as `POST`. Everything that uses the account follows the new name.
+Changes a bank account. Send the fields to change, `name` and/or `initial_balance_cents`, with the same rules as `POST`. Everything that uses the account follows a new name.
 
-Responses: `204`, `400` for an invalid name, `404` if the id does not exist, `409` if another account already has the name.
+Request examples: `{ "name": "Chase Checking" }`, `{ "initial_balance_cents": 250000 }`.
+
+Responses: `204`, `400` for an invalid field or nothing to change, `404` if the id does not exist, `409` if another account already has the name.
 
 ### `DELETE /api/accounts/:id`
 Deletes a bank account that nothing uses. Response: `204` with no body (also when the id does not exist).

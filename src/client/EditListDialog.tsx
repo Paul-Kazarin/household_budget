@@ -1,7 +1,16 @@
 import { useCallback, useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Dialog } from "./Dialog";
+import { fmt } from "./tableStyles";
 
-type Row = { id: number; name: string; uses: number };
+type Row = { id: number; name: string; uses: number; initial_balance_cents?: number };
+
+// "12.50" -> 1250. Blank counts as 0. Null when it is not a usable number.
+function toCents(text: string): number | null {
+  if (text.trim() === "") return 0;
+  const n = Number(text);
+  if (!Number.isFinite(n) || Math.abs(n) > 1e9) return null;
+  return Math.round(n * 100);
+}
 
 /** What differs between the lists this dialog can edit (categories, bank accounts). */
 export type ListConfig = {
@@ -11,6 +20,8 @@ export type ListConfig = {
   hint: string;
   /** Delete is blocked while something uses the row (accounts), instead of just warned about (categories). */
   blockDeleteWhenUsed: boolean;
+  /** Shows and edits an "Initial balance" for each row (bank accounts). */
+  balanceField: boolean;
   deleteWarning: (r: { name: string; uses: number }) => string;
 };
 
@@ -20,6 +31,7 @@ export const CATEGORIES: ListConfig = {
   singular: "category",
   hint: "Click a category to rename it. Enter saves, Esc cancels. Deleting a category keeps its items and makes them Uncategorized.",
   blockDeleteWhenUsed: false,
+  balanceField: false,
   deleteWarning: (r) =>
     r.uses > 0
       ? `${r.uses} transaction, payment or income item(s) use it and will become Uncategorized.`
@@ -30,8 +42,9 @@ export const BANK_ACCOUNTS: ListConfig = {
   title: "Edit bank accounts",
   endpoint: "/api/accounts",
   singular: "bank account",
-  hint: "Click an account to rename it. Enter saves, Esc cancels. An account that transactions, monthly payments or income use cannot be deleted.",
+  hint: "Click an account to change its name or initial balance. Enter saves, Esc cancels. An account that transactions, monthly payments or income use cannot be deleted.",
   blockDeleteWhenUsed: true,
+  balanceField: true,
   deleteWarning: () => "",
 };
 
@@ -50,7 +63,7 @@ export function EditListDialog({
   onChanged: () => void;
 }) {
   return (
-    <Dialog open={open} onClose={onClose} title={config.title} width={560}>
+    <Dialog open={open} onClose={onClose} title={config.title} width={config.balanceField ? 660 : 560}>
       <ListEditor config={config} onClose={onClose} onChanged={onChanged} />
     </Dialog>
   );
@@ -70,8 +83,10 @@ function ListEditor({
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState("");
   const [newName, setNewName] = useState("");
+  const [newBalance, setNewBalance] = useState("");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState("");
+  const [draftBalance, setDraftBalance] = useState("");
 
   const load = useCallback(async () => {
     const res = await fetch(endpoint);
@@ -93,14 +108,17 @@ function ListEditor({
     e.preventDefault();
     const name = newName.trim();
     if (!name) return setError(`Enter a ${singular} name.`);
+    const balance = config.balanceField ? toCents(newBalance) : 0;
+    if (balance === null) return setError("Enter a valid initial balance.");
     const res = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name }),
+      body: JSON.stringify(config.balanceField ? { name, initial_balance_cents: balance } : { name }),
     });
     if (!res.ok) return setError(await failure(res, `Could not add the ${singular}.`));
     setError("");
     setNewName("");
+    setNewBalance("");
     await load();
     onChanged();
   };
@@ -108,6 +126,7 @@ function ListEditor({
   const startEdit = (r: Row) => {
     setEditingId(r.id);
     setDraft(r.name);
+    setDraftBalance(fmt(r.initial_balance_cents ?? 0));
     setError("");
   };
 
@@ -121,11 +140,19 @@ function ListEditor({
     if (!row) return;
     const name = draft.trim();
     if (!name) return setError(`Enter a ${singular} name.`);
-    if (name === row.name) return cancelEdit();
+    // Send only what changed.
+    const changes: { name?: string; initial_balance_cents?: number } = {};
+    if (name !== row.name) changes.name = name;
+    if (config.balanceField) {
+      const balance = toCents(draftBalance);
+      if (balance === null) return setError("Enter a valid initial balance.");
+      if (balance !== (row.initial_balance_cents ?? 0)) changes.initial_balance_cents = balance;
+    }
+    if (Object.keys(changes).length === 0) return cancelEdit();
     const res = await fetch(`${endpoint}/${row.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name }),
+      body: JSON.stringify(changes),
     });
     if (!res.ok) return setError(await failure(res, `Could not rename the ${singular}.`));
     setError("");
@@ -170,6 +197,17 @@ function ListEditor({
           onChange={(e) => setNewName(e.target.value)}
           style={{ flex: 1 }}
         />
+        {config.balanceField && (
+          <input
+            aria-label="Initial balance"
+            placeholder="Initial balance"
+            type="number"
+            step="0.01"
+            value={newBalance}
+            onChange={(e) => setNewBalance(e.target.value)}
+            style={{ width: 130 }}
+          />
+        )}
         <button>Add</button>
       </form>
       {error && <p style={{ color: "crimson", margin: "0 0 8px" }}>{error}</p>}
@@ -183,6 +221,7 @@ function ListEditor({
             <thead>
               <tr style={{ textAlign: "left", position: "sticky", top: 0, background: "white" }}>
                 <th>Name</th>
+                {config.balanceField && <th style={{ textAlign: "right" }}>Initial balance</th>}
                 <th style={{ textAlign: "right" }}>Used by</th>
                 <th />
               </tr>
@@ -201,6 +240,18 @@ function ListEditor({
                         onChange={(e) => setDraft(e.target.value)}
                       />
                     </td>
+                    {config.balanceField && (
+                      <td style={{ textAlign: "right" }}>
+                        <input
+                          aria-label="Initial balance"
+                          type="number"
+                          step="0.01"
+                          value={draftBalance}
+                          style={{ width: 110, textAlign: "right" }}
+                          onChange={(e) => setDraftBalance(e.target.value)}
+                        />
+                      </td>
+                    )}
                     <td style={{ textAlign: "right" }}>{r.uses}</td>
                     <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
                       <button onClick={saveEdit}>Save</button> <button onClick={cancelEdit}>Cancel</button>
@@ -220,6 +271,11 @@ function ListEditor({
                     }}
                   >
                     <td style={{ padding: "4px 0" }}>{r.name}</td>
+                    {config.balanceField && (
+                      <td style={{ textAlign: "right", color: (r.initial_balance_cents ?? 0) < 0 ? "#b00020" : undefined }}>
+                        {fmt(r.initial_balance_cents ?? 0)}
+                      </td>
+                    )}
                     <td style={{ textAlign: "right", color: "#555" }}>{r.uses}</td>
                     <td style={{ textAlign: "right" }}>
                       <button

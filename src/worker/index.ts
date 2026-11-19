@@ -110,7 +110,7 @@ app.delete("/api/categories/:id", async (c) => {
 app.get("/api/accounts", async (c) => {
   // `uses` counts everything that points at the account, so the UI can show why it cannot be deleted.
   const { results } = await c.env.DB.prepare(
-    `SELECT a.id, a.name,
+    `SELECT a.id, a.name, a.initial_balance_cents,
             (SELECT COUNT(*) FROM transactions t WHERE t.account_id = a.id)
           + (SELECT COUNT(*) FROM monthly_payments p WHERE p.account_id = a.id)
           + (SELECT COUNT(*) FROM income_sources s WHERE s.account_id = a.id) AS uses
@@ -119,15 +119,22 @@ app.get("/api/accounts", async (c) => {
   return c.json(results);
 });
 
+// Opening balance in cents. Optional; may be negative.
+const isCents = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v);
+
 app.post("/api/accounts", async (c) => {
   const body = await c.req.json().catch(() => null);
   const name = typeof body?.name === "string" ? body.name.trim() : "";
   if (!name || name.length > 100) return c.json({ error: "Invalid name" }, 400);
+  if (body.initial_balance_cents != null && !isCents(body.initial_balance_cents)) {
+    return c.json({ error: "Invalid initial balance" }, 400);
+  }
   try {
     const row = await c.env.DB.prepare(
-      "INSERT INTO bank_accounts (name) VALUES (?) RETURNING id, name"
+      `INSERT INTO bank_accounts (name, initial_balance_cents) VALUES (?, ?)
+       RETURNING id, name, initial_balance_cents`
     )
-      .bind(name)
+      .bind(name, body.initial_balance_cents ?? 0)
       .first();
     return c.json(row, 201);
   } catch {
@@ -135,13 +142,27 @@ app.post("/api/accounts", async (c) => {
   }
 });
 
+// Send the fields to change: `name` and/or `initial_balance_cents`.
 app.patch("/api/accounts/:id", async (c) => {
   const body = await c.req.json().catch(() => null);
-  const name = typeof body?.name === "string" ? body.name.trim() : "";
-  if (!name || name.length > 100) return c.json({ error: "Invalid name" }, 400);
+  if (!body || typeof body !== "object") return c.json({ error: "Invalid account" }, 400);
+  const sets: string[] = [];
+  const vals: unknown[] = [];
+  if ("name" in body) {
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    if (!name || name.length > 100) return c.json({ error: "Invalid name" }, 400);
+    sets.push("name = ?");
+    vals.push(name);
+  }
+  if ("initial_balance_cents" in body) {
+    if (!isCents(body.initial_balance_cents)) return c.json({ error: "Invalid initial balance" }, 400);
+    sets.push("initial_balance_cents = ?");
+    vals.push(body.initial_balance_cents);
+  }
+  if (sets.length === 0) return c.json({ error: "Nothing to change" }, 400);
   try {
-    const res = await c.env.DB.prepare("UPDATE bank_accounts SET name = ? WHERE id = ?")
-      .bind(name, Number(c.req.param("id")))
+    const res = await c.env.DB.prepare(`UPDATE bank_accounts SET ${sets.join(", ")} WHERE id = ?`)
+      .bind(...vals, Number(c.req.param("id")))
       .run();
     if (!res.meta.changes) return c.json({ error: "Not found" }, 404);
     return c.body(null, 204);
