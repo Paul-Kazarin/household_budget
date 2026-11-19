@@ -476,8 +476,9 @@ const INCOME_FIELDS: Record<string, (v: unknown) => IncomeValue | undefined> = {
   frequency: (v) => (typeof v === "string" && FREQUENCIES.includes(v) ? v : undefined),
   amount_cents: (v) => (Number.isInteger(v) && (v as number) > 0 ? (v as number) : undefined),
   category_id: (v) => (v === null || Number.isInteger(v) ? (v as number | null) : undefined),
+  start_date: (v) => (v === null || isDate(v) ? (v as string | null) : undefined),
 };
-const OPTIONAL_INCOME_FIELDS = new Set(["category_id"]);
+const OPTIONAL_INCOME_FIELDS = new Set(["category_id", "start_date"]);
 
 // Returns the validated fields, or null if invalid. With requireAll=false only the sent fields are checked.
 function parseIncome(b: any, requireAll: boolean): Record<string, IncomeValue> | null {
@@ -497,7 +498,8 @@ function parseIncome(b: any, requireAll: boolean): Record<string, IncomeValue> |
 
 app.get("/api/income-sources", async (c) => {
   const { results } = await c.env.DB.prepare(
-    `SELECT s.id, s.who, s.where_from, s.frequency, s.amount_cents, s.category_id, c.name AS category
+    `SELECT s.id, s.who, s.where_from, s.frequency, s.amount_cents, s.start_date, s.category_id,
+            c.name AS category
      FROM income_sources s LEFT JOIN categories c ON c.id = s.category_id
      ORDER BY s.who, s.where_from, s.id`
   ).all();
@@ -512,11 +514,11 @@ app.post("/api/income-sources", async (c) => {
     return c.json({ error: "Unknown category" }, 400);
   }
   const row = await c.env.DB.prepare(
-    `INSERT INTO income_sources (who, where_from, frequency, amount_cents, category_id)
-     VALUES (?, ?, ?, ?, ?)
-     RETURNING id, who, where_from, frequency, amount_cents, category_id`
+    `INSERT INTO income_sources (who, where_from, frequency, amount_cents, category_id, start_date)
+     VALUES (?, ?, ?, ?, ?, ?)
+     RETURNING id, who, where_from, frequency, amount_cents, category_id, start_date`
   )
-    .bind(f.who, f.where_from, f.frequency, f.amount_cents, categoryId)
+    .bind(f.who, f.where_from, f.frequency, f.amount_cents, categoryId, f.start_date ?? null)
     .first();
   return c.json(row, 201);
 });

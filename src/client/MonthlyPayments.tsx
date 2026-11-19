@@ -335,7 +335,8 @@ export function MonthlyPayments({
       </div>
       {payments.length > 0 && (
         <p style={{ fontSize: 13, margin: "8px 0 0", color: "#555" }}>
-          Click a row to edit it. Enter saves, Esc cancels.
+          Click a row to edit it. Enter saves, Esc cancels. The forecast uses the day of month and stops
+          after the last payment date.
         </p>
       )}
       {payments.length > 0 && (

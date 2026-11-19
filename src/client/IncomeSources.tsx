@@ -17,6 +17,7 @@ export type Source = {
   amount_cents: number;
   category_id: number | null;
   category: string | null;
+  start_date: string | null;
 };
 
 type Draft = {
@@ -25,6 +26,7 @@ type Draft = {
   category_id: number | null;
   frequency: string;
   amount: string;
+  start: string;
 };
 
 const FREQUENCIES: { value: string; label: string }[] = [
@@ -100,6 +102,7 @@ export function IncomeSources({
         where_from: f.get("where_from"),
         category_id: categoryId,
         frequency: f.get("frequency"),
+        start_date: f.get("start") || null,
         amount_cents: Math.round(Number(f.get("amount")) * 100),
       }),
     });
@@ -119,6 +122,7 @@ export function IncomeSources({
       category_id: s.category_id,
       frequency: s.frequency,
       amount: fmt(s.amount_cents),
+      start: s.start_date ?? "",
     });
   };
 
@@ -137,6 +141,7 @@ export function IncomeSources({
         where_from: draft.where_from,
         category_id: draft.category_id,
         frequency: draft.frequency,
+        start_date: draft.start || null,
         amount_cents: Math.round(Number(draft.amount) * 100),
       }),
     });
@@ -184,6 +189,7 @@ export function IncomeSources({
               <th style={th}>Where from</th>
               <th style={th}>Category</th>
               <th style={th}>Frequency</th>
+              <th style={th}>Starting date</th>
               <th style={{ ...th, textAlign: "right" }}>Amount</th>
               <th style={{ ...th, textAlign: "right" }}>Per month</th>
               <th style={th} />
@@ -192,7 +198,7 @@ export function IncomeSources({
           <tbody>
             {sources.length === 0 && (
               <tr>
-                <td style={td} colSpan={7}>No income yet.</td>
+                <td style={td} colSpan={8}>No income yet.</td>
               </tr>
             )}
             {sources.map((s) =>
@@ -230,6 +236,14 @@ export function IncomeSources({
                   </td>
                   <td style={tdNoWrap}>
                     <input
+                      aria-label="Starting date"
+                      type="date"
+                      value={draft.start}
+                      onChange={(e) => setDraft({ ...draft, start: e.target.value })}
+                    />
+                  </td>
+                  <td style={tdNoWrap}>
+                    <input
                       aria-label="Amount"
                       type="number"
                       step="0.01"
@@ -261,6 +275,7 @@ export function IncomeSources({
                   <td style={td}>{s.where_from}</td>
                   <td style={td}>{s.category ?? ""}</td>
                   <td style={tdNoWrap}>{frequencyLabel(s.frequency)}</td>
+                  <td style={tdNoWrap}>{s.start_date ?? ""}</td>
                   <td style={{ ...tdNoWrap, textAlign: "right" }}>{fmt(s.amount_cents)}</td>
                   <td style={{ ...tdNoWrap, textAlign: "right" }}>
                     {fmt(monthlyEquivalentCents(s.amount_cents, s.frequency))}
@@ -283,7 +298,7 @@ export function IncomeSources({
           {sources.length > 0 && (
             <tfoot>
               <tr style={{ fontWeight: "bold" }}>
-                <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={5}>Estimated monthly total</td>
+                <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={6}>Estimated monthly total</td>
                 <td style={{ ...tdNoWrap, textAlign: "right", borderTop: "2px solid #333" }}>
                   {fmt(estimatedMonthlyTotalCents(sources))}
                 </td>
@@ -295,7 +310,14 @@ export function IncomeSources({
       </div>
       {sources.length > 0 && (
         <p style={{ fontSize: 13, margin: "8px 0 0", color: "#555" }}>
-          Click a row to edit it. Enter saves, Esc cancels.
+          Click a row to edit it. Enter saves, Esc cancels. The forecast starts on the starting date and
+          repeats at the frequency.
+        </p>
+      )}
+      {sources.some((s) => !s.start_date) && (
+        <p style={{ fontSize: 13, margin: "8px 0 0", color: "#8a5a00" }}>
+          {sources.filter((s) => !s.start_date).length} income source(s) have no starting date, so they
+          are not in the forecast.
         </p>
       )}
       {sources.length > 0 && (
@@ -316,6 +338,9 @@ export function IncomeSources({
           onCreated={onCategoriesChanged}
         />
         <FrequencySelect name="frequency" />
+        <label>
+          Starting date <input name="start" type="date" required />
+        </label>
         <input name="amount" type="number" step="0.01" min="0.01" placeholder="Amount" required style={{ width: 90 }} />
         <button>Add</button>
       </form>

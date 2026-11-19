@@ -228,6 +228,7 @@ Expected income, shown in the "Income" table on the right of the page. This is s
 | `where_from` | string | 1 to 200 characters |
 | `category_id` | integer or null | Optional. An existing category. |
 | `category` | string or null | Category name (returned by `GET` only) |
+| `start_date` | string or null | `YYYY-MM-DD`, optional. The first payday. The forecast needs it. |
 | `frequency` | string | `weekly`, `biweekly`, `semimonthly`, `monthly`, `quarterly` or `yearly` |
 | `amount_cents` | integer | Greater than 0 |
 
@@ -235,7 +236,7 @@ Expected income, shown in the "Income" table on the right of the page. This is s
 Returns all income sources ordered by `who`, then `where_from`.
 
 ### `POST /api/income-sources`
-Creates an income source. `who`, `where_from`, `frequency` and `amount_cents` are required. `category_id` is optional.
+Creates an income source. `who`, `where_from`, `frequency` and `amount_cents` are required. `category_id` and `start_date` are optional. A source without `start_date` is left out of the forecast.
 
 Responses: `201` with the created record, `400` `{ "error": "Invalid income source" }` or `{ "error": "Unknown category" }`.
 

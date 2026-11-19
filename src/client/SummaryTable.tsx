@@ -1,5 +1,5 @@
 import { useEffect, useRef, type CSSProperties } from "react";
-import { UNCATEGORIZED } from "./projection";
+import { UNCATEGORIZED } from "./forecast";
 import { cardStyle } from "./cardStyle";
 
 export type SummaryRow = {
@@ -127,14 +127,15 @@ export function SummaryTable({
                     const projected = projectedMonths.has(m);
                     return (
                       <td key={m} style={td("right", v, false, projected)}>
-                        {v !== undefined &&
-                          (projected ? (
-                            fmt(v)
-                          ) : (
-                            <button style={linkButton} title="Show transactions" onClick={() => onSelect(name, m)}>
-                              {fmt(v)}
-                            </button>
-                          ))}
+                        {v !== undefined && (
+                          <button
+                            style={linkButton}
+                            title={projected ? "Show forecast details" : "Show transactions"}
+                            onClick={() => onSelect(name, m)}
+                          >
+                            {fmt(v)}
+                          </button>
+                        )}
                       </td>
                     );
                   })}
@@ -152,18 +153,15 @@ export function SummaryTable({
                       key={m}
                       style={{ ...td("right", monthTotal(m), false, projected), borderTop: "2px solid #333" }}
                     >
-                      {hasData &&
-                        (projected ? (
-                          fmt(monthTotal(m))
-                        ) : (
-                          <button
-                            style={linkButton}
-                            title="Show all transactions for the month"
-                            onClick={() => onSelect(null, m)}
-                          >
-                            {fmt(monthTotal(m))}
-                          </button>
-                        ))}
+                      {hasData && (
+                        <button
+                          style={linkButton}
+                          title={projected ? "Show all forecast items for the month" : "Show all transactions for the month"}
+                          onClick={() => onSelect(null, m)}
+                        >
+                          {fmt(monthTotal(m))}
+                        </button>
+                      )}
                     </td>
                   );
                 })}
@@ -174,7 +172,7 @@ export function SummaryTable({
       )}
       {rows.length > 0 && projectedMonths.size > 0 && (
         <p style={{ fontSize: 13, margin: "6px 0 0", color: PROJECTED_LABEL }}>
-          Blue months are projections from {projectionSource}, not actual transactions.
+          Blue months are a forecast from {projectionSource}, not actual transactions. Click a cell for the details.
         </p>
       )}
     </section>

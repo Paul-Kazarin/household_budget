@@ -1,0 +1,179 @@
+export const UNCATEGORIZED = "Uncategorized";
+export const FORECAST_MONTHS = 60; // 5 years after the current month
+
+export type ForecastItem = {
+  date: string; // YYYY-MM-DD
+  amount_cents: number; // expenses negative, income positive
+  description: string;
+  category: string;
+  account: string | null;
+  kind: "expense" | "income";
+};
+
+export type ForecastRow = {
+  category: string;
+  month: string; // YYYY-MM
+  kind: "expense" | "income";
+  total_cents: number;
+};
+
+type PaymentLike = {
+  where_to: string;
+  what_for: string;
+  amount_cents: number;
+  day_of_month: number;
+  last_payment_date: string | null; // final payment: nothing is forecast after this date
+  category: string | null;
+  account: string | null;
+};
+
+type SourceLike = {
+  who: string;
+  where_from: string;
+  frequency: string;
+  amount_cents: number;
+  start_date: string | null; // first payday; every later payday follows from it
+  category: string | null;
+};
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const ymd = (y: number, m0: number, d: number) => `${y}-${pad(m0 + 1)}-${pad(d)}`; // m0 is 0-based
+const daysInMonth = (y: number, m0: number) => new Date(Date.UTC(y, m0 + 1, 0)).getUTCDate();
+const parse = (iso: string) => {
+  const [y, m, d] = iso.split("-").map(Number);
+  return { y, m0: m - 1, d };
+};
+const utcMs = (iso: string) => {
+  const { y, m0, d } = parse(iso);
+  return Date.UTC(y, m0, d);
+};
+const addDays = (iso: string, n: number) => {
+  const dt = new Date(utcMs(iso) + n * 86_400_000);
+  return ymd(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate());
+};
+
+export const monthKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+
+/** The `count` months after the month of `today`, as YYYY-MM strings. */
+export function futureMonths(today: Date, count = FORECAST_MONTHS): string[] {
+  const out: string[] = [];
+  for (let i = 1; i <= count; i++) out.push(monthKey(new Date(today.getFullYear(), today.getMonth() + i, 1)));
+  return out;
+}
+
+/**
+ * Paydays of an income source between rangeStart and rangeEnd (inclusive), none before its start date.
+ * Weekly and every-2-weeks step in days from the start date. Twice a month uses the start day and the
+ * day 15 days away (e.g. 5th and 20th). Monthly, quarterly and yearly repeat the start day, shortened
+ * to the last day of shorter months.
+ */
+export function paydays(source: SourceLike, rangeStart: string, rangeEnd: string): string[] {
+  if (!source.start_date) return [];
+  const start = source.start_date;
+  const out: string[] = [];
+
+  if (source.frequency === "weekly" || source.frequency === "biweekly") {
+    const step = source.frequency === "weekly" ? 7 : 14;
+    let d = start;
+    if (d < rangeStart) {
+      const skip = Math.ceil((utcMs(rangeStart) - utcMs(start)) / 86_400_000 / step);
+      d = addDays(start, skip * step);
+    }
+    for (; d <= rangeEnd; d = addDays(d, step)) out.push(d);
+    return out;
+  }
+
+  const monthStep = { semimonthly: 1, monthly: 1, quarterly: 3, yearly: 12 }[source.frequency];
+  if (!monthStep) return [];
+  const s = parse(start);
+  for (let n = 0; n < 2000; n++) {
+    const idx = s.y * 12 + s.m0 + n * monthStep;
+    const y = Math.floor(idx / 12);
+    const m0 = idx % 12;
+    if (ymd(y, m0, 1) > rangeEnd) break;
+    const dim = daysInMonth(y, m0);
+    const days =
+      source.frequency === "semimonthly"
+        ? [s.d, s.d <= 15 ? s.d + 15 : s.d - 15]
+        : [s.d];
+    for (const day of [...new Set(days.map((x) => Math.min(x, dim)))].sort((a, b) => a - b)) {
+      const date = ymd(y, m0, day);
+      if (date >= start && date >= rangeStart && date <= rangeEnd) out.push(date);
+    }
+  }
+  return out;
+}
+
+/**
+ * Builds the forecast: one item per expected payment and payday, for the 60 months after the
+ * current one. Months that already have real transactions (`actualMonths`) are left out.
+ * Expenses come from Monthly payments (their day of month, up to the last payment date).
+ * Income comes from the Income table (from its starting date). Sources without a starting date
+ * cannot be scheduled and are counted in `unscheduledSources`.
+ */
+export function generateForecast(args: {
+  payments: PaymentLike[];
+  sources: SourceLike[];
+  today: Date;
+  actualMonths: Set<string>;
+  count?: number;
+}): { items: ForecastItem[]; months: string[]; unscheduledSources: number } {
+  const all = futureMonths(args.today, args.count);
+  const months = all.filter((m) => !args.actualMonths.has(m));
+  const items: ForecastItem[] = [];
+
+  for (const month of months) {
+    const y = Number(month.slice(0, 4));
+    const m0 = Number(month.slice(5, 7)) - 1;
+    for (const p of args.payments) {
+      const date = ymd(y, m0, Math.min(p.day_of_month, daysInMonth(y, m0)));
+      if (p.last_payment_date && date > p.last_payment_date) continue;
+      items.push({
+        date,
+        amount_cents: -p.amount_cents,
+        description: p.what_for ? `${p.where_to} - ${p.what_for}` : p.where_to,
+        category: p.category ?? UNCATEGORIZED,
+        account: p.account,
+        kind: "expense",
+      });
+    }
+  }
+
+  const rangeStart = `${all[0]}-01`;
+  const [ly, lm] = all[all.length - 1].split("-").map(Number);
+  const rangeEnd = ymd(ly, lm - 1, daysInMonth(ly, lm - 1));
+  let unscheduledSources = 0;
+  for (const s of args.sources) {
+    if (!s.start_date) {
+      unscheduledSources++;
+      continue;
+    }
+    for (const date of paydays(s, rangeStart, rangeEnd)) {
+      if (args.actualMonths.has(date.slice(0, 7))) continue;
+      items.push({
+        date,
+        amount_cents: s.amount_cents,
+        description: `${s.who} - ${s.where_from}`,
+        category: s.category ?? UNCATEGORIZED,
+        account: null,
+        kind: "income",
+      });
+    }
+  }
+
+  items.sort((a, b) => a.date.localeCompare(b.date) || a.description.localeCompare(b.description));
+  return { items, months, unscheduledSources };
+}
+
+/** Totals per kind, month and category: the rows the Expenses and Income tables show. */
+export function summarizeForecast(items: ForecastItem[]): ForecastRow[] {
+  const totals = new Map<string, ForecastRow>();
+  for (const it of items) {
+    const month = it.date.slice(0, 7);
+    const key = `${it.kind}|${month}|${it.category}`;
+    const row = totals.get(key) ?? { category: it.category, month, kind: it.kind, total_cents: 0 };
+    row.total_cents += it.amount_cents;
+    totals.set(key, row);
+  }
+  return [...totals.values()];
+}

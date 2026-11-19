@@ -55,6 +55,14 @@ npm run db:migrate:remote
 npm run deploy
 ```
 
+## Forecast
+
+The Expenses and Income tables on the left continue 60 months (5 years) past the current month, in blue. They are built in the browser from the Monthly payments and Income tables. Each cell lists the individual expected payments when you click it.
+
+- **Expenses** come from Monthly payments. A payment is expected on its day of month every month (the last day of shorter months), up to and including its **last payment date**, the final payment. Without a last payment date it runs for the whole forecast.
+- **Income** comes from the Income table. Paydays start on the **starting date** and repeat at the frequency: weekly every 7 days, every 2 weeks every 14 days, twice a month on the start day and the day 15 days away, monthly, quarterly and yearly on the start day (shortened in short months). Income without a starting date is not forecast.
+- Months that already contain real transactions are shown as actual and are not forecast.
+
 ## Importing transactions
 
 Use the "Import transactions" button, choose (or add) the bank account, and upload a bank CSV. Two layouts are supported:

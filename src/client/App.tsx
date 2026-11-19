@@ -3,7 +3,7 @@ import { type ImportRow } from "./csv";
 import { AccountSelect, type Account } from "./AccountSelect";
 import { MonthlyPayments, type Payment } from "./MonthlyPayments";
 import { IncomeSources, type Source } from "./IncomeSources";
-import { buildProjection, monthKey } from "./projection";
+import { generateForecast, summarizeForecast, monthKey } from "./forecast";
 import { cardStyle, panelStyle } from "./cardStyle";
 import { TransactionsDialog, type Detail, type Kind } from "./TransactionsDialog";
 import { SummaryTable, monthLabel, type SummaryRow } from "./SummaryTable";
@@ -102,23 +102,34 @@ export function App() {
     load();
   };
 
-  // Five years of projected months after the current one, built from Monthly payments (expenses)
-  // and Income (income). Months that already have real transactions are not projected.
+  // Forecast for the 60 months after the current one: every expected payment (Monthly payments, by
+  // day of month up to the last payment date) and payday (Income, from its starting date).
+  // Months that already have real transactions are not forecast.
   const today = new Date();
   const currentMonth = monthKey(today);
-  const projection = buildProjection({
+  const forecast = generateForecast({
     payments,
     sources: incomeSources,
     today,
     actualMonths: new Set(summary.map((r) => r.month)),
   });
-  const projectedMonths = new Set(projection.months);
-  const allRows: SummaryRow[] = [...summary, ...projection.rows];
+  const projectedMonths = new Set(forecast.months);
+  const allRows: SummaryRow[] = [...summary, ...summarizeForecast(forecast.items)];
   const months = [
-    ...new Set([...summary.map((r) => r.month), ...projection.months, currentMonth]),
+    ...new Set([...summary.map((r) => r.month), ...forecast.months, currentMonth]),
   ].sort();
+  // Items behind the clicked cell when it is a forecast month.
+  const forecastDetail =
+    detail && projectedMonths.has(detail.month)
+      ? forecast.items.filter(
+          (i) =>
+            i.kind === detail.kind &&
+            i.date.startsWith(detail.month) &&
+            (detail.category === null || i.category === detail.category)
+        )
+      : null;
   const detailTitle = detail
-    ? `${detail.kind === "expense" ? "Expenses" : "Income"} · ${detail.category ?? "All categories"} · ${monthLabel(detail.month)}`
+    ? `${projectedMonths.has(detail.month) ? "Forecast · " : ""}${detail.kind === "expense" ? "Expenses" : "Income"} · ${detail.category ?? "All categories"} · ${monthLabel(detail.month)}`
     : "";
   const select = (kind: Kind) => (category: string | null, month: string) =>
     setDetail({ category, month, kind });
@@ -176,7 +187,7 @@ export function App() {
         months={months}
         projectedMonths={projectedMonths}
         currentMonth={currentMonth}
-        projectionSource="the Income table (monthly equivalents)"
+        projectionSource="the Income table (paydays from each starting date)"
         onSelect={select("income")}
       />
 
@@ -201,6 +212,7 @@ export function App() {
 
       <TransactionsDialog
         detail={detail}
+        forecast={forecastDetail}
         title={detailTitle}
         onClose={() => setDetail(null)}
         onChanged={load}
