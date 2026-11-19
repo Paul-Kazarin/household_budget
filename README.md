@@ -69,6 +69,10 @@ The Cashflow table under Income has one row, **Cash**, with the same month colum
 
 Below it, the **Cash forecast** chart plots the same cash as a line, from the current month through the forecast months: blue above zero, pink below, with the current month marked by a black dot. Hover a point to see its value.
 
+## Categories
+
+The "Edit categories" link next to the page title opens a dialog to add, rename and delete categories. Click a category to rename it (Enter saves, Esc cancels). "Used by" shows how many transactions, monthly payments and income sources use it. Deleting a category keeps those items and makes them Uncategorized.
+
 ## Importing transactions
 
 Use the "Import transactions" button, choose (or add) the bank account, and upload a bank CSV. Two layouts are supported:

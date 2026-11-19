@@ -26,14 +26,16 @@ Response `200`:
 
 ## Categories
 
-Category object: `{ "id": number, "name": string }`
+Category object: `{ "id": number, "name": string }`. `GET` also returns `uses`.
+
+"Uncategorized" is the label for items without a category, so it cannot be used as a category name (case-insensitive).
 
 ### `GET /api/categories`
-Returns all categories sorted by name.
+Returns all categories sorted by name. `uses` is how many transactions, monthly payments and income sources point at the category.
 
 Response `200`:
 ```json
-[{ "id": 1, "name": "Groceries" }]
+[{ "id": 1, "name": "Groceries", "uses": 12 }]
 ```
 
 ### `POST /api/categories`
@@ -47,11 +49,16 @@ Request:
 
 Responses:
 - `201`: the created category.
-- `400`: `{ "error": "Invalid name" }`
+- `400`: `{ "error": "Invalid name" }` or `{ "error": "That name is reserved" }`
 - `409`: `{ "error": "Category already exists" }`
 
+### `PATCH /api/categories/:id`
+Renames a category. Request: `{ "name": "Groceries and household" }`, with the same rules as `POST`. Everything that uses the category follows the new name.
+
+Responses: `204`, `400` for an invalid or reserved name, `404` if the id does not exist, `409` if another category already has the name.
+
 ### `DELETE /api/categories/:id`
-Deletes a category. Transactions that used it keep existing, and their `category_id` becomes `null`.
+Deletes a category. Transactions, monthly payments and income sources that used it keep existing, and their `category_id` becomes `null` (shown as Uncategorized).
 
 Response: `204` with no body. Returns `204` even if the id does not exist.
 

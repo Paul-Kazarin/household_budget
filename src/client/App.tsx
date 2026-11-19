@@ -17,6 +17,7 @@ import { TransactionsDialog, type Detail, type Kind } from "./TransactionsDialog
 import { SummaryTable, monthLabel, type SummaryRow } from "./SummaryTable";
 import { CashflowTable } from "./CashflowTable";
 import { CashChart } from "./CashChart";
+import { CategoriesDialog } from "./CategoriesDialog";
 import { runningCash } from "./cashflow";
 import { ReviewDialog, UploadDialog, type Category, type ImportResult } from "./ImportDialogs";
 
@@ -34,6 +35,7 @@ export function App() {
   const [stage, setStage] = useState<"closed" | "upload" | "review">("closed");
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [detail, setDetail] = useState<Detail | null>(null);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
   // Number of months to forecast: the text is what is typed, the number is the valid value in use.
   const [forecastMonths, setForecastMonths] = useState(DEFAULT_FORECAST_MONTHS);
   const [forecastText, setForecastText] = useState(String(DEFAULT_FORECAST_MONTHS));
@@ -163,7 +165,24 @@ export function App() {
     >
       {/* minWidth 0 lets wide tables scroll inside the half instead of stretching it */}
       <div style={{ ...panelStyle, borderRight: "1px solid #d0d4da" }}>
-      <h1 style={{ margin: 0 }}>Personal Budget</h1>
+      <div style={{ display: "flex", alignItems: "baseline", gap: 16, flexWrap: "wrap" }}>
+        <h1 style={{ margin: 0 }}>Personal Budget</h1>
+        <button
+          onClick={() => setCategoriesOpen(true)}
+          style={{
+            background: "none",
+            border: "none",
+            padding: 0,
+            font: "inherit",
+            fontSize: 15,
+            color: "#0b57d0",
+            textDecoration: "underline",
+            cursor: "pointer",
+          }}
+        >
+          Edit categories
+        </button>
+      </div>
       {notice && <p style={{ background: "#eef7ee", padding: 8, margin: 0 }}>{notice}</p>}
       {error && <p style={{ color: "crimson", margin: 0 }}>{error}</p>}
       <section aria-label="Add transactions" style={cardStyle}>
@@ -262,6 +281,17 @@ export function App() {
         />
       </div>
 
+      <CategoriesDialog
+        open={categoriesOpen}
+        onClose={() => setCategoriesOpen(false)}
+        onChanged={() => {
+          // Names and ids changed: reload everything that shows a category.
+          loadCategories();
+          load();
+          loadPayments();
+          loadIncomeSources();
+        }}
+      />
       <TransactionsDialog
         detail={detail}
         forecast={forecastDetail}

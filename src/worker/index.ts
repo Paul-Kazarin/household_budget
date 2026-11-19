@@ -50,9 +50,17 @@ const isDate = (v: unknown): v is string => {
 app.get("/api/health", (c) => c.json({ ok: true }));
 
 // Categories
+// "Uncategorized" is the label for rows without a category, so it cannot be a real category name.
+const RESERVED_CATEGORY = "uncategorized";
+
 app.get("/api/categories", async (c) => {
+  // `uses` counts everything that points at the category, so the UI can warn before deleting.
   const { results } = await c.env.DB.prepare(
-    "SELECT id, name FROM categories ORDER BY name"
+    `SELECT c.id, c.name,
+            (SELECT COUNT(*) FROM transactions t WHERE t.category_id = c.id)
+          + (SELECT COUNT(*) FROM monthly_payments p WHERE p.category_id = c.id)
+          + (SELECT COUNT(*) FROM income_sources s WHERE s.category_id = c.id) AS uses
+     FROM categories c ORDER BY c.name`
   ).all();
   return c.json(results);
 });
@@ -61,6 +69,7 @@ app.post("/api/categories", async (c) => {
   const body = await c.req.json().catch(() => null);
   const name = typeof body?.name === "string" ? body.name.trim() : "";
   if (!name || name.length > 100) return c.json({ error: "Invalid name" }, 400);
+  if (name.toLowerCase() === RESERVED_CATEGORY) return c.json({ error: "That name is reserved" }, 400);
   try {
     const row = await c.env.DB.prepare(
       "INSERT INTO categories (name) VALUES (?) RETURNING id, name"
@@ -73,6 +82,23 @@ app.post("/api/categories", async (c) => {
   }
 });
 
+app.patch("/api/categories/:id", async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const name = typeof body?.name === "string" ? body.name.trim() : "";
+  if (!name || name.length > 100) return c.json({ error: "Invalid name" }, 400);
+  if (name.toLowerCase() === RESERVED_CATEGORY) return c.json({ error: "That name is reserved" }, 400);
+  try {
+    const res = await c.env.DB.prepare("UPDATE categories SET name = ? WHERE id = ?")
+      .bind(name, Number(c.req.param("id")))
+      .run();
+    if (!res.meta.changes) return c.json({ error: "Not found" }, 404);
+    return c.body(null, 204);
+  } catch {
+    return c.json({ error: "Category already exists" }, 409);
+  }
+});
+
+// Transactions, monthly payments and income that use the category keep existing and become uncategorized.
 app.delete("/api/categories/:id", async (c) => {
   await c.env.DB.prepare("DELETE FROM categories WHERE id = ?")
     .bind(Number(c.req.param("id")))
