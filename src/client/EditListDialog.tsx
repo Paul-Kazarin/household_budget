@@ -2,7 +2,13 @@ import { useCallback, useEffect, useState, type FormEvent, type KeyboardEvent } 
 import { Dialog } from "./Dialog";
 import { fmt } from "./tableStyles";
 
-type Row = { id: number; name: string; uses: number; initial_balance_cents?: number };
+type AccountType = "debit" | "credit";
+const ACCOUNT_TYPES: { value: AccountType; label: string }[] = [
+  { value: "debit", label: "Debit" },
+  { value: "credit", label: "Credit" },
+];
+
+type Row = { id: number; name: string; uses: number; initial_balance_cents?: number; type?: AccountType };
 
 // "12.50" -> 1250. Blank counts as 0. Null when it is not a usable number.
 function toCents(text: string): number | null {
@@ -22,6 +28,8 @@ export type ListConfig = {
   blockDeleteWhenUsed: boolean;
   /** Shows and edits an "Initial balance" for each row (bank accounts). */
   balanceField: boolean;
+  /** Shows and edits the "Type" (debit or credit) of each row (bank accounts). */
+  typeField: boolean;
   deleteWarning: (r: { name: string; uses: number }) => string;
 };
 
@@ -32,6 +40,7 @@ export const CATEGORIES: ListConfig = {
   hint: "Click a category to rename it. Enter saves, Esc cancels. Deleting a category keeps its items and makes them Uncategorized.",
   blockDeleteWhenUsed: false,
   balanceField: false,
+  typeField: false,
   deleteWarning: (r) =>
     r.uses > 0
       ? `${r.uses} transaction, payment or income item(s) use it and will become Uncategorized.`
@@ -42,9 +51,10 @@ export const BANK_ACCOUNTS: ListConfig = {
   title: "Edit bank accounts",
   endpoint: "/api/accounts",
   singular: "bank account",
-  hint: "Click an account to change its name or initial balance. Enter saves, Esc cancels. An account that transactions, monthly payments or income use cannot be deleted.",
+  hint: "Click an account to change its name, type or initial balance. Enter saves, Esc cancels. An account that transactions, monthly payments or income use cannot be deleted.",
   blockDeleteWhenUsed: true,
   balanceField: true,
+  typeField: true,
   deleteWarning: () => "",
 };
 
@@ -63,7 +73,7 @@ export function EditListDialog({
   onChanged: () => void;
 }) {
   return (
-    <Dialog open={open} onClose={onClose} title={config.title} width={config.balanceField ? 660 : 560}>
+    <Dialog open={open} onClose={onClose} title={config.title} width={config.balanceField ? 720 : 560}>
       <ListEditor config={config} onClose={onClose} onChanged={onChanged} />
     </Dialog>
   );
@@ -84,6 +94,8 @@ function ListEditor({
   const [error, setError] = useState("");
   const [newName, setNewName] = useState("");
   const [newBalance, setNewBalance] = useState("");
+  const [newType, setNewType] = useState<AccountType>("debit");
+  const [draftType, setDraftType] = useState<AccountType>("debit");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState("");
   const [draftBalance, setDraftBalance] = useState("");
@@ -113,12 +125,17 @@ function ListEditor({
     const res = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(config.balanceField ? { name, initial_balance_cents: balance } : { name }),
+      body: JSON.stringify(
+        config.balanceField
+          ? { name, initial_balance_cents: balance, ...(config.typeField ? { type: newType } : {}) }
+          : { name }
+      ),
     });
     if (!res.ok) return setError(await failure(res, `Could not add the ${singular}.`));
     setError("");
     setNewName("");
     setNewBalance("");
+    setNewType("debit");
     await load();
     onChanged();
   };
@@ -127,6 +144,7 @@ function ListEditor({
     setEditingId(r.id);
     setDraft(r.name);
     setDraftBalance(fmt(r.initial_balance_cents ?? 0));
+    setDraftType(r.type ?? "debit");
     setError("");
   };
 
@@ -141,13 +159,14 @@ function ListEditor({
     const name = draft.trim();
     if (!name) return setError(`Enter a ${singular} name.`);
     // Send only what changed.
-    const changes: { name?: string; initial_balance_cents?: number } = {};
+    const changes: { name?: string; initial_balance_cents?: number; type?: AccountType } = {};
     if (name !== row.name) changes.name = name;
     if (config.balanceField) {
       const balance = toCents(draftBalance);
       if (balance === null) return setError("Enter a valid initial balance.");
       if (balance !== (row.initial_balance_cents ?? 0)) changes.initial_balance_cents = balance;
     }
+    if (config.typeField && draftType !== (row.type ?? "debit")) changes.type = draftType;
     if (Object.keys(changes).length === 0) return cancelEdit();
     const res = await fetch(`${endpoint}/${row.id}`, {
       method: "PATCH",
@@ -197,6 +216,17 @@ function ListEditor({
           onChange={(e) => setNewName(e.target.value)}
           style={{ flex: 1 }}
         />
+        {config.typeField && (
+          <select
+            aria-label="Account type"
+            value={newType}
+            onChange={(e) => setNewType(e.target.value as AccountType)}
+          >
+            {ACCOUNT_TYPES.map((t) => (
+              <option key={t.value} value={t.value}>{t.label}</option>
+            ))}
+          </select>
+        )}
         {config.balanceField && (
           <input
             aria-label="Initial balance"
@@ -221,6 +251,7 @@ function ListEditor({
             <thead>
               <tr style={{ textAlign: "left", position: "sticky", top: 0, background: "white" }}>
                 <th>Name</th>
+                {config.typeField && <th>Type</th>}
                 {config.balanceField && <th style={{ textAlign: "right" }}>Initial balance</th>}
                 <th style={{ textAlign: "right" }}>Used by</th>
                 <th />
@@ -240,6 +271,19 @@ function ListEditor({
                         onChange={(e) => setDraft(e.target.value)}
                       />
                     </td>
+                    {config.typeField && (
+                      <td>
+                        <select
+                          aria-label="Account type"
+                          value={draftType}
+                          onChange={(e) => setDraftType(e.target.value as AccountType)}
+                        >
+                          {ACCOUNT_TYPES.map((t) => (
+                            <option key={t.value} value={t.value}>{t.label}</option>
+                          ))}
+                        </select>
+                      </td>
+                    )}
                     {config.balanceField && (
                       <td style={{ textAlign: "right" }}>
                         <input
@@ -271,6 +315,9 @@ function ListEditor({
                     }}
                   >
                     <td style={{ padding: "4px 0" }}>{r.name}</td>
+                    {config.typeField && (
+                      <td>{ACCOUNT_TYPES.find((t) => t.value === (r.type ?? "debit"))?.label}</td>
+                    )}
                     {config.balanceField && (
                       <td style={{ textAlign: "right", color: (r.initial_balance_cents ?? 0) < 0 ? "#b00020" : undefined }}>
                         {fmt(r.initial_balance_cents ?? 0)}

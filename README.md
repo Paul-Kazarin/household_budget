@@ -81,7 +81,7 @@ Below it, the **Cash forecast** chart plots the same cash as a line, from the cu
 
 The "Edit categories" link next to the page title opens a dialog to add, rename and delete categories. Click a category to rename it (Enter saves, Esc cancels). "Used by" shows how many transactions, monthly payments and income sources use it. Deleting a category keeps those items and makes them Uncategorized.
 
-The "Edit bank accounts" link next to it works the same way for bank accounts: add, rename and delete. Each account also has an **initial balance** (its opening balance, negative for something like a credit card), set when adding it and changed by clicking its row. Renaming an account updates it everywhere. An account that transactions, monthly payments or income still use cannot be deleted (its delete button is greyed out and the API refuses with a 409), so no record is ever left without an account.
+The "Edit bank accounts" link next to it works the same way for bank accounts: add, rename and delete. Each account also has a **type** (debit or credit, for example a checking account or a credit card) and an **initial balance** (its opening balance, negative for something like a credit card), set when adding it and changed by clicking its row. Renaming an account updates it everywhere. An account that transactions, monthly payments or income still use cannot be deleted (its delete button is greyed out and the API refuses with a 409), so no record is ever left without an account.
 
 ## Bank accounts table
 

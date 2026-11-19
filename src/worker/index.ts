@@ -110,7 +110,7 @@ app.delete("/api/categories/:id", async (c) => {
 app.get("/api/accounts", async (c) => {
   // `uses` counts everything that points at the account, so the UI can show why it cannot be deleted.
   const { results } = await c.env.DB.prepare(
-    `SELECT a.id, a.name, a.initial_balance_cents,
+    `SELECT a.id, a.name, a.type, a.initial_balance_cents,
             (SELECT COUNT(*) FROM transactions t WHERE t.account_id = a.id)
           + (SELECT COUNT(*) FROM monthly_payments p WHERE p.account_id = a.id)
           + (SELECT COUNT(*) FROM income_sources s WHERE s.account_id = a.id) AS uses
@@ -121,6 +121,8 @@ app.get("/api/accounts", async (c) => {
 
 // Opening balance in cents. Optional; may be negative.
 const isCents = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v);
+const ACCOUNT_TYPES = ["debit", "credit"];
+const isAccountType = (v: unknown): v is string => typeof v === "string" && ACCOUNT_TYPES.includes(v);
 
 app.post("/api/accounts", async (c) => {
   const body = await c.req.json().catch(() => null);
@@ -129,12 +131,13 @@ app.post("/api/accounts", async (c) => {
   if (body.initial_balance_cents != null && !isCents(body.initial_balance_cents)) {
     return c.json({ error: "Invalid initial balance" }, 400);
   }
+  if (body.type != null && !isAccountType(body.type)) return c.json({ error: "Invalid type" }, 400);
   try {
     const row = await c.env.DB.prepare(
-      `INSERT INTO bank_accounts (name, initial_balance_cents) VALUES (?, ?)
-       RETURNING id, name, initial_balance_cents`
+      `INSERT INTO bank_accounts (name, initial_balance_cents, type) VALUES (?, ?, ?)
+       RETURNING id, name, type, initial_balance_cents`
     )
-      .bind(name, body.initial_balance_cents ?? 0)
+      .bind(name, body.initial_balance_cents ?? 0, body.type ?? "debit")
       .first();
     return c.json(row, 201);
   } catch {
@@ -142,7 +145,7 @@ app.post("/api/accounts", async (c) => {
   }
 });
 
-// Send the fields to change: `name` and/or `initial_balance_cents`.
+// Send the fields to change: `name`, `initial_balance_cents` and/or `type`.
 app.patch("/api/accounts/:id", async (c) => {
   const body = await c.req.json().catch(() => null);
   if (!body || typeof body !== "object") return c.json({ error: "Invalid account" }, 400);
@@ -158,6 +161,11 @@ app.patch("/api/accounts/:id", async (c) => {
     if (!isCents(body.initial_balance_cents)) return c.json({ error: "Invalid initial balance" }, 400);
     sets.push("initial_balance_cents = ?");
     vals.push(body.initial_balance_cents);
+  }
+  if ("type" in body) {
+    if (!isAccountType(body.type)) return c.json({ error: "Invalid type" }, 400);
+    sets.push("type = ?");
+    vals.push(body.type);
   }
   if (sets.length === 0) return c.json({ error: "Nothing to change" }, 400);
   try {
