@@ -173,8 +173,11 @@ export function App() {
   ].sort();
   // Every month after the current one is a future month, shown in blue.
   const projectedMonths = new Set(months.filter((m) => m > currentMonth));
-  // Cash: real balance up to the current month, then each future month adds income and subtracts expenses.
-  const cash = runningCash(months, allRows);
+  // Cash: the accounts' initial balances are the cash at the start of the current month. The current
+  // month adds its real transactions, each future month adds income and subtracts expenses, and earlier
+  // months are worked out backwards.
+  const startCash = balances.reduce((sum, b) => sum + b.initial_balance_cents, 0);
+  const cash = runningCash(months, allRows, startCash, currentMonth);
   // Forecast items behind the clicked cell when it is a future month (real ones are loaded by the dialog).
   const forecastDetail =
     detail && projectedMonths.has(detail.month)

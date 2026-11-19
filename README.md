@@ -67,7 +67,13 @@ In the Expenses and Income tables the **current month is split in two columns**.
 
 ## Cashflow
 
-The Cashflow table under Income has one row, **Cash**, with the same month columns. Cash for the current month is the sum of all real transactions up to and including it, across all bank accounts. Each future (blue) month then adds that month's income and subtracts its expenses: the forecast plus any real transactions already dated in it. A future month where cash is below zero is shown in pink. It follows the "Number of months for forecast" box.
+The Cashflow table under Income has one row, **Cash**, with the same month columns. It starts from the total of the bank accounts' **initial balances**, which is the cash at the start of the current month (the Bank accounts table uses the same starting point).
+
+- **Current month:** initial balances plus this month's real transactions.
+- **Future (blue) months:** the month before, plus that month's income, minus its expenses: the forecast plus any real transactions already dated in it.
+- **Earlier months:** worked out backwards from the starting point, so each month's change still equals that month's income minus expenses.
+
+It follows the "Number of months for forecast" box. A future month where cash is below zero is shown in pink. The current month's Cash covers the whole month, so a payment dated later this month is already in it, while the Bank accounts table only counts transactions through today.
 
 Below it, the **Cash forecast** chart plots the same cash as a line, from the current month through the forecast months: blue above zero, pink below, with the current month marked by a black dot. Hover a point to see its value.
 

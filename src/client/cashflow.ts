@@ -1,20 +1,38 @@
 export type CashRow = { month: string; total_cents: number };
 
 /**
- * Running cash by month. `months` must be sorted. Cash after a month is the cash before it plus
- * that month's income and minus its expenses (expenses are stored as negative amounts, so every
- * row is simply added). For the current and past months the rows are real transactions, so the
- * value is the real balance across all accounts. Future months continue from it with the forecast
- * and any real transactions already dated there.
+ * Cash at the end of each month. `months` must be sorted and include `currentMonth`.
+ *
+ * `startCents` is the total of the accounts' initial balances, which is the cash at the start of
+ * the current month (the end of the month before it). From there:
+ * - the current month adds its real transactions,
+ * - each later month adds its rows (expenses are negative, so every row is simply added),
+ * - earlier months are worked out backwards: the cash at the end of a month is the cash at the end
+ *   of the month after it minus that later month's net.
  */
-export function runningCash(months: string[], rows: CashRow[]): Map<string, number> {
+export function runningCash(
+  months: string[],
+  rows: CashRow[],
+  startCents: number,
+  currentMonth: string
+): Map<string, number> {
   const net = new Map<string, number>();
   for (const r of rows) net.set(r.month, (net.get(r.month) ?? 0) + r.total_cents);
+
   const out = new Map<string, number>();
-  let cash = 0;
+  let cash = startCents;
   for (const m of months) {
+    if (m < currentMonth) continue;
     cash += net.get(m) ?? 0;
     out.set(m, cash);
   }
-  return out;
+
+  // Earlier months, newest first: end of month M = end of the next month minus that next month's net.
+  const past = months.filter((m) => m < currentMonth);
+  let later = startCents; // cash at the end of the month before the current one
+  for (let i = past.length - 1; i >= 0; i--) {
+    out.set(past[i], later);
+    later -= net.get(past[i]) ?? 0;
+  }
+  return new Map(months.map((m) => [m, out.get(m) ?? startCents]));
 }
