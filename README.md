@@ -87,6 +87,10 @@ The "Edit bank accounts" link next to it works the same way for bank accounts: a
 
 The "Bank accounts" card under the Cash forecast chart lists each account with its **current balance**: the account's initial balance plus its real transactions dated from the first day of the current month through today. Earlier months are assumed to be already included in the initial balance, and transactions dated after today (planned ones) are not counted yet. The Total row adds the accounts up. Change an initial balance in "Edit bank accounts".
 
+## Adding a transaction by hand
+
+The "Add transactions" card takes a bank account, date, amount and an optional **Payee** and category. The payee is the same field imports fill from the bank's Payee or Description column, and it is what the transaction pop-ups show. Leave it empty if you do not need it.
+
 ## Importing transactions
 
 Use the "Import transactions" button, choose (or add) the bank account, and upload a bank CSV. Two layouts are supported:

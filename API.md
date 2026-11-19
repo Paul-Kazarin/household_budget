@@ -161,7 +161,7 @@ Request:
 - `account_id`: required, an existing bank account id.
 - `date`: required, format `YYYY-MM-DD`.
 - `amount_cents`: required, integer.
-- `description`: optional string, truncated to 500 characters.
+- `description`: optional string (the payee), trimmed and truncated to 500 characters.
 - `category_id`: optional integer or `null`.
 
 Responses:

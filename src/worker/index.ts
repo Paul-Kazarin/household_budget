@@ -287,7 +287,7 @@ app.post("/api/transactions", async (c) => {
     .bind(
       b.date,
       b.amount_cents,
-      (b.description ?? "").slice(0, 500),
+      (b.description ?? "").trim().slice(0, 500),
       b.category_id ?? null,
       b.account_id
     )

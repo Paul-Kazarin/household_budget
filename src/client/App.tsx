@@ -115,6 +115,7 @@ export function App() {
       body: JSON.stringify({
         date: f.get("date"),
         amount_cents: Math.round(Number(f.get("amount")) * 100),
+        description: String(f.get("payee") ?? "").trim(),
         category_id: manualCategoryId,
         account_id: manualAccountId,
       }),
@@ -230,6 +231,7 @@ export function App() {
         />
         <input name="date" type="date" required defaultValue={balanceWindow().to} />
         <input name="amount" type="number" step="0.01" required placeholder="-12.50" />
+        <input name="payee" aria-label="Payee" placeholder="Payee (optional)" maxLength={500} style={{ flex: 1, minWidth: 140 }} />
         <CategorySelect
           categories={categories}
           value={manualCategoryId}
