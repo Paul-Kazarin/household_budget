@@ -11,6 +11,8 @@ export const fmt = (cents: number) => (cents / 100).toFixed(2);
 // Future months use blue: dark blue for the month label, blue for the values.
 export const PROJECTED_LABEL = "#0b2a6f";
 export const PROJECTED_VALUE = "#1d6fe0";
+// Negative cash in a future month: deep pink (readable on white, contrast about 4.8:1).
+export const NEGATIVE_FUTURE_VALUE = "#d81b7a";
 
 // The first column stays in place while the month columns scroll sideways.
 export const frozen: CSSProperties = {

@@ -1,5 +1,13 @@
 import { cardStyle } from "./cardStyle";
-import { PROJECTED_LABEL, fmt, monthLabel, td, th, useCenterOnMonth } from "./tableStyles";
+import {
+  NEGATIVE_FUTURE_VALUE,
+  PROJECTED_LABEL,
+  fmt,
+  monthLabel,
+  td,
+  th,
+  useCenterOnMonth,
+} from "./tableStyles";
 
 export function CashflowTable({
   months,
@@ -37,8 +45,15 @@ export function CashflowTable({
                 <td style={td("left", undefined, true)}>Cash</td>
                 {months.map((m) => {
                   const v = cash.get(m) ?? 0;
+                  const future = projectedMonths.has(m);
                   return (
-                    <td key={m} style={td("right", v, false, projectedMonths.has(m))}>
+                    <td
+                      key={m}
+                      style={{
+                        ...td("right", v, false, future),
+                        ...(future && v < 0 ? { color: NEGATIVE_FUTURE_VALUE } : {}),
+                      }}
+                    >
                       {fmt(v)}
                     </td>
                   );
@@ -50,7 +65,8 @@ export function CashflowTable({
       )}
       <p style={{ fontSize: 13, margin: "6px 0 0", color: PROJECTED_LABEL }}>
         Cash is all real transactions up to the current month, across all accounts. Each blue month then
-        adds its income and subtracts its expenses (forecast plus real transactions dated in it).
+        adds its income and subtracts its expenses (forecast plus real transactions dated in it). Pink
+        means the forecast cash is below zero.
       </p>
     </section>
   );
