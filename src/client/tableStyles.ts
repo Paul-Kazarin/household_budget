@@ -14,6 +14,35 @@ export const PROJECTED_VALUE = "#1d6fe0";
 // Negative cash in a future month: deep pink (readable on white, contrast about 4.8:1).
 export const NEGATIVE_FUTURE_VALUE = "#d81b7a";
 
+// The current month stands out: a light grey block with a thin, soft border (and slightly rounded
+// corners) around its columns, from the month label down to the Total row.
+export const NOW_BG = "#eef0f2";
+export const NOW_BORDER = "1px solid #c5cbd3";
+const NOW_RADIUS = 6;
+
+/** Style for a cell of the highlighted block. `side` is the block edge the cell touches. */
+export const nowCell = (
+  side: "left" | "right",
+  edge?: "top" | "bottom"
+): CSSProperties => ({
+  background: NOW_BG,
+  ...(side === "left" ? { borderLeft: NOW_BORDER } : { borderRight: NOW_BORDER }),
+  ...(edge === "top"
+    ? {
+        borderTop: NOW_BORDER,
+        ...(side === "left" ? { borderTopLeftRadius: NOW_RADIUS } : { borderTopRightRadius: NOW_RADIUS }),
+      }
+    : {}),
+  ...(edge === "bottom"
+    ? {
+        borderBottom: NOW_BORDER,
+        ...(side === "left"
+          ? { borderBottomLeftRadius: NOW_RADIUS }
+          : { borderBottomRightRadius: NOW_RADIUS }),
+      }
+    : {}),
+});
+
 // The first column stays in place while the month columns scroll sideways.
 export const frozen: CSSProperties = {
   position: "sticky",

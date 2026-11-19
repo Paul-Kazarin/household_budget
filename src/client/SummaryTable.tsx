@@ -7,6 +7,9 @@ import {
   PROJECTED_VALUE,
   fmt,
   monthLabel,
+  nowCell,
+  NOW_BG,
+  NOW_BORDER,
   td,
   th,
   useCenterOnMonth,
@@ -100,7 +103,17 @@ export function SummaryTable({
                       key={m}
                       data-month={m}
                       colSpan={2}
-                      style={{ ...th("right", false, false), borderBottom: "none", textAlign: "center" }}
+                      style={{
+                        ...th("right", false, false),
+                        borderBottom: "none",
+                        textAlign: "center",
+                        background: NOW_BG,
+                        borderTop: NOW_BORDER,
+                        borderLeft: NOW_BORDER,
+                        borderRight: NOW_BORDER,
+                        borderTopLeftRadius: 6,
+                        borderTopRightRadius: 6,
+                      }}
                     >
                       {monthLabel(m)}
                     </th>
@@ -112,8 +125,8 @@ export function SummaryTable({
                 )}
               </tr>
               <tr>
-                <th style={subHeader(false)}>real</th>
-                <th style={subHeader(true)}>forecasted</th>
+                <th style={{ ...subHeader(false), ...nowCell("left") }}>real</th>
+                <th style={{ ...subHeader(true), ...nowCell("right") }}>forecasted</th>
               </tr>
             </thead>
             <tbody>
@@ -124,7 +137,13 @@ export function SummaryTable({
                     const v = cell.get(`${name}|${m}`);
                     const projected = projectedMonths.has(m);
                     const real = (
-                      <td key={m} style={td("right", v, false, projected)}>
+                      <td
+                        key={m}
+                        style={{
+                          ...td("right", v, false, projected),
+                          ...(m === currentMonth ? nowCell("left") : {}),
+                        }}
+                      >
                         {v !== undefined && (
                           <button
                             style={linkButton}
@@ -139,7 +158,11 @@ export function SummaryTable({
                     if (m !== currentMonth) return real;
                     return [
                       real,
-                      <td key={`${m}-forecasted`} data-part="forecasted" style={td("right")}>
+                      <td
+                        key={`${m}-forecasted`}
+                        data-part="forecasted"
+                        style={{ ...td("right"), ...nowCell("right") }}
+                      >
                         {forecastedCell(currentForecast.get(name) ?? 0, v ?? 0)}
                       </td>,
                     ];
@@ -156,7 +179,11 @@ export function SummaryTable({
                   const real = (
                     <td
                       key={m}
-                      style={{ ...td("right", monthTotal(m), false, projected), borderTop: "2px solid #333" }}
+                      style={{
+                        ...td("right", monthTotal(m), false, projected),
+                        borderTop: "2px solid #333",
+                        ...(m === currentMonth ? nowCell("left", "bottom") : {}),
+                      }}
                     >
                       {hasData && (
                         <button
@@ -175,7 +202,7 @@ export function SummaryTable({
                     <td
                       key={`${m}-forecasted`}
                       data-part="forecasted"
-                      style={{ ...td("right"), borderTop: "2px solid #333" }}
+                      style={{ ...td("right"), borderTop: "2px solid #333", ...nowCell("right", "bottom") }}
                     >
                       {forecastedCell(forecastTotal, monthTotal(m), true)}
                     </td>,
