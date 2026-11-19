@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { type ImportRow } from "./csv";
 import { AccountSelect, type Account } from "./AccountSelect";
+import { CategorySelect } from "./CategorySelect";
 import { MonthlyPayments, type Payment } from "./MonthlyPayments";
 import { IncomeSources, type Source } from "./IncomeSources";
 import {
@@ -21,6 +22,7 @@ export function App() {
   const [incomeSources, setIncomeSources] = useState<Source[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [manualAccountId, setManualAccountId] = useState<number | null>(null);
+  const [manualCategoryId, setManualCategoryId] = useState<number | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [error, setError] = useState("");
@@ -79,13 +81,14 @@ export function App() {
       body: JSON.stringify({
         date: f.get("date"),
         amount_cents: Math.round(Number(f.get("amount")) * 100),
-        category_id: f.get("category_id") ? Number(f.get("category_id")) : null,
+        category_id: manualCategoryId,
         account_id: manualAccountId,
       }),
     });
     if (!res.ok) return setError("Failed to add transaction");
     setError("");
     form.reset();
+    setManualCategoryId(null);
     load();
   };
 
@@ -171,12 +174,12 @@ export function App() {
         />
         <input name="date" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} />
         <input name="amount" type="number" step="0.01" required placeholder="-12.50" />
-        <select name="category_id" defaultValue="">
-          <option value="">Uncategorized</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>{c.name}</option>
-          ))}
-        </select>
+        <CategorySelect
+          categories={categories}
+          value={manualCategoryId}
+          onChange={setManualCategoryId}
+          onCreated={loadCategories}
+        />
         <button>Add</button>
       </form>
       </section>
