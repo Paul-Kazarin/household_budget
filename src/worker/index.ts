@@ -108,8 +108,13 @@ app.delete("/api/categories/:id", async (c) => {
 
 // Bank accounts
 app.get("/api/accounts", async (c) => {
+  // `uses` counts everything that points at the account, so the UI can show why it cannot be deleted.
   const { results } = await c.env.DB.prepare(
-    "SELECT id, name FROM bank_accounts ORDER BY name"
+    `SELECT a.id, a.name,
+            (SELECT COUNT(*) FROM transactions t WHERE t.account_id = a.id)
+          + (SELECT COUNT(*) FROM monthly_payments p WHERE p.account_id = a.id)
+          + (SELECT COUNT(*) FROM income_sources s WHERE s.account_id = a.id) AS uses
+     FROM bank_accounts a ORDER BY a.name`
   ).all();
   return c.json(results);
 });
@@ -128,6 +133,39 @@ app.post("/api/accounts", async (c) => {
   } catch {
     return c.json({ error: "Bank account already exists" }, 409);
   }
+});
+
+app.patch("/api/accounts/:id", async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const name = typeof body?.name === "string" ? body.name.trim() : "";
+  if (!name || name.length > 100) return c.json({ error: "Invalid name" }, 400);
+  try {
+    const res = await c.env.DB.prepare("UPDATE bank_accounts SET name = ? WHERE id = ?")
+      .bind(name, Number(c.req.param("id")))
+      .run();
+    if (!res.meta.changes) return c.json({ error: "Not found" }, 404);
+    return c.body(null, 204);
+  } catch {
+    return c.json({ error: "Bank account already exists" }, 409);
+  }
+});
+
+// An account that transactions, monthly payments or income still use cannot be deleted: those
+// records need an account, and deleting it would orphan or destroy them.
+app.delete("/api/accounts/:id", async (c) => {
+  const id = Number(c.req.param("id"));
+  const used = await c.env.DB.prepare(
+    `SELECT (SELECT COUNT(*) FROM transactions WHERE account_id = ?1) AS transactions,
+            (SELECT COUNT(*) FROM monthly_payments WHERE account_id = ?1) AS monthly_payments,
+            (SELECT COUNT(*) FROM income_sources WHERE account_id = ?1) AS income_sources`
+  )
+    .bind(id)
+    .first<{ transactions: number; monthly_payments: number; income_sources: number }>();
+  if (used && used.transactions + used.monthly_payments + used.income_sources > 0) {
+    return c.json({ error: "Bank account is in use", uses: used }, 409);
+  }
+  await c.env.DB.prepare("DELETE FROM bank_accounts WHERE id = ?").bind(id).run();
+  return c.body(null, 204);
 });
 
 // Balance per bank account (sum of all its transactions)

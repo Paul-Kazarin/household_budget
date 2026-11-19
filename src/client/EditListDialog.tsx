@@ -3,31 +3,70 @@ import { Dialog } from "./Dialog";
 
 type Row = { id: number; name: string; uses: number };
 
-async function errorMessage(res: Response, fallback: string): Promise<string> {
-  const body = (await res.json().catch(() => null)) as { error?: string } | null;
-  if (res.status === 409) return "That category already exists.";
-  return body?.error ? `${body.error}.` : fallback;
-}
+/** What differs between the lists this dialog can edit (categories, bank accounts). */
+export type ListConfig = {
+  title: string;
+  endpoint: string; // e.g. "/api/categories"
+  singular: string; // e.g. "category"
+  hint: string;
+  /** Delete is blocked while something uses the row (accounts), instead of just warned about (categories). */
+  blockDeleteWhenUsed: boolean;
+  deleteWarning: (r: { name: string; uses: number }) => string;
+};
 
-export function CategoriesDialog({
+export const CATEGORIES: ListConfig = {
+  title: "Edit categories",
+  endpoint: "/api/categories",
+  singular: "category",
+  hint: "Click a category to rename it. Enter saves, Esc cancels. Deleting a category keeps its items and makes them Uncategorized.",
+  blockDeleteWhenUsed: false,
+  deleteWarning: (r) =>
+    r.uses > 0
+      ? `${r.uses} transaction, payment or income item(s) use it and will become Uncategorized.`
+      : "Nothing uses it.",
+};
+
+export const BANK_ACCOUNTS: ListConfig = {
+  title: "Edit bank accounts",
+  endpoint: "/api/accounts",
+  singular: "bank account",
+  hint: "Click an account to rename it. Enter saves, Esc cancels. An account that transactions, monthly payments or income use cannot be deleted.",
+  blockDeleteWhenUsed: true,
+  deleteWarning: () => "",
+};
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+export function EditListDialog({
   open,
+  config,
   onClose,
   onChanged,
 }: {
   open: boolean;
+  config: ListConfig;
   onClose: () => void;
-  /** Called after any add, rename or delete so the page can reload its tables. */
+  /** Called after any add, rename or delete so the page can reload what shows these names. */
   onChanged: () => void;
 }) {
   return (
-    <Dialog open={open} onClose={onClose} title="Edit categories" width={560}>
-      <CategoriesEditor onClose={onClose} onChanged={onChanged} />
+    <Dialog open={open} onClose={onClose} title={config.title} width={560}>
+      <ListEditor config={config} onClose={onClose} onChanged={onChanged} />
     </Dialog>
   );
 }
 
 // Rendered only while the dialog is open, so its state resets each time.
-function CategoriesEditor({ onClose, onChanged }: { onClose: () => void; onChanged: () => void }) {
+function ListEditor({
+  config,
+  onClose,
+  onChanged,
+}: {
+  config: ListConfig;
+  onClose: () => void;
+  onChanged: () => void;
+}) {
+  const { endpoint, singular } = config;
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState("");
   const [newName, setNewName] = useState("");
@@ -35,25 +74,31 @@ function CategoriesEditor({ onClose, onChanged }: { onClose: () => void; onChang
   const [draft, setDraft] = useState("");
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/categories");
-    if (!res.ok) return setError("Failed to load categories.");
+    const res = await fetch(endpoint);
+    if (!res.ok) return setError(`Failed to load the ${singular} list.`);
     setRows(await res.json());
-  }, []);
+  }, [endpoint, singular]);
 
   useEffect(() => {
     load();
   }, [load]);
 
+  const failure = async (res: Response, fallback: string) => {
+    if (res.status === 409) return `That ${singular} already exists.`;
+    const body = (await res.json().catch(() => null)) as { error?: string } | null;
+    return body?.error ? `${body.error}.` : fallback;
+  };
+
   const add = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const name = newName.trim();
-    if (!name) return setError("Enter a category name.");
-    const res = await fetch("/api/categories", {
+    if (!name) return setError(`Enter a ${singular} name.`);
+    const res = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name }),
     });
-    if (!res.ok) return setError(await errorMessage(res, "Could not add the category."));
+    if (!res.ok) return setError(await failure(res, `Could not add the ${singular}.`));
     setError("");
     setNewName("");
     await load();
@@ -75,14 +120,14 @@ function CategoriesEditor({ onClose, onChanged }: { onClose: () => void; onChang
     const row = rows?.find((r) => r.id === editingId);
     if (!row) return;
     const name = draft.trim();
-    if (!name) return setError("Enter a category name.");
+    if (!name) return setError(`Enter a ${singular} name.`);
     if (name === row.name) return cancelEdit();
-    const res = await fetch(`/api/categories/${row.id}`, {
+    const res = await fetch(`${endpoint}/${row.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name }),
     });
-    if (!res.ok) return setError(await errorMessage(res, "Could not rename the category."));
+    if (!res.ok) return setError(await failure(res, `Could not rename the ${singular}.`));
     setError("");
     cancelEdit();
     await load();
@@ -103,13 +148,11 @@ function CategoriesEditor({ onClose, onChanged }: { onClose: () => void; onChang
   };
 
   const remove = async (r: Row) => {
-    const effect =
-      r.uses > 0
-        ? `${r.uses} transaction, payment or income item(s) use it and will become Uncategorized.`
-        : "Nothing uses it.";
-    if (!window.confirm(`Delete the category "${r.name}"? ${effect}`)) return;
-    const res = await fetch(`/api/categories/${r.id}`, { method: "DELETE" });
-    if (!res.ok) return setError("Could not delete the category.");
+    if (config.blockDeleteWhenUsed && r.uses > 0) return;
+    const warning = config.deleteWarning(r);
+    if (!window.confirm(`Delete the ${singular} "${r.name}"?${warning ? ` ${warning}` : ""}`)) return;
+    const res = await fetch(`${endpoint}/${r.id}`, { method: "DELETE" });
+    if (!res.ok) return setError(await failure(res, `Could not delete the ${singular}.`));
     setError("");
     if (editingId === r.id) cancelEdit();
     await load();
@@ -120,8 +163,8 @@ function CategoriesEditor({ onClose, onChanged }: { onClose: () => void; onChang
     <>
       <form onSubmit={add} style={{ display: "flex", gap: 8, marginBottom: 12 }}>
         <input
-          aria-label="New category name"
-          placeholder="New category"
+          aria-label={`New ${singular} name`}
+          placeholder={`New ${singular}`}
           value={newName}
           maxLength={100}
           onChange={(e) => setNewName(e.target.value)}
@@ -133,7 +176,7 @@ function CategoriesEditor({ onClose, onChanged }: { onClose: () => void; onChang
       {rows === null ? (
         <p>Loading…</p>
       ) : rows.length === 0 ? (
-        <p>No categories yet.</p>
+        <p>No {singular}s yet.</p>
       ) : (
         <div style={{ maxHeight: "50vh", overflow: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
@@ -150,7 +193,7 @@ function CategoriesEditor({ onClose, onChanged }: { onClose: () => void; onChang
                   <tr key={r.id} style={{ background: "#eef4ff" }} onKeyDown={onEditKeyDown}>
                     <td>
                       <input
-                        aria-label="Category name"
+                        aria-label={`${capitalize(singular)} name`}
                         autoFocus
                         value={draft}
                         maxLength={100}
@@ -166,7 +209,7 @@ function CategoriesEditor({ onClose, onChanged }: { onClose: () => void; onChang
                 ) : (
                   <tr
                     key={r.id}
-                    title={editingId === null ? "Click to rename" : undefined}
+                    title={editingId === null ? `Click to rename` : undefined}
                     tabIndex={0}
                     style={{ cursor: editingId === null ? "pointer" : "default" }}
                     onClick={() => {
@@ -181,6 +224,12 @@ function CategoriesEditor({ onClose, onChanged }: { onClose: () => void; onChang
                     <td style={{ textAlign: "right" }}>
                       <button
                         aria-label={`Delete ${r.name}`}
+                        disabled={config.blockDeleteWhenUsed && r.uses > 0}
+                        title={
+                          config.blockDeleteWhenUsed && r.uses > 0
+                            ? `In use by ${r.uses} item(s), so it cannot be deleted`
+                            : undefined
+                        }
                         onClick={(e) => {
                           e.stopPropagation();
                           remove(r);
@@ -196,10 +245,7 @@ function CategoriesEditor({ onClose, onChanged }: { onClose: () => void; onChang
           </table>
         </div>
       )}
-      <p style={{ fontSize: 13, color: "#555", margin: "10px 0 0" }}>
-        Click a category to rename it. Enter saves, Esc cancels. Deleting a category keeps its items and
-        makes them Uncategorized.
-      </p>
+      <p style={{ fontSize: 13, color: "#555", margin: "10px 0 0" }}>{config.hint}</p>
       <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
         <button onClick={onClose}>Close</button>
       </div>

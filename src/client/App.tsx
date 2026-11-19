@@ -17,9 +17,20 @@ import { TransactionsDialog, type Detail, type Kind } from "./TransactionsDialog
 import { SummaryTable, monthLabel, type SummaryRow } from "./SummaryTable";
 import { CashflowTable } from "./CashflowTable";
 import { CashChart } from "./CashChart";
-import { CategoriesDialog } from "./CategoriesDialog";
+import { BANK_ACCOUNTS, CATEGORIES, EditListDialog } from "./EditListDialog";
 import { runningCash } from "./cashflow";
 import { ReviewDialog, UploadDialog, type Category, type ImportResult } from "./ImportDialogs";
+
+const linkButtonStyle: React.CSSProperties = {
+  background: "none",
+  border: "none",
+  padding: 0,
+  font: "inherit",
+  fontSize: 15,
+  color: "#0b57d0",
+  textDecoration: "underline",
+  cursor: "pointer",
+};
 
 export function App() {
   const [summary, setSummary] = useState<SummaryRow[]>([]);
@@ -36,6 +47,7 @@ export function App() {
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const [accountsOpen, setAccountsOpen] = useState(false);
   // Number of months to forecast: the text is what is typed, the number is the valid value in use.
   const [forecastMonths, setForecastMonths] = useState(DEFAULT_FORECAST_MONTHS);
   const [forecastText, setForecastText] = useState(String(DEFAULT_FORECAST_MONTHS));
@@ -167,20 +179,11 @@ export function App() {
       <div style={{ ...panelStyle, borderRight: "1px solid #d0d4da" }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 16, flexWrap: "wrap" }}>
         <h1 style={{ margin: 0 }}>Personal Budget</h1>
-        <button
-          onClick={() => setCategoriesOpen(true)}
-          style={{
-            background: "none",
-            border: "none",
-            padding: 0,
-            font: "inherit",
-            fontSize: 15,
-            color: "#0b57d0",
-            textDecoration: "underline",
-            cursor: "pointer",
-          }}
-        >
+        <button onClick={() => setCategoriesOpen(true)} style={linkButtonStyle}>
           Edit categories
+        </button>
+        <button onClick={() => setAccountsOpen(true)} style={linkButtonStyle}>
+          Edit bank accounts
         </button>
       </div>
       {notice && <p style={{ background: "#eef7ee", padding: 8, margin: 0 }}>{notice}</p>}
@@ -281,13 +284,25 @@ export function App() {
         />
       </div>
 
-      <CategoriesDialog
+      <EditListDialog
         open={categoriesOpen}
+        config={CATEGORIES}
         onClose={() => setCategoriesOpen(false)}
         onChanged={() => {
           // Names and ids changed: reload everything that shows a category.
           loadCategories();
           load();
+          loadPayments();
+          loadIncomeSources();
+        }}
+      />
+      <EditListDialog
+        open={accountsOpen}
+        config={BANK_ACCOUNTS}
+        onClose={() => setAccountsOpen(false)}
+        onChanged={() => {
+          // Account names appear in the account dropdowns, Monthly payments and Income.
+          loadAccounts();
           loadPayments();
           loadIncomeSources();
         }}

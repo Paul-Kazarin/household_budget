@@ -64,15 +64,28 @@ Response: `204` with no body. Returns `204` even if the id does not exist.
 
 ## Bank accounts
 
-Bank account object: `{ "id": number, "name": string }`
+Bank account object: `{ "id": number, "name": string }`. `GET` also returns `uses`.
 
 ### `GET /api/accounts`
-Returns all bank accounts sorted by name.
+Returns all bank accounts sorted by name. `uses` is how many transactions, monthly payments and income sources point at the account.
 
 ### `POST /api/accounts`
 Request: `{ "name": "Chase" }` (1 to 100 characters, unique).
 
 Responses: `201` with the created account, `400` for an invalid name, `409` `{ "error": "Bank account already exists" }`.
+
+### `PATCH /api/accounts/:id`
+Renames a bank account. Request: `{ "name": "Chase Checking" }`, with the same rules as `POST`. Everything that uses the account follows the new name.
+
+Responses: `204`, `400` for an invalid name, `404` if the id does not exist, `409` if another account already has the name.
+
+### `DELETE /api/accounts/:id`
+Deletes a bank account that nothing uses. Response: `204` with no body (also when the id does not exist).
+
+If transactions, monthly payments or income sources still use the account, nothing is deleted and the response is `409`:
+```json
+{ "error": "Bank account is in use", "uses": { "transactions": 1, "monthly_payments": 1, "income_sources": 1 } }
+```
 
 ### `GET /api/balances`
 Returns the sum of all transactions per bank account, including accounts with no transactions.
