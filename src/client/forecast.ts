@@ -106,6 +106,61 @@ export function paydays(source: SourceLike, rangeStart: string, rangeEnd: string
   return out;
 }
 
+function expenseItem(p: PaymentLike, y: number, m0: number): ForecastItem | null {
+  const date = ymd(y, m0, Math.min(p.day_of_month, daysInMonth(y, m0)));
+  if (p.last_payment_date && date > p.last_payment_date) return null;
+  return {
+    date,
+    amount_cents: -p.amount_cents,
+    description: p.what_for ? `${p.where_to} - ${p.what_for}` : p.where_to,
+    category: p.category ?? UNCATEGORIZED,
+    account: p.account,
+    kind: "expense",
+  };
+}
+
+function incomeItem(s: SourceLike, date: string): ForecastItem {
+  return {
+    date,
+    amount_cents: s.amount_cents,
+    description: `${s.who} - ${s.where_from}`,
+    category: s.category ?? UNCATEGORIZED,
+    account: s.account,
+    kind: "income",
+  };
+}
+
+/**
+ * Everything expected in the current month, the whole month including days already gone, so it
+ * can be compared with what really happened (real transactions added or imported this month).
+ */
+export function currentMonthForecast(args: {
+  payments: PaymentLike[];
+  sources: SourceLike[];
+  today: Date;
+}): ForecastItem[] {
+  const y = args.today.getFullYear();
+  const m0 = args.today.getMonth();
+  const items: ForecastItem[] = [];
+  for (const p of args.payments) {
+    const item = expenseItem(p, y, m0);
+    if (item) items.push(item);
+  }
+  const first = ymd(y, m0, 1);
+  const last = ymd(y, m0, daysInMonth(y, m0));
+  for (const s of args.sources) {
+    for (const date of paydays(s, first, last)) items.push(incomeItem(s, date));
+  }
+  return items.sort((a, b) => a.date.localeCompare(b.date) || a.description.localeCompare(b.description));
+}
+
+/**
+ * What is still expected in the current month: forecast minus real, as plain amounts (expenses
+ * count as positive). Negative means the real amount is already greater than the forecast.
+ */
+export const forecastLeft = (forecastCents: number, realCents: number) =>
+  Math.abs(forecastCents) - Math.abs(realCents);
+
 /**
  * Builds the forecast: one item per expected payment and payday, for the `count` months after the
  * current one (at most 60). Real transactions dated in those months are not part of the forecast;
@@ -128,16 +183,8 @@ export function generateForecast(args: {
     const y = Number(month.slice(0, 4));
     const m0 = Number(month.slice(5, 7)) - 1;
     for (const p of args.payments) {
-      const date = ymd(y, m0, Math.min(p.day_of_month, daysInMonth(y, m0)));
-      if (p.last_payment_date && date > p.last_payment_date) continue;
-      items.push({
-        date,
-        amount_cents: -p.amount_cents,
-        description: p.what_for ? `${p.where_to} - ${p.what_for}` : p.where_to,
-        category: p.category ?? UNCATEGORIZED,
-        account: p.account,
-        kind: "expense",
-      });
+      const item = expenseItem(p, y, m0);
+      if (item) items.push(item);
     }
   }
 
@@ -150,16 +197,7 @@ export function generateForecast(args: {
       unscheduledSources++;
       continue;
     }
-    for (const date of paydays(s, rangeStart, rangeEnd)) {
-      items.push({
-        date,
-        amount_cents: s.amount_cents,
-        description: `${s.who} - ${s.where_from}`,
-        category: s.category ?? UNCATEGORIZED,
-        account: s.account,
-        kind: "income",
-      });
-    }
+    for (const date of paydays(s, rangeStart, rangeEnd)) items.push(incomeItem(s, date));
   }
 
   items.sort((a, b) => a.date.localeCompare(b.date) || a.description.localeCompare(b.description));

@@ -6,6 +6,7 @@ import { MonthlyPayments, type Payment } from "./MonthlyPayments";
 import { IncomeSources, type Source } from "./IncomeSources";
 import {
   DEFAULT_FORECAST_MONTHS,
+  currentMonthForecast,
   MAX_FORECAST_MONTHS,
   generateForecast,
   summarizeForecast,
@@ -143,6 +144,15 @@ export function App() {
     today,
   });
   const allRows: SummaryRow[] = mergeRows(summary, summarizeForecast(forecast.items));
+  // The whole current month's forecast by category: the tables compare it with the real amounts.
+  const currentItems = currentMonthForecast({ payments, sources: incomeSources, today });
+  const currentForecastBy = (kind: "expense" | "income") => {
+    const byCategory = new Map<string, number>();
+    for (const i of currentItems) {
+      if (i.kind === kind) byCategory.set(i.category, (byCategory.get(i.category) ?? 0) + i.amount_cents);
+    }
+    return byCategory;
+  };
   const months = [
     ...new Set([...summary.map((r) => r.month), ...forecast.months, currentMonth]),
   ].sort();
@@ -243,6 +253,7 @@ export function App() {
         months={months}
         projectedMonths={projectedMonths}
         currentMonth={currentMonth}
+        currentForecast={currentForecastBy("expense")}
         projectionSource="Monthly payments"
         onSelect={select("expense")}
       />
@@ -252,6 +263,7 @@ export function App() {
         months={months}
         projectedMonths={projectedMonths}
         currentMonth={currentMonth}
+        currentForecast={currentForecastBy("income")}
         projectionSource="the Income table (paydays from each starting date)"
         onSelect={select("income")}
       />
