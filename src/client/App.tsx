@@ -18,6 +18,7 @@ import { TransactionsDialog, type Detail, type Kind } from "./TransactionsDialog
 import { SummaryTable, monthLabel, type SummaryRow } from "./SummaryTable";
 import { CashflowTable } from "./CashflowTable";
 import { CashChart } from "./CashChart";
+import { BankAccountsTable, type AccountBalance } from "./BankAccountsTable";
 import { BANK_ACCOUNTS, CATEGORIES, EditListDialog } from "./EditListDialog";
 import { runningCash } from "./cashflow";
 import { ReviewDialog, UploadDialog, type Category, type ImportResult } from "./ImportDialogs";
@@ -36,6 +37,7 @@ const linkButtonStyle: React.CSSProperties = {
 export function App() {
   const [summary, setSummary] = useState<SummaryRow[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
+  const [balances, setBalances] = useState<AccountBalance[]>([]);
   const [incomeSources, setIncomeSources] = useState<Source[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [manualAccountId, setManualAccountId] = useState<number | null>(null);
@@ -53,10 +55,23 @@ export function App() {
   const [forecastMonths, setForecastMonths] = useState(DEFAULT_FORECAST_MONTHS);
   const [forecastText, setForecastText] = useState(String(DEFAULT_FORECAST_MONTHS));
 
+  // Balance window: from the first of the current month through today (local dates).
+  const pad2 = (n: number) => String(n).padStart(2, "0");
+  const balanceWindow = () => {
+    const now = new Date();
+    const to = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+    return { from: `${to.slice(0, 8)}01`, to };
+  };
+
   const load = async () => {
-    const res = await fetch("/api/summary");
-    if (!res.ok) return setError("Failed to load data");
-    setSummary(await res.json());
+    const w = balanceWindow();
+    const [sum, bal] = await Promise.all([
+      fetch("/api/summary"),
+      fetch(`/api/balances?from=${w.from}&to=${w.to}`),
+    ]);
+    if (!sum.ok || !bal.ok) return setError("Failed to load data");
+    setSummary(await sum.json());
+    setBalances(await bal.json());
   };
 
   const loadPayments = async () => {
@@ -210,7 +225,7 @@ export function App() {
           onChange={setManualAccountId}
           onCreated={loadAccounts}
         />
-        <input name="date" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} />
+        <input name="date" type="date" required defaultValue={balanceWindow().to} />
         <input name="amount" type="number" step="0.01" required placeholder="-12.50" />
         <CategorySelect
           categories={categories}
@@ -274,6 +289,7 @@ export function App() {
         currentMonth={currentMonth}
       />
       <CashChart months={months} cash={cash} currentMonth={currentMonth} />
+      <BankAccountsTable balances={balances} from={balanceWindow().from} to={balanceWindow().to} />
 
       </div>
       <div style={panelStyle}>
@@ -313,7 +329,9 @@ export function App() {
         config={BANK_ACCOUNTS}
         onClose={() => setAccountsOpen(false)}
         onChanged={() => {
-          // Account names appear in the account dropdowns, Monthly payments and Income.
+          // Account names appear in the account dropdowns, Monthly payments and Income, and
+          // initial balances feed the Bank accounts table.
+          load();
           loadAccounts();
           loadPayments();
           loadIncomeSources();

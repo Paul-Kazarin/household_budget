@@ -77,6 +77,10 @@ The "Edit categories" link next to the page title opens a dialog to add, rename 
 
 The "Edit bank accounts" link next to it works the same way for bank accounts: add, rename and delete. Each account also has an **initial balance** (its opening balance, negative for something like a credit card), set when adding it and changed by clicking its row. Renaming an account updates it everywhere. An account that transactions, monthly payments or income still use cannot be deleted (its delete button is greyed out and the API refuses with a 409), so no record is ever left without an account.
 
+## Bank accounts table
+
+The "Bank accounts" card under the Cash forecast chart lists each account with its **current balance**: the account's initial balance plus its real transactions dated from the first day of the current month through today. Earlier months are assumed to be already included in the initial balance, and transactions dated after today (planned ones) are not counted yet. The Total row adds the accounts up. Change an initial balance in "Edit bank accounts".
+
 ## Importing transactions
 
 Use the "Import transactions" button, choose (or add) the bank account, and upload a bank CSV. Two layouts are supported:

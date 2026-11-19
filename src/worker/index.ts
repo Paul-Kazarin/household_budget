@@ -189,14 +189,28 @@ app.delete("/api/accounts/:id", async (c) => {
   return c.body(null, 204);
 });
 
-// Balance per bank account (sum of all its transactions)
+// Balance per bank account: initial balance plus its transactions dated within [from, to].
+// Both dates are optional (YYYY-MM-DD); without them every transaction counts.
 app.get("/api/balances", async (c) => {
+  const from = c.req.query("from") ?? null;
+  const to = c.req.query("to") ?? null;
+  if ((from !== null && !isDate(from)) || (to !== null && !isDate(to))) {
+    return c.json({ error: "Invalid date" }, 400);
+  }
   const { results } = await c.env.DB.prepare(
-    `SELECT a.id, a.name, COALESCE(SUM(t.amount_cents), 0) AS total_cents
-     FROM bank_accounts a LEFT JOIN transactions t ON t.account_id = a.id
-     GROUP BY a.id, a.name
+    `SELECT a.id, a.name, a.initial_balance_cents,
+            COALESCE(SUM(t.amount_cents), 0) AS transactions_cents,
+            a.initial_balance_cents + COALESCE(SUM(t.amount_cents), 0) AS balance_cents
+     FROM bank_accounts a
+       LEFT JOIN transactions t
+         ON t.account_id = a.id
+        AND (?1 IS NULL OR t.date >= ?1)
+        AND (?2 IS NULL OR t.date <= ?2)
+     GROUP BY a.id, a.name, a.initial_balance_cents
      ORDER BY a.name`
-  ).all();
+  )
+    .bind(from, to)
+    .all();
   return c.json(results);
 });
 

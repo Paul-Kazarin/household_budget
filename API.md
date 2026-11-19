@@ -90,9 +90,23 @@ If transactions, monthly payments or income sources still use the account, nothi
 ```
 
 ### `GET /api/balances`
-Returns the sum of all transactions per bank account, including accounts with no transactions.
+Returns each bank account's balance: its initial balance plus its transactions dated within an optional range. Accounts with no transactions in the range are included.
+
+Query parameters (both optional, `YYYY-MM-DD`, inclusive): `from` and `to`. Without them every transaction counts. A malformed date returns `400` `{ "error": "Invalid date" }`.
+
+The page calls it with `from` = the first day of the current month and `to` = today, so the balance does not include earlier months or transactions dated after today.
+
+Response `200`:
 ```json
-[{ "id": 1, "name": "Bank of America", "total_cents": 8590 }]
+[
+  {
+    "id": 1,
+    "name": "Bank of America",
+    "initial_balance_cents": 100000,
+    "transactions_cents": -10000,
+    "balance_cents": 90000
+  }
+]
 ```
 
 ## Transactions
