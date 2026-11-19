@@ -16,6 +16,7 @@ import { cardStyle, panelStyle } from "./cardStyle";
 import { TransactionsDialog, type Detail, type Kind } from "./TransactionsDialog";
 import { SummaryTable, monthLabel, type SummaryRow } from "./SummaryTable";
 import { CashflowTable } from "./CashflowTable";
+import { CashChart } from "./CashChart";
 import { runningCash } from "./cashflow";
 import { ReviewDialog, UploadDialog, type Category, type ImportResult } from "./ImportDialogs";
 
@@ -238,6 +239,7 @@ export function App() {
         projectedMonths={projectedMonths}
         currentMonth={currentMonth}
       />
+      <CashChart months={months} cash={cash} currentMonth={currentMonth} />
 
       </div>
       <div style={panelStyle}>

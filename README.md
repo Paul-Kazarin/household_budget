@@ -67,6 +67,8 @@ The Expenses and Income tables on the left continue past the current month, in b
 
 The Cashflow table under Income has one row, **Cash**, with the same month columns. Cash for the current month is the sum of all real transactions up to and including it, across all bank accounts. Each future (blue) month then adds that month's income and subtracts its expenses: the forecast plus any real transactions already dated in it. A future month where cash is below zero is shown in pink. It follows the "Number of months for forecast" box.
 
+Below it, the **Cash forecast** chart plots the same cash as a line, from the current month through the forecast months: blue above zero, pink below, with the current month marked by a black dot. Hover a point to see its value.
+
 ## Importing transactions
 
 Use the "Import transactions" button, choose (or add) the bank account, and upload a bank CSV. Two layouts are supported:

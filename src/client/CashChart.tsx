@@ -1,0 +1,111 @@
+import { useId } from "react";
+import { cardStyle } from "./cardStyle";
+import { buildChart, type ChartLayout } from "./chart";
+import { NEGATIVE_FUTURE_VALUE, PROJECTED_LABEL, PROJECTED_VALUE, fmt, monthLabel } from "./tableStyles";
+
+const LAYOUT: ChartLayout = { width: 720, height: 300, left: 72, right: 30, top: 14, bottom: 40 };
+const MAX_DOTS = 40; // beyond this the dots are hidden (hover targets stay)
+
+const axisLabel = (cents: number, step: number) =>
+  step >= 100
+    ? (cents / 100).toLocaleString("en-US", { maximumFractionDigits: 0 })
+    : (cents / 100).toFixed(2);
+
+export function CashChart({
+  months,
+  cash,
+  currentMonth,
+}: {
+  months: string[];
+  cash: Map<string, number>;
+  currentMonth: string;
+}) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  // The current month (real cash) is the starting point, then every future month.
+  const data = months.filter((m) => m >= currentMonth).map((m) => ({ month: m, value: cash.get(m) ?? 0 }));
+  const future = data.filter((d) => d.month > currentMonth);
+
+  if (future.length === 0) {
+    return (
+      <section aria-label="Cash forecast" style={cardStyle}>
+        <h2 style={{ marginTop: 0 }}>Cash forecast</h2>
+        <p>Nothing to chart yet. Add Monthly payments or Income, and set the number of forecast months.</p>
+      </section>
+    );
+  }
+
+  const chart = buildChart(data, LAYOUT);
+  const step = chart.ticks.length > 1 ? chart.ticks[1] - chart.ticks[0] : 100;
+  const lowest = future.reduce((a, b) => (b.value < a.value ? b : a));
+  const highest = future.reduce((a, b) => (b.value > a.value ? b : a));
+  const last = future[future.length - 1];
+  const dot = (v: number) => (v < 0 ? NEGATIVE_FUTURE_VALUE : PROJECTED_VALUE);
+  const aboveId = `${uid}above`;
+  const belowId = `${uid}below`;
+  const { width, height } = LAYOUT;
+
+  return (
+    <section aria-label="Cash forecast" style={cardStyle}>
+      <h2 style={{ marginTop: 0 }}>Cash forecast</h2>
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        style={{ width: "100%", height: "auto", display: "block" }}
+        role="img"
+        aria-label={`Cash from ${monthLabel(data[0].month)} to ${monthLabel(last.month)}. Lowest ${fmt(lowest.value)} in ${monthLabel(lowest.month)}, highest ${fmt(highest.value)} in ${monthLabel(highest.month)}.`}
+      >
+        <defs>
+          <clipPath id={aboveId}>
+            <rect x={0} y={0} width={width} height={chart.zeroY} />
+          </clipPath>
+          <clipPath id={belowId}>
+            <rect x={0} y={chart.zeroY} width={width} height={height - chart.zeroY} />
+          </clipPath>
+        </defs>
+
+        {chart.ticks.map((t, i) => (
+          <g key={t}>
+            <line x1={chart.plot.x0} x2={chart.plot.x1} y1={chart.tickYs[i]} y2={chart.tickYs[i]} stroke="#e5e7eb" />
+            <text x={chart.plot.x0 - 8} y={chart.tickYs[i]} textAnchor="end" dominantBaseline="middle" fontSize={11} fill="#444">
+              {axisLabel(t, step)}
+            </text>
+          </g>
+        ))}
+
+        <path d={chart.area} fill={PROJECTED_VALUE} fillOpacity={0.12} clipPath={`url(#${aboveId})`} />
+        <path d={chart.area} fill={NEGATIVE_FUTURE_VALUE} fillOpacity={0.18} clipPath={`url(#${belowId})`} />
+        <line x1={chart.plot.x0} x2={chart.plot.x1} y1={chart.zeroY} y2={chart.zeroY} stroke="#333" strokeWidth={1} />
+        <path d={chart.line} fill="none" stroke={PROJECTED_VALUE} strokeWidth={2} clipPath={`url(#${aboveId})`} />
+        <path d={chart.line} fill="none" stroke={NEGATIVE_FUTURE_VALUE} strokeWidth={2} clipPath={`url(#${belowId})`} />
+
+        {chart.xLabelIndexes.map((i) => (
+          <text key={chart.points[i].month} x={chart.points[i].x} y={chart.plot.y1 + 18} textAnchor="middle" fontSize={11} fill={chart.points[i].month > currentMonth ? PROJECTED_LABEL : "#000"}>
+            {monthLabel(chart.points[i].month)}
+          </text>
+        ))}
+
+        {chart.points.map((p, i) => (
+          <g key={p.month} data-month={p.month}>
+            {chart.points.length <= MAX_DOTS && (
+              <circle
+                cx={p.x}
+                cy={p.y}
+                r={i === 0 ? 4.5 : 3.5}
+                fill={i === 0 ? "#000" : dot(p.value)}
+                stroke="#fff"
+                strokeWidth={1.5}
+              />
+            )}
+            <circle cx={p.x} cy={p.y} r={8} fill="transparent">
+              <title>{`${monthLabel(p.month)}: ${fmt(p.value)}${i === 0 ? " (current month)" : ""}`}</title>
+            </circle>
+          </g>
+        ))}
+      </svg>
+      <p style={{ fontSize: 13, margin: "6px 0 0", color: PROJECTED_LABEL }}>
+        Lowest: {fmt(lowest.value)} in {monthLabel(lowest.month)}. Highest: {fmt(highest.value)} in{" "}
+        {monthLabel(highest.month)}. Last month: {fmt(last.value)} in {monthLabel(last.month)}. The black dot is the
+        current month; pink marks cash below zero. Hover a point for its value.
+      </p>
+    </section>
+  );
+}
