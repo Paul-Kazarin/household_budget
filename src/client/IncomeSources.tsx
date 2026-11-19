@@ -1,6 +1,7 @@
 import { estimatedMonthlyTotalCents, monthlyEquivalentCents } from "./income";
 import { CategorySelect } from "./CategorySelect";
 import { cardStyle } from "./cardStyle";
+import { AccountSelect, type Account } from "./AccountSelect";
 import type { Category } from "./ImportDialogs";
 import {
   useState,
@@ -18,6 +19,8 @@ export type Source = {
   category_id: number | null;
   category: string | null;
   start_date: string | null;
+  account_id: number | null;
+  account: string | null;
 };
 
 type Draft = {
@@ -27,6 +30,7 @@ type Draft = {
   frequency: string;
   amount: string;
   start: string;
+  account_id: number | null;
 };
 
 const FREQUENCIES: { value: string; label: string }[] = [
@@ -78,7 +82,11 @@ export function IncomeSources({
   onCategoriesChanged,
   sources,
   reload,
+  accounts,
+  onAccountsChanged,
 }: {
+  accounts: Account[];
+  onAccountsChanged: () => Promise<void> | void;
   sources: Source[];
   reload: () => Promise<void> | void;
   categories: Category[];
@@ -86,6 +94,7 @@ export function IncomeSources({
 }) {
   const [error, setError] = useState("");
   const [categoryId, setCategoryId] = useState<number | null>(null);
+  const [accountId, setAccountId] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
 
@@ -103,6 +112,7 @@ export function IncomeSources({
         category_id: categoryId,
         frequency: f.get("frequency"),
         start_date: f.get("start") || null,
+        account_id: accountId,
         amount_cents: Math.round(Number(f.get("amount")) * 100),
       }),
     });
@@ -110,6 +120,7 @@ export function IncomeSources({
     setError("");
     form.reset();
     setCategoryId(null);
+    setAccountId(null);
     reload();
   };
 
@@ -123,6 +134,7 @@ export function IncomeSources({
       frequency: s.frequency,
       amount: fmt(s.amount_cents),
       start: s.start_date ?? "",
+      account_id: s.account_id,
     });
   };
 
@@ -142,6 +154,7 @@ export function IncomeSources({
         category_id: draft.category_id,
         frequency: draft.frequency,
         start_date: draft.start || null,
+        account_id: draft.account_id,
         amount_cents: Math.round(Number(draft.amount) * 100),
       }),
     });
@@ -188,6 +201,7 @@ export function IncomeSources({
               <th style={th}>Who</th>
               <th style={th}>Where from</th>
               <th style={th}>Category</th>
+              <th style={th}>Bank account</th>
               <th style={th}>Frequency</th>
               <th style={th}>Starting date</th>
               <th style={{ ...th, textAlign: "right" }}>Amount</th>
@@ -198,7 +212,7 @@ export function IncomeSources({
           <tbody>
             {sources.length === 0 && (
               <tr>
-                <td style={td} colSpan={8}>No income yet.</td>
+                <td style={td} colSpan={9}>No income yet.</td>
               </tr>
             )}
             {sources.map((s) =>
@@ -229,6 +243,14 @@ export function IncomeSources({
                       value={draft.category_id}
                       onChange={(id) => setDraft({ ...draft, category_id: id })}
                       onCreated={onCategoriesChanged}
+                    />
+                  </td>
+                  <td style={td}>
+                    <AccountSelect
+                      accounts={accounts}
+                      value={draft.account_id}
+                      onChange={(id) => setDraft({ ...draft, account_id: id })}
+                      onCreated={onAccountsChanged}
                     />
                   </td>
                   <td style={tdNoWrap}>
@@ -274,6 +296,7 @@ export function IncomeSources({
                   <td style={td}>{s.who}</td>
                   <td style={td}>{s.where_from}</td>
                   <td style={td}>{s.category ?? ""}</td>
+                  <td style={td}>{s.account ?? ""}</td>
                   <td style={tdNoWrap}>{frequencyLabel(s.frequency)}</td>
                   <td style={tdNoWrap}>{s.start_date ?? ""}</td>
                   <td style={{ ...tdNoWrap, textAlign: "right" }}>{fmt(s.amount_cents)}</td>
@@ -298,7 +321,7 @@ export function IncomeSources({
           {sources.length > 0 && (
             <tfoot>
               <tr style={{ fontWeight: "bold" }}>
-                <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={6}>Estimated monthly total</td>
+                <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={7}>Estimated monthly total</td>
                 <td style={{ ...tdNoWrap, textAlign: "right", borderTop: "2px solid #333" }}>
                   {fmt(estimatedMonthlyTotalCents(sources))}
                 </td>
@@ -336,6 +359,12 @@ export function IncomeSources({
           value={categoryId}
           onChange={setCategoryId}
           onCreated={onCategoriesChanged}
+        />
+        <AccountSelect
+          accounts={accounts}
+          value={accountId}
+          onChange={setAccountId}
+          onCreated={onAccountsChanged}
         />
         <FrequencySelect name="frequency" />
         <label>

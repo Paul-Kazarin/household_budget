@@ -1,5 +1,6 @@
 export const UNCATEGORIZED = "Uncategorized";
-export const FORECAST_MONTHS = 60; // 5 years after the current month
+export const DEFAULT_FORECAST_MONTHS = 24;
+export const MAX_FORECAST_MONTHS = 60; // 5 years after the current month
 
 export type ForecastItem = {
   date: string; // YYYY-MM-DD
@@ -34,6 +35,7 @@ type SourceLike = {
   amount_cents: number;
   start_date: string | null; // first payday; every later payday follows from it
   category: string | null;
+  account: string | null; // bank account that receives the money
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -55,7 +57,7 @@ const addDays = (iso: string, n: number) => {
 export const monthKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
 
 /** The `count` months after the month of `today`, as YYYY-MM strings. */
-export function futureMonths(today: Date, count = FORECAST_MONTHS): string[] {
+export function futureMonths(today: Date, count = MAX_FORECAST_MONTHS): string[] {
   const out: string[] = [];
   for (let i = 1; i <= count; i++) out.push(monthKey(new Date(today.getFullYear(), today.getMonth() + i, 1)));
   return out;
@@ -105,8 +107,8 @@ export function paydays(source: SourceLike, rangeStart: string, rangeEnd: string
 }
 
 /**
- * Builds the forecast: one item per expected payment and payday, for the 60 months after the
- * current one. Months that already have real transactions (`actualMonths`) are left out.
+ * Builds the forecast: one item per expected payment and payday, for the `count` months after the
+ * current one (at most 60). Months that already have real transactions (`actualMonths`) are left out.
  * Expenses come from Monthly payments (their day of month, up to the last payment date).
  * Income comes from the Income table (from its starting date). Sources without a starting date
  * cannot be scheduled and are counted in `unscheduledSources`.
@@ -155,7 +157,7 @@ export function generateForecast(args: {
         amount_cents: s.amount_cents,
         description: `${s.who} - ${s.where_from}`,
         category: s.category ?? UNCATEGORIZED,
-        account: null,
+        account: s.account,
         kind: "income",
       });
     }

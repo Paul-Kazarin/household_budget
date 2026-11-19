@@ -3,7 +3,13 @@ import { type ImportRow } from "./csv";
 import { AccountSelect, type Account } from "./AccountSelect";
 import { MonthlyPayments, type Payment } from "./MonthlyPayments";
 import { IncomeSources, type Source } from "./IncomeSources";
-import { generateForecast, summarizeForecast, monthKey } from "./forecast";
+import {
+  DEFAULT_FORECAST_MONTHS,
+  MAX_FORECAST_MONTHS,
+  generateForecast,
+  summarizeForecast,
+  monthKey,
+} from "./forecast";
 import { cardStyle, panelStyle } from "./cardStyle";
 import { TransactionsDialog, type Detail, type Kind } from "./TransactionsDialog";
 import { SummaryTable, monthLabel, type SummaryRow } from "./SummaryTable";
@@ -22,6 +28,9 @@ export function App() {
   const [stage, setStage] = useState<"closed" | "upload" | "review">("closed");
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [detail, setDetail] = useState<Detail | null>(null);
+  // Number of months to forecast: the text is what is typed, the number is the valid value in use.
+  const [forecastMonths, setForecastMonths] = useState(DEFAULT_FORECAST_MONTHS);
+  const [forecastText, setForecastText] = useState(String(DEFAULT_FORECAST_MONTHS));
 
   const load = async () => {
     const res = await fetch("/api/summary");
@@ -102,7 +111,7 @@ export function App() {
     load();
   };
 
-  // Forecast for the 60 months after the current one: every expected payment (Monthly payments, by
+  // Forecast for the chosen number of months after the current one (at most 60): every expected payment (Monthly payments, by
   // day of month up to the last payment date) and payday (Income, from its starting date).
   // Months that already have real transactions are not forecast.
   const today = new Date();
@@ -110,6 +119,7 @@ export function App() {
   const forecast = generateForecast({
     payments,
     sources: incomeSources,
+    count: forecastMonths,
     today,
     actualMonths: new Set(summary.map((r) => r.month)),
   });
@@ -172,6 +182,32 @@ export function App() {
         <button>Add</button>
       </form>
       </section>
+      <section aria-label="Forecast settings" style={cardStyle}>
+        <label style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <strong>Number of months for forecast</strong>
+          <input
+            type="number"
+            min={1}
+            max={MAX_FORECAST_MONTHS}
+            step={1}
+            value={forecastText}
+            style={{ width: 70 }}
+            onChange={(e) => {
+              const text = e.target.value;
+              const n = Number(text);
+              if (text !== "" && Number.isInteger(n) && n > MAX_FORECAST_MONTHS) {
+                setForecastText(String(MAX_FORECAST_MONTHS));
+                setForecastMonths(MAX_FORECAST_MONTHS);
+                return;
+              }
+              setForecastText(text);
+              if (text !== "" && Number.isInteger(n) && n >= 1) setForecastMonths(n);
+            }}
+            onBlur={() => setForecastText(String(forecastMonths))}
+          />
+          <span style={{ color: "#555", fontSize: 13 }}>1 to {MAX_FORECAST_MONTHS}, default {DEFAULT_FORECAST_MONTHS}</span>
+        </label>
+      </section>
       <SummaryTable
         title="Expenses"
         rows={allRows.filter((r) => r.kind === "expense")}
@@ -207,6 +243,8 @@ export function App() {
           onCategoriesChanged={loadCategories}
           sources={incomeSources}
           reload={loadIncomeSources}
+          accounts={accounts}
+          onAccountsChanged={loadAccounts}
         />
       </div>
 

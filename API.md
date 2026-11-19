@@ -229,6 +229,8 @@ Expected income, shown in the "Income" table on the right of the page. This is s
 | `category_id` | integer or null | Optional. An existing category. |
 | `category` | string or null | Category name (returned by `GET` only) |
 | `start_date` | string or null | `YYYY-MM-DD`, optional. The first payday. The forecast needs it. |
+| `account_id` | integer or null | Optional. The bank account that receives the income. |
+| `account` | string or null | Bank account name (returned by `GET` only) |
 | `frequency` | string | `weekly`, `biweekly`, `semimonthly`, `monthly`, `quarterly` or `yearly` |
 | `amount_cents` | integer | Greater than 0 |
 
@@ -236,7 +238,7 @@ Expected income, shown in the "Income" table on the right of the page. This is s
 Returns all income sources ordered by `who`, then `where_from`.
 
 ### `POST /api/income-sources`
-Creates an income source. `who`, `where_from`, `frequency` and `amount_cents` are required. `category_id` and `start_date` are optional. A source without `start_date` is left out of the forecast.
+Creates an income source. `who`, `where_from`, `frequency` and `amount_cents` are required. `category_id`, `start_date` and `account_id` are optional. A source without `start_date` is left out of the forecast. An unknown `account_id` returns `400` `{ "error": "Unknown account" }`.
 
 Responses: `201` with the created record, `400` `{ "error": "Invalid income source" }` or `{ "error": "Unknown category" }`.
 

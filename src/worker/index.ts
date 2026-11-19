@@ -477,8 +477,9 @@ const INCOME_FIELDS: Record<string, (v: unknown) => IncomeValue | undefined> = {
   amount_cents: (v) => (Number.isInteger(v) && (v as number) > 0 ? (v as number) : undefined),
   category_id: (v) => (v === null || Number.isInteger(v) ? (v as number | null) : undefined),
   start_date: (v) => (v === null || isDate(v) ? (v as string | null) : undefined),
+  account_id: (v) => (v === null || Number.isInteger(v) ? (v as number | null) : undefined),
 };
-const OPTIONAL_INCOME_FIELDS = new Set(["category_id", "start_date"]);
+const OPTIONAL_INCOME_FIELDS = new Set(["category_id", "start_date", "account_id"]);
 
 // Returns the validated fields, or null if invalid. With requireAll=false only the sent fields are checked.
 function parseIncome(b: any, requireAll: boolean): Record<string, IncomeValue> | null {
@@ -499,8 +500,10 @@ function parseIncome(b: any, requireAll: boolean): Record<string, IncomeValue> |
 app.get("/api/income-sources", async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT s.id, s.who, s.where_from, s.frequency, s.amount_cents, s.start_date, s.category_id,
-            c.name AS category
-     FROM income_sources s LEFT JOIN categories c ON c.id = s.category_id
+            c.name AS category, s.account_id, a.name AS account
+     FROM income_sources s
+       LEFT JOIN categories c ON c.id = s.category_id
+       LEFT JOIN bank_accounts a ON a.id = s.account_id
      ORDER BY s.who, s.where_from, s.id`
   ).all();
   return c.json(results);
@@ -513,12 +516,16 @@ app.post("/api/income-sources", async (c) => {
   if (categoryId !== null && !(await categoryExists(c.env.DB, categoryId))) {
     return c.json({ error: "Unknown category" }, 400);
   }
+  const accountId = (f.account_id ?? null) as number | null;
+  if (accountId !== null && !(await accountExists(c.env.DB, accountId))) {
+    return c.json({ error: "Unknown account" }, 400);
+  }
   const row = await c.env.DB.prepare(
-    `INSERT INTO income_sources (who, where_from, frequency, amount_cents, category_id, start_date)
-     VALUES (?, ?, ?, ?, ?, ?)
-     RETURNING id, who, where_from, frequency, amount_cents, category_id, start_date`
+    `INSERT INTO income_sources (who, where_from, frequency, amount_cents, category_id, start_date, account_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     RETURNING id, who, where_from, frequency, amount_cents, category_id, start_date, account_id`
   )
-    .bind(f.who, f.where_from, f.frequency, f.amount_cents, categoryId, f.start_date ?? null)
+    .bind(f.who, f.where_from, f.frequency, f.amount_cents, categoryId, f.start_date ?? null, accountId)
     .first();
   return c.json(row, 201);
 });
@@ -529,6 +536,9 @@ app.patch("/api/income-sources/:id", async (c) => {
   if (!f) return c.json({ error: "Invalid income source" }, 400);
   if (f.category_id != null && !(await categoryExists(c.env.DB, f.category_id as number))) {
     return c.json({ error: "Unknown category" }, 400);
+  }
+  if (f.account_id != null && !(await accountExists(c.env.DB, f.account_id as number))) {
+    return c.json({ error: "Unknown account" }, 400);
   }
   const keys = Object.keys(f); // fixed whitelist from INCOME_FIELDS, safe to interpolate
   const res = await c.env.DB.prepare(
