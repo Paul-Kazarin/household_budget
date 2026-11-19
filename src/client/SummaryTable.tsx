@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { UNCATEGORIZED, forecastLeft } from "./forecast";
+import { UNCATEGORIZED, forecastedValue } from "./forecast";
 import { cardStyle } from "./cardStyle";
 import {
   NEGATIVE_FUTURE_VALUE,
@@ -43,6 +43,7 @@ const subHeader = (forecasted: boolean): CSSProperties => ({
 
 export function SummaryTable({
   title,
+  kind,
   rows,
   months,
   projectedMonths,
@@ -52,6 +53,8 @@ export function SummaryTable({
   onSelect,
 }: {
   title: string;
+  /** Expenses show their forecasted values as negative amounts, income as positive ones. */
+  kind: "expense" | "income";
   rows: SummaryRow[];
   months: string[];
   projectedMonths: Set<string>;
@@ -72,16 +75,17 @@ export function SummaryTable({
   const hasRows = rows.length > 0 || currentForecast.size > 0;
   const scrollRef = useCenterOnMonth(currentMonth, hasRows, months.join(","));
 
-  // "Forecasted" half of the current month: forecast minus real. Blue, or pink when real is already greater.
+  // "Forecasted" half of the current month: forecast minus real. Expenses are shown negative like the
+  // other expense amounts. Blue, or pink when real is already greater than the forecast.
   const forecastedCell = (forecast: number, real: number, bold = false) => {
     if (forecast === 0 && real === 0) return null;
-    const left = forecastLeft(forecast, real);
+    const { cents, over } = forecastedValue(forecast, real, kind);
     return (
       <span
         title={`Forecast ${fmt(Math.abs(forecast))} minus real ${fmt(Math.abs(real))}`}
-        style={{ color: left < 0 ? NEGATIVE_FUTURE_VALUE : PROJECTED_VALUE, fontWeight: bold ? "bold" : undefined }}
+        style={{ color: over ? NEGATIVE_FUTURE_VALUE : PROJECTED_VALUE, fontWeight: bold ? "bold" : undefined }}
       >
-        {fmt(left)}
+        {fmt(cents)}
       </span>
     );
   };
@@ -222,7 +226,7 @@ export function SummaryTable({
       {hasRows && currentForecast.size > 0 && (
         <p style={{ fontSize: 13, margin: "6px 0 0", color: PROJECTED_LABEL }}>
           The current month is split: <strong>real</strong> is what was added or imported,{" "}
-          <strong>forecasted</strong> is the month's forecast minus real, counting amounts as positive.{" "}
+          <strong>forecasted</strong> is the month's forecast minus real{kind === "expense" ? " (shown negative, like the other expense amounts)" : ""}.{" "}
           <span style={{ color: NEGATIVE_FUTURE_VALUE }}>Pink</span> means real is already greater than the
           forecast.
         </p>

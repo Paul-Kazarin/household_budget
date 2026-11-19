@@ -178,6 +178,21 @@ export const forecastLeft = (forecastCents: number, realCents: number) =>
   Math.abs(forecastCents) - Math.abs(realCents);
 
 /**
+ * The value shown in the "forecasted" half of the current month, and whether real is already greater
+ * than the forecast (shown in pink). Expenses are shown as negative amounts like every other expense
+ * figure, income as positive ones. For income a negative value also means real is greater.
+ */
+export function forecastedValue(
+  forecastCents: number,
+  realCents: number,
+  kind: "expense" | "income"
+): { cents: number; over: boolean } {
+  const left = forecastLeft(forecastCents, realCents);
+  const cents = kind === "expense" ? -Math.abs(left) : left;
+  return { cents: cents === 0 ? 0 : cents, over: left < 0 }; // 0, never -0
+}
+
+/**
  * Builds the forecast: one item per expected payment and payday, for the `count` months after the
  * current one (at most 60). Real transactions dated in those months are not part of the forecast;
  * the page adds them on top.

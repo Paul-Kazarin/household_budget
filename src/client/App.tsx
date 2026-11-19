@@ -267,6 +267,7 @@ export function App() {
       </section>
       <SummaryTable
         title="Expenses"
+        kind="expense"
         rows={allRows.filter((r) => r.kind === "expense")}
         months={months}
         projectedMonths={projectedMonths}
@@ -277,6 +278,7 @@ export function App() {
       />
       <SummaryTable
         title="Income"
+        kind="income"
         rows={allRows.filter((r) => r.kind === "income")}
         months={months}
         projectedMonths={projectedMonths}
