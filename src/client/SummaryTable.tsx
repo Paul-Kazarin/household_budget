@@ -1,6 +1,9 @@
-import { useEffect, useRef, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import { UNCATEGORIZED } from "./forecast";
 import { cardStyle } from "./cardStyle";
+import { PROJECTED_LABEL, fmt, monthLabel, td, th, useCenterOnMonth } from "./tableStyles";
+
+export { monthLabel };
 
 export type SummaryRow = {
   category: string;
@@ -8,18 +11,6 @@ export type SummaryRow = {
   kind: "expense" | "income";
   total_cents: number;
 };
-
-export const monthLabel = (m: string) =>
-  new Date(`${m}-01T00:00:00Z`).toLocaleDateString(undefined, {
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-const fmt = (cents: number) => (cents / 100).toFixed(2);
-
-// Projected (future) months use blue: dark blue for the month label, blue for the values.
-const PROJECTED_LABEL = "#0b2a6f";
-const PROJECTED_VALUE = "#1d6fe0";
 
 const linkButton: CSSProperties = {
   background: "none",
@@ -30,32 +21,6 @@ const linkButton: CSSProperties = {
   cursor: "pointer",
   textDecoration: "underline dotted",
 };
-// The first column stays in place while the month columns scroll sideways.
-const frozen: CSSProperties = {
-  position: "sticky",
-  left: 0,
-  zIndex: 1,
-  background: "white",
-  minWidth: 150,
-  borderRight: "1px solid #ccc",
-};
-const th = (align: "left" | "right", first = false, projected = false): CSSProperties => ({
-  textAlign: align,
-  padding: "6px 10px",
-  borderBottom: "1px solid #999",
-  whiteSpace: "nowrap",
-  minWidth: first ? undefined : 90,
-  color: projected ? PROJECTED_LABEL : undefined,
-  ...(first ? frozen : {}),
-});
-const td = (align: "left" | "right", value?: number, first = false, projected = false): CSSProperties => ({
-  textAlign: align,
-  padding: "4px 10px",
-  borderBottom: "1px solid #eee",
-  whiteSpace: "nowrap",
-  color: projected ? PROJECTED_VALUE : value !== undefined && value < 0 ? "#b00020" : undefined,
-  ...(first ? frozen : {}),
-});
 
 export function SummaryTable({
   title,
@@ -81,24 +46,8 @@ export function SummaryTable({
   const monthTotal = (m: string) =>
     rows.filter((r) => r.month === m).reduce((sum, r) => sum + r.total_cents, 0);
 
-  // Show the current month by default, centered in the space right of the frozen Category column,
-  // so a few past and future months are visible around it. Scroll when the table first appears and
-  // whenever the set of months changes, not on every reload, so the user's position stays.
-  const scrollRef = useRef<HTMLDivElement>(null);
   const hasRows = rows.length > 0;
-  const monthsKey = months.join(",");
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const th = el.querySelector<HTMLElement>(`th[data-month="${currentMonth}"]`);
-    if (!th) {
-      el.scrollLeft = el.scrollWidth;
-      return;
-    }
-    const frozenWidth = el.querySelector<HTMLElement>("th")?.offsetWidth ?? 0;
-    const monthCenter = th.offsetLeft + th.offsetWidth / 2;
-    el.scrollLeft = Math.max(0, monthCenter - (frozenWidth + (el.clientWidth - frozenWidth) / 2));
-  }, [hasRows, monthsKey, currentMonth]);
+  const scrollRef = useCenterOnMonth(currentMonth, hasRows, months.join(","));
 
   return (
     <section aria-label={title} style={cardStyle}>

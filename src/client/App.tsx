@@ -15,6 +15,8 @@ import {
 import { cardStyle, panelStyle } from "./cardStyle";
 import { TransactionsDialog, type Detail, type Kind } from "./TransactionsDialog";
 import { SummaryTable, monthLabel, type SummaryRow } from "./SummaryTable";
+import { CashflowTable } from "./CashflowTable";
+import { runningCash } from "./cashflow";
 import { ReviewDialog, UploadDialog, type Category, type ImportResult } from "./ImportDialogs";
 
 export function App() {
@@ -131,6 +133,8 @@ export function App() {
   ].sort();
   // Every month after the current one is a future month, shown in blue.
   const projectedMonths = new Set(months.filter((m) => m > currentMonth));
+  // Cash: real balance up to the current month, then each future month adds income and subtracts expenses.
+  const cash = runningCash(months, allRows);
   // Forecast items behind the clicked cell when it is a future month (real ones are loaded by the dialog).
   const forecastDetail =
     detail && projectedMonths.has(detail.month)
@@ -227,6 +231,12 @@ export function App() {
         currentMonth={currentMonth}
         projectionSource="the Income table (paydays from each starting date)"
         onSelect={select("income")}
+      />
+      <CashflowTable
+        months={months}
+        cash={cash}
+        projectedMonths={projectedMonths}
+        currentMonth={currentMonth}
       />
 
       </div>

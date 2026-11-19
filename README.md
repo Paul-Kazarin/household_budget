@@ -63,6 +63,10 @@ The Expenses and Income tables on the left continue past the current month, in b
 - **Income** comes from the Income table. Each source's bank account is shown in the details. Paydays start on the **starting date** and repeat at the frequency: weekly every 7 days, every 2 weeks every 14 days, twice a month on the start day and the day 15 days away, monthly, quarterly and yearly on the start day (shortened in short months). Income without a starting date is not forecast.
 - Real transactions dated in a future month are added to that month's forecast, and show in the details (you can delete them there). Current and past months show real transactions only.
 
+## Cashflow
+
+The Cashflow table under Income has one row, **Cash**, with the same month columns. Cash for the current month is the sum of all real transactions up to and including it, across all bank accounts. Each future (blue) month then adds that month's income and subtracts its expenses: the forecast plus any real transactions already dated in it. It follows the "Number of months for forecast" box.
+
 ## Importing transactions
 
 Use the "Import transactions" button, choose (or add) the bank account, and upload a bank CSV. Two layouts are supported:
