@@ -124,7 +124,7 @@ Transaction object:
 | `suspicious` | 0 or 1 | Returned by `GET`. Set by import. |
 
 ### `GET /api/transactions`
-Returns up to 500 transactions, newest first (by date, then id). Each item also includes `category` (the category name, or `Uncategorized` when none is set) and `account` (the bank account name).
+Returns up to 500 transactions, newest first (by date, then id). Each item also includes `category` (the category name, or `Uncategorized` when none is set) `account_id` and `account` (the bank account id and name).
 
 Optional query parameters:
 - `month`: `YYYY-MM`. Returns `400` if malformed.
@@ -212,6 +212,13 @@ Responses:
     "email_sent": false, "email_note": "Email is not configured" }
   ```
 - `400`: `{ "error": "..." }` for an empty or oversized list, an invalid row, an unknown category, or an unknown account.
+
+### `PATCH /api/transactions/:id`
+Changes a saved transaction. Send only the fields to change: `date` (`YYYY-MM-DD`), `amount_cents` (integer), `description` (the payee, trimmed, up to 500 characters), `category_id` (an existing category, or `null` for none) and `account_id` (an existing bank account). The suspicious flag and the bank reference cannot be changed.
+
+Request example: `{ "description": "Coffee Shop", "amount_cents": -1250, "category_id": 3 }`
+
+Responses: `204`, `400` `{ "error": "Invalid transaction" }` for an invalid field or no fields, `{ "error": "Unknown category" }` or `{ "error": "Unknown account" }`, and `404` if the id does not exist.
 
 ### `DELETE /api/transactions/:id`
 Deletes a transaction.

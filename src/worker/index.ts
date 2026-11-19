@@ -244,7 +244,7 @@ app.get("/api/transactions", async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT t.id, t.date, t.amount_cents, t.description, t.category_id, t.suspicious,
             COALESCE(c.name, 'Uncategorized') AS category,
-            a.name AS account
+            t.account_id, a.name AS account
      FROM transactions t
        LEFT JOIN categories c ON c.id = t.category_id
        LEFT JOIN bank_accounts a ON a.id = t.account_id
@@ -435,6 +435,53 @@ app.post("/api/transactions/import", async (c) => {
     email_sent: email.sent,
     email_note: email.reason ?? null,
   });
+});
+
+// Partial update of a saved transaction: send only the fields to change. The suspicious flag and the
+// bank reference are not editable here.
+app.patch("/api/transactions/:id", async (c) => {
+  const b = await c.req.json().catch(() => null);
+  const invalid = () => c.json({ error: "Invalid transaction" }, 400);
+  if (!b || typeof b !== "object") return invalid();
+
+  const sets: string[] = [];
+  const vals: unknown[] = [];
+  if ("date" in b) {
+    if (!isDate(b.date)) return invalid();
+    sets.push("date = ?");
+    vals.push(b.date);
+  }
+  if ("amount_cents" in b) {
+    if (!Number.isInteger(b.amount_cents)) return invalid();
+    sets.push("amount_cents = ?");
+    vals.push(b.amount_cents);
+  }
+  if ("description" in b) {
+    if (typeof b.description !== "string") return invalid();
+    sets.push("description = ?");
+    vals.push(b.description.trim().slice(0, 500));
+  }
+  if ("category_id" in b) {
+    if (b.category_id !== null && !Number.isInteger(b.category_id)) return invalid();
+    if (b.category_id !== null && !(await categoryExists(c.env.DB, b.category_id))) {
+      return c.json({ error: "Unknown category" }, 400);
+    }
+    sets.push("category_id = ?");
+    vals.push(b.category_id);
+  }
+  if ("account_id" in b) {
+    if (!Number.isInteger(b.account_id)) return invalid();
+    if (!(await accountExists(c.env.DB, b.account_id))) return c.json({ error: "Unknown account" }, 400);
+    sets.push("account_id = ?");
+    vals.push(b.account_id);
+  }
+  if (sets.length === 0) return invalid();
+
+  const res = await c.env.DB.prepare(`UPDATE transactions SET ${sets.join(", ")} WHERE id = ?`)
+    .bind(...vals, Number(c.req.param("id")))
+    .run();
+  if (!res.meta.changes) return c.json({ error: "Not found" }, 404);
+  return c.body(null, 204);
 });
 
 app.delete("/api/transactions/:id", async (c) => {

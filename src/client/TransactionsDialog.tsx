@@ -1,21 +1,25 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
 import { Dialog } from "./Dialog";
 import type { ForecastItem } from "./forecast";
+import { monthLabel } from "./tableStyles";
 
 type Tx = {
   id: number;
   date: string;
   amount_cents: number;
   description: string;
+  category_id: number | null;
   category: string;
+  account_id: number | null;
   account: string | null;
   suspicious: number;
 };
 
 export type Kind = "expense" | "income";
 export type Detail = { category: string | null; month: string; kind: Kind };
+type Named = { id: number; name: string };
 
-// One line of the list: a real transaction (can be deleted) or a forecast item (read-only).
+// One line of the list: a real transaction (editable, can be deleted) or a forecast item (read-only).
 type Line = {
   key: string;
   date: string;
@@ -27,12 +31,29 @@ type Line = {
   tx: Tx | null;
 };
 
+type Draft = {
+  date: string;
+  description: string;
+  account_id: number | null;
+  category_id: number | null;
+  amount: string;
+};
+
 const fmt = (cents: number) => (cents / 100).toFixed(2);
 const FORECAST_BLUE = "#1d6fe0";
+
+// "-12.50" -> -1250. Null when it is not a usable number.
+function toCents(text: string): number | null {
+  const n = Number(text);
+  if (text.trim() === "" || !Number.isFinite(n) || Math.abs(n) > 1e9) return null;
+  return Math.round(n * 100);
+}
 
 export function TransactionsDialog({
   detail,
   forecast,
+  categories,
+  accounts,
   title,
   onClose,
   onChanged,
@@ -43,12 +64,17 @@ export function TransactionsDialog({
    * already dated in that month. Null for current and past months.
    */
   forecast: ForecastItem[] | null;
+  categories: Named[];
+  accounts: Named[];
   title: string;
   onClose: () => void;
   onChanged: () => void;
 }) {
   const [txs, setTxs] = useState<Tx[] | null>(null);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
 
   const load = useCallback(async () => {
     if (!detail) return;
@@ -62,6 +88,9 @@ export function TransactionsDialog({
 
   useEffect(() => {
     setTxs(null);
+    setEditingId(null);
+    setDraft(null);
+    setNotice("");
     load();
   }, [load]);
 
@@ -69,8 +98,88 @@ export function TransactionsDialog({
     if (!window.confirm(`Delete "${t.description}" (${fmt(t.amount_cents)}) on ${t.date}?`)) return;
     const res = await fetch(`/api/transactions/${t.id}`, { method: "DELETE" });
     if (!res.ok) return setError("Failed to delete transaction");
+    if (editingId === t.id) cancelEdit();
+    setNotice("");
     await load();
     onChanged();
+  };
+
+  const startEdit = (t: Tx) => {
+    setEditingId(t.id);
+    setNotice("");
+    setError("");
+    setDraft({
+      date: t.date,
+      description: t.description,
+      account_id: t.account_id,
+      category_id: t.category_id,
+      amount: fmt(t.amount_cents),
+    });
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setDraft(null);
+    setError("");
+  };
+
+  const saveEdit = async () => {
+    const original = txs?.find((t) => t.id === editingId);
+    if (!original || !draft || !detail) return;
+    const amount = toCents(draft.amount);
+    if (amount === null) return setError("Enter a valid amount.");
+    if (!draft.date) return setError("Choose a date.");
+    if (draft.account_id === null) return setError("Choose a bank account.");
+
+    // Send only what changed.
+    const changes: Record<string, unknown> = {};
+    if (draft.date !== original.date) changes.date = draft.date;
+    if (amount !== original.amount_cents) changes.amount_cents = amount;
+    if (draft.description.trim() !== original.description) changes.description = draft.description.trim();
+    if (draft.category_id !== original.category_id) changes.category_id = draft.category_id;
+    if (draft.account_id !== original.account_id) changes.account_id = draft.account_id;
+    if (Object.keys(changes).length === 0) return cancelEdit();
+
+    const res = await fetch(`/api/transactions/${original.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(changes),
+    });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      return setError(body?.error ? `${body.error}.` : "Could not save the transaction.");
+    }
+
+    // The change can move the transaction to another month, category or kind, out of this cell.
+    const newCategory = categories.find((c) => c.id === draft.category_id)?.name ?? "Uncategorized";
+    const newKind: Kind = amount < 0 ? "expense" : "income";
+    const stays =
+      draft.date.slice(0, 7) === detail.month &&
+      newKind === detail.kind &&
+      (detail.category === null || detail.category === newCategory);
+    setNotice(
+      stays
+        ? ""
+        : `Saved. It now belongs to ${newKind === "expense" ? "Expenses" : "Income"} · ${newCategory} · ${monthLabel(
+            draft.date.slice(0, 7)
+          )}, so it is no longer listed here.`
+    );
+    cancelEdit();
+    await load();
+    onChanged();
+  };
+
+  // Enter saves and Escape cancels the edit. Escape is kept from closing the whole dialog, and Enter
+  // inside a dropdown keeps its own meaning.
+  const onEditKeyDown = (e: KeyboardEvent<HTMLTableRowElement>) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      cancelEdit();
+    } else if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") {
+      e.preventDefault();
+      saveEdit();
+    }
   };
 
   const actual: Line[] = (txs ?? []).map((t) => ({
@@ -96,11 +205,12 @@ export function TransactionsDialog({
   // Future months list real and forecast lines together in date order (real first on the same day).
   const lines = forecast ? [...actual, ...planned].sort((a, b) => a.date.localeCompare(b.date)) : actual;
   const total = lines.reduce((sum, l) => sum + l.amount_cents, 0);
-  const showCategory = !detail?.category;
+  const hasReal = actual.length > 0;
 
   return (
-    <Dialog open={detail !== null} onClose={onClose} title={title} width={760}>
-      {error && <p style={{ color: "crimson" }}>{error}</p>}
+    <Dialog open={detail !== null} onClose={onClose} title={title} width={900}>
+      {error && <p style={{ color: "crimson", margin: "0 0 8px" }}>{error}</p>}
+      {notice && <p style={{ background: "#eef7ee", padding: 8, margin: "0 0 8px" }}>{notice}</p>}
       {forecast && (
         <p style={{ margin: "0 0 8px", color: "#0b2a6f", fontSize: 13 }}>
           Blue rows are forecast, not actual transactions. Change Monthly payments or Income to change them.
@@ -119,36 +229,119 @@ export function TransactionsDialog({
                 <th>Date</th>
                 <th>Payee</th>
                 <th>Bank account</th>
-                {showCategory && <th>Category</th>}
+                <th>Category</th>
                 <th style={{ textAlign: "right" }}>Amount</th>
                 <th />
               </tr>
             </thead>
             <tbody>
-              {lines.map((l) => (
-                <tr key={l.key} style={{ color: l.tx ? undefined : FORECAST_BLUE }}>
-                  <td>{l.date}</td>
-                  <td>
-                    {l.suspicious ? "⚠ " : ""}
-                    {l.description}
-                  </td>
-                  <td>{l.account ?? ""}</td>
-                  {showCategory && <td>{l.category}</td>}
-                  <td style={{ textAlign: "right", color: l.tx && l.amount_cents < 0 ? "#b00020" : undefined }}>
-                    {fmt(l.amount_cents)}
-                  </td>
-                  <td style={{ textAlign: "right" }}>
-                    {l.tx && (
-                      <button onClick={() => remove(l.tx!)} aria-label={`Delete ${l.description}`}>×</button>
-                    )}
-                  </td>
-                </tr>
-              ))}
+              {lines.map((l) =>
+                l.tx && editingId === l.tx.id && draft ? (
+                  <tr key={l.key} style={{ background: "#eef4ff" }} onKeyDown={onEditKeyDown}>
+                    <td>
+                      <input
+                        aria-label="Date"
+                        type="date"
+                        autoFocus
+                        value={draft.date}
+                        onChange={(e) => setDraft({ ...draft, date: e.target.value })}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        aria-label="Payee"
+                        value={draft.description}
+                        maxLength={500}
+                        style={{ width: "100%", boxSizing: "border-box", minWidth: 110 }}
+                        onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+                      />
+                    </td>
+                    <td>
+                      <select
+                        aria-label="Bank account"
+                        value={draft.account_id ?? ""}
+                        onChange={(e) =>
+                          setDraft({ ...draft, account_id: e.target.value ? Number(e.target.value) : null })
+                        }
+                      >
+                        {draft.account_id === null && <option value="">Select bank account</option>}
+                        {accounts.map((a) => (
+                          <option key={a.id} value={a.id}>{a.name}</option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <select
+                        aria-label="Category"
+                        value={draft.category_id ?? ""}
+                        onChange={(e) =>
+                          setDraft({ ...draft, category_id: e.target.value ? Number(e.target.value) : null })
+                        }
+                      >
+                        <option value="">Uncategorized</option>
+                        {categories.map((c) => (
+                          <option key={c.id} value={c.id}>{c.name}</option>
+                        ))}
+                      </select>
+                    </td>
+                    <td style={{ textAlign: "right" }}>
+                      <input
+                        aria-label="Amount"
+                        type="number"
+                        step="0.01"
+                        value={draft.amount}
+                        style={{ width: 100, textAlign: "right" }}
+                        onChange={(e) => setDraft({ ...draft, amount: e.target.value })}
+                      />
+                    </td>
+                    <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                      <button onClick={saveEdit}>Save</button> <button onClick={cancelEdit}>Cancel</button>
+                    </td>
+                  </tr>
+                ) : (
+                  <tr
+                    key={l.key}
+                    style={{ color: l.tx ? undefined : FORECAST_BLUE, cursor: l.tx && editingId === null ? "pointer" : "default" }}
+                    title={l.tx && editingId === null ? "Click to edit" : undefined}
+                    tabIndex={l.tx ? 0 : undefined}
+                    onClick={() => {
+                      if (l.tx && editingId === null) startEdit(l.tx);
+                    }}
+                    onKeyDown={(e) => {
+                      if (l.tx && e.key === "Enter" && e.target === e.currentTarget && editingId === null) startEdit(l.tx);
+                    }}
+                  >
+                    <td>{l.date}</td>
+                    <td>
+                      {l.suspicious ? "⚠ " : ""}
+                      {l.description}
+                    </td>
+                    <td>{l.account ?? ""}</td>
+                    <td>{l.category}</td>
+                    <td style={{ textAlign: "right", color: l.tx && l.amount_cents < 0 ? "#b00020" : undefined }}>
+                      {fmt(l.amount_cents)}
+                    </td>
+                    <td style={{ textAlign: "right" }}>
+                      {l.tx && (
+                        <button
+                          aria-label={`Delete ${l.description}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            remove(l.tx!);
+                          }}
+                        >
+                          ×
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                )
+              )}
             </tbody>
             {forecast && (
               <tfoot>
                 <tr style={{ fontWeight: "bold" }}>
-                  <td colSpan={showCategory ? 4 : 3} style={{ borderTop: "2px solid #333" }}>Total</td>
+                  <td colSpan={4} style={{ borderTop: "2px solid #333" }}>Total</td>
                   <td style={{ textAlign: "right", borderTop: "2px solid #333" }}>{fmt(total)}</td>
                   <td style={{ borderTop: "2px solid #333" }} />
                 </tr>
@@ -156,6 +349,11 @@ export function TransactionsDialog({
             )}
           </table>
         </div>
+      )}
+      {hasReal && (
+        <p style={{ fontSize: 13, color: "#555", margin: "8px 0 0" }}>
+          Click a transaction to edit it. Enter saves, Esc cancels.
+        </p>
       )}
       <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}>
         <button onClick={onClose}>Close</button>

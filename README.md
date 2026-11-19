@@ -91,6 +91,10 @@ The "Bank accounts" card under the Cash forecast chart lists each account with i
 
 The "Add transactions" card takes a bank account, date, amount and an optional **Payee** and category. The payee is the same field imports fill from the bank's Payee or Description column, and it is what the transaction pop-ups show. Leave it empty if you do not need it.
 
+## Editing transactions
+
+Click a number in the Expenses or Income table to open the transactions behind it. Click a real (black) transaction in that list to edit its date, payee, bank account, category and amount: Enter saves, Esc cancels, and the × deletes it. If a change moves the transaction to another month, category or between Expenses and Income, a note says where it went and it leaves the list. Forecast (blue) rows cannot be edited here: change Monthly payments or Income instead. The "suspicious" flag and the bank reference are kept as they are.
+
 ## Importing transactions
 
 Use the "Import transactions" button, choose (or add) the bank account, and upload a bank CSV. Two layouts are supported:

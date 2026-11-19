@@ -347,6 +347,8 @@ export function App() {
       <TransactionsDialog
         detail={detail}
         forecast={forecastDetail}
+        categories={categories}
+        accounts={accounts}
         title={detailTitle}
         onClose={() => setDetail(null)}
         onChanged={load}
