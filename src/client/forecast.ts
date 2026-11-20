@@ -178,6 +178,21 @@ export const forecastLeft = (forecastCents: number, realCents: number) =>
   Math.abs(forecastCents) - Math.abs(realCents);
 
 /**
+ * The cell under the Total row of the current month: the real total plus the forecasted total, both as
+ * shown in that row (so for expenses both are negative). With real still below the forecast this is
+ * simply the month's forecast; with real above it, the excess shows in both parts and is counted twice.
+ */
+export function monthExpectedTotal(
+  forecastTotalCents: number,
+  realTotalCents: number,
+  kind: "expense" | "income"
+): { cents: number; real: number; forecasted: number } {
+  const forecasted = forecastedValue(forecastTotalCents, realTotalCents, kind).cents;
+  const cents = realTotalCents + forecasted;
+  return { cents: cents === 0 ? 0 : cents, real: realTotalCents, forecasted };
+}
+
+/**
  * The month's forecast (positive cents) that makes the "forecasted" half show `typedCents`, given what
  * is already real. Expenses take the typed amount without its sign (-300 and 300 both mean 300 left).
  * For income a negative amount means real income is already above the forecast. Null when that would

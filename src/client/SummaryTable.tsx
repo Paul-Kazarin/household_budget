@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from "react";
-import { UNCATEGORIZED, forecastFromRemaining, forecastedValue } from "./forecast";
+import { UNCATEGORIZED, forecastFromRemaining, forecastedValue, monthExpectedTotal } from "./forecast";
 import { toCents } from "./money";
 import { cardStyle } from "./cardStyle";
 import {
@@ -273,7 +273,7 @@ export function SummaryTable({
                       style={{
                         ...td("right", monthTotal(m), false, projected),
                         borderTop: "2px solid #333",
-                        ...(m === currentMonth ? nowCell("left", "bottom") : {}),
+                        ...(m === currentMonth ? nowCell("left") : {}),
                       }}
                     >
                       {hasData && (
@@ -293,11 +293,39 @@ export function SummaryTable({
                     <td
                       key={`${m}-forecasted`}
                       data-part="forecasted"
-                      style={{ ...td("right"), borderTop: "2px solid #333", ...nowCell("right", "bottom") }}
+                      style={{ ...td("right"), borderTop: "2px solid #333", ...nowCell("right") }}
                     >
                       {forecastedCell(forecastTotal, monthTotal(m), true)}
                     </td>,
                   ];
+                })}
+              </tr>
+              {/* Under the current month's Total: real total plus forecasted total, in one cell. It closes the grey block. */}
+              <tr style={{ fontWeight: "bold" }}>
+                <td style={td("left", undefined, true)}>Real + forecasted</td>
+                {months.map((m) => {
+                  if (m !== currentMonth) return <td key={m} style={td("right")} />;
+                  const sum = monthExpectedTotal(forecastTotal, monthTotal(m), kind);
+                  const empty = forecastTotal === 0 && monthTotal(m) === 0;
+                  return (
+                    <td
+                      key={m}
+                      colSpan={2}
+                      data-part="expected"
+                      title={`Real ${fmt(sum.real)} plus forecasted ${fmt(sum.forecasted)}`}
+                      style={{
+                        ...td("right", empty ? undefined : sum.cents),
+                        background: NOW_BG,
+                        borderLeft: NOW_BORDER,
+                        borderRight: NOW_BORDER,
+                        borderBottom: NOW_BORDER,
+                        borderBottomLeftRadius: 6,
+                        borderBottomRightRadius: 6,
+                      }}
+                    >
+                      {empty ? "" : fmt(sum.cents)}
+                    </td>
+                  );
                 })}
               </tr>
             </tfoot>
@@ -315,7 +343,7 @@ export function SummaryTable({
           The current month is split: <strong>real</strong> is what was added or imported,{" "}
           <strong>forecasted</strong> is the month's forecast minus real{kind === "expense" ? " (shown negative, like the other expense amounts)" : ""}.{" "}
           <span style={{ color: NEGATIVE_FUTURE_VALUE }}>Pink</span> means real is already greater than the
-          forecast. Click a forecasted value to adjust what you still expect this month (<strong>*</strong> marks an
+          forecast. The row under Total adds the real and forecasted totals. Click a forecasted value to adjust what you still expect this month (<strong>*</strong> marks an
           adjusted one; clear it to go back to the calculated forecast).
         </p>
       )}
