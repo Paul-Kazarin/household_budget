@@ -65,7 +65,7 @@ export function CashflowTable({
       )}
       <p style={{ fontSize: 13, margin: "6px 0 0", color: PROJECTED_LABEL }}>
         Cash starts from the total of the accounts' initial balances (the cash at the start of the current
-        month) and adds this month's real transactions. Each blue month then adds its income and subtracts
+        month) and adds this month's Income and Expenses "Real + forecasted" (so it updates as you add transactions or adjust forecasts). Each blue month then adds its income and subtracts
         its expenses (forecast plus real transactions dated in it). Earlier months are worked out backwards
         from the start. Pink means the forecast cash is below zero.
       </p>

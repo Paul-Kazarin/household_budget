@@ -232,7 +232,13 @@ export function App() {
   // month adds its real transactions, each future month adds income and subtracts expenses, and earlier
   // months are worked out backwards.
   const startCash = balances.reduce((sum, b) => sum + b.initial_balance_cents, 0);
-  const cash = runningCash(months, allRows, startCash, currentMonth);
+  // The current month's change is its Income plus Expenses "Real + forecasted" (expenses are negative),
+  // so it follows real transactions and forecast adjustments automatically.
+  const cashRows = [
+    ...allRows.filter((r) => r.month !== currentMonth),
+    { month: currentMonth, total_cents: expectedOf("income") + expectedOf("expense") },
+  ];
+  const cash = runningCash(months, cashRows, startCash, currentMonth);
   // Forecast items behind the clicked cell when it is a future month (real ones are loaded by the dialog).
   const forecastDetail =
     detail && projectedMonths.has(detail.month)
