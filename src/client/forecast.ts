@@ -183,13 +183,29 @@ export const forecastLeft = (forecastCents: number, realCents: number) =>
  * simply the month's forecast; with real above it, the excess shows in both parts and is counted twice.
  */
 export function monthExpectedTotal(
-  forecastTotalCents: number,
-  realTotalCents: number,
-  kind: "expense" | "income"
+  forecastedTotalCents: number,
+  realTotalCents: number
 ): { cents: number; real: number; forecasted: number } {
-  const forecasted = forecastedValue(forecastTotalCents, realTotalCents, kind).cents;
-  const cents = realTotalCents + forecasted;
-  return { cents: cents === 0 ? 0 : cents, real: realTotalCents, forecasted };
+  const cents = realTotalCents + forecastedTotalCents;
+  return { cents: cents === 0 ? 0 : cents, real: realTotalCents, forecasted: forecastedTotalCents };
+}
+
+/**
+ * The Total of the current month's "forecasted" column: what is still expected, category by category.
+ * A category whose real amount is already above its forecast (the pink cells) adds nothing, so the
+ * excess is not counted. Expenses are negative, income positive. `forecasts` and `reals` map a
+ * category to its forecast and real total in cents.
+ */
+export function forecastedTotal(
+  forecasts: Map<string, number>,
+  reals: Map<string, number>,
+  kind: "expense" | "income"
+): number {
+  let left = 0;
+  for (const [category, forecast] of forecasts) {
+    left += Math.max(0, forecastLeft(forecast, reals.get(category) ?? 0));
+  }
+  return left === 0 ? 0 : kind === "expense" ? -left : left;
 }
 
 /**

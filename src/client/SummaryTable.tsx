@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from "react";
-import { UNCATEGORIZED, forecastFromRemaining, forecastedValue, monthExpectedTotal } from "./forecast";
+import { UNCATEGORIZED, forecastFromRemaining, forecastedTotal, forecastedValue, monthExpectedTotal } from "./forecast";
 import { toCents } from "./money";
 import { cardStyle } from "./cardStyle";
 import {
@@ -79,7 +79,10 @@ export function SummaryTable({
   const cell = new Map(rows.map((r) => [`${r.category}|${r.month}`, r.total_cents]));
   const monthTotal = (m: string) =>
     rows.filter((r) => r.month === m).reduce((sum, r) => sum + r.total_cents, 0);
-  const forecastTotal = [...currentForecast.values()].reduce((sum, v) => sum + v, 0);
+  const currentReals = new Map(
+    rows.filter((r) => r.month === currentMonth).map((r) => [r.category, r.total_cents] as const)
+  );
+  const forecastedSum = forecastedTotal(currentForecast, currentReals, kind);
 
   const hasRows = rows.length > 0 || currentForecast.size > 0;
 
@@ -297,7 +300,14 @@ export function SummaryTable({
                       data-part="forecasted"
                       style={{ ...td("right"), borderTop: "2px solid #333", ...nowCell("right") }}
                     >
-                      {forecastedCell(forecastTotal, monthTotal(m), true)}
+                      {currentForecast.size === 0 && monthTotal(m) === 0 ? null : (
+                        <span
+                          title="What is still expected, category by category. Categories already over their forecast (pink) add nothing."
+                          style={{ color: PROJECTED_VALUE, fontWeight: "bold" }}
+                        >
+                          {fmt(forecastedSum)}
+                        </span>
+                      )}
                     </td>,
                   ];
                 })}
@@ -307,8 +317,8 @@ export function SummaryTable({
                 <td style={td("left", undefined, true)}>Real + forecasted</td>
                 {months.map((m) => {
                   if (m !== currentMonth) return <td key={m} style={td("right")} />;
-                  const sum = monthExpectedTotal(forecastTotal, monthTotal(m), kind);
-                  const empty = forecastTotal === 0 && monthTotal(m) === 0;
+                  const sum = monthExpectedTotal(forecastedSum, monthTotal(m));
+                  const empty = currentForecast.size === 0 && monthTotal(m) === 0;
                   return (
                     <td
                       key={m}
