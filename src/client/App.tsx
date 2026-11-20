@@ -13,6 +13,8 @@ import {
   applyForecastOverrides,
   mergeRows,
   monthKey,
+  monthExpectedTotal,
+  expensesExceedIncome,
 } from "./forecast";
 import { cardStyle, panelStyle } from "./cardStyle";
 import { TransactionsDialog, type Detail, type Kind } from "./TransactionsDialog";
@@ -186,6 +188,14 @@ export function App() {
     return byCategory;
   };
   // With the user's own adjustments applied.
+  // Current month's "Real + forecasted" for one table (same sum the table shows).
+  const expectedOf = (kind: "expense" | "income") => {
+    const forecastTotal = [...currentForecastBy(kind).values()].reduce((sum, v) => sum + v, 0);
+    const realTotal = allRows
+      .filter((r) => r.kind === kind && r.month === currentMonth)
+      .reduce((sum, r) => sum + r.total_cents, 0);
+    return monthExpectedTotal(forecastTotal, realTotal, kind).cents;
+  };
   const currentForecastBy = (kind: "expense" | "income") =>
     applyForecastOverrides(
       calculatedForecastBy(kind),
@@ -313,6 +323,7 @@ export function App() {
       </section>
       <SummaryTable
         title="Expenses"
+        expectedExceedsIncome={expensesExceedIncome(expectedOf("expense"), expectedOf("income"))}
         kind="expense"
         rows={allRows.filter((r) => r.kind === "expense")}
         months={months}

@@ -50,6 +50,7 @@ export function SummaryTable({
   projectedMonths,
   currentMonth,
   currentForecast,
+  expectedExceedsIncome = false,
   calculatedForecast,
   onEditForecast,
   projectionSource,
@@ -64,6 +65,7 @@ export function SummaryTable({
   currentMonth: string;
   /** Forecast for the whole current month by category (signed sums, expenses negative). */
   currentForecast: Map<string, number>;
+  expectedExceedsIncome?: boolean;
   /** The same, as calculated from Monthly payments or Income, before the user's own adjustments. */
   calculatedForecast: Map<string, number>;
   /** Saves the user's own forecast (positive cents) for a category this month; null goes back to the calculated one. */
@@ -312,7 +314,7 @@ export function SummaryTable({
                       key={m}
                       colSpan={2}
                       data-part="expected"
-                      title={`Real ${fmt(sum.real)} plus forecasted ${fmt(sum.forecasted)}`}
+                      title={`Real ${fmt(sum.real)} plus forecasted ${fmt(sum.forecasted)}${expectedExceedsIncome ? ", higher than income's Real + forecasted" : ""}`}
                       style={{
                         ...td("right", empty ? undefined : sum.cents),
                         background: NOW_BG,
@@ -321,6 +323,7 @@ export function SummaryTable({
                         borderBottom: NOW_BORDER,
                         borderBottomLeftRadius: 6,
                         borderBottomRightRadius: 6,
+                        ...(expectedExceedsIncome ? { border: "3px solid red" } : {}),
                       }}
                     >
                       {empty ? "" : fmt(sum.cents)}
@@ -343,7 +346,7 @@ export function SummaryTable({
           The current month is split: <strong>real</strong> is what was added or imported,{" "}
           <strong>forecasted</strong> is the month's forecast minus real{kind === "expense" ? " (shown negative, like the other expense amounts)" : ""}.{" "}
           <span style={{ color: NEGATIVE_FUTURE_VALUE }}>Pink</span> means real is already greater than the
-          forecast. The row under Total adds the real and forecasted totals. Click a forecasted value to adjust what you still expect this month (<strong>*</strong> marks an
+          forecast. The row under Total adds the real and forecasted totals{kind === "expense" ? "; a thick red border means it is higher than income's Real + forecasted" : ""}. Click a forecasted value to adjust what you still expect this month (<strong>*</strong> marks an
           adjusted one; clear it to go back to the calculated forecast).
         </p>
       )}

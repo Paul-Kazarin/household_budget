@@ -193,6 +193,14 @@ export function monthExpectedTotal(
 }
 
 /**
+ * Whether the Expenses cell "Real + forecasted" is greater than the Income one. Expenses are negative,
+ * so their size is compared: -15502.67 is greater than 15264.00.
+ */
+export function expensesExceedIncome(expenseExpectedCents: number, incomeExpectedCents: number): boolean {
+  return Math.abs(expenseExpectedCents) > incomeExpectedCents;
+}
+
+/**
  * The month's forecast (positive cents) that makes the "forecasted" half show `typedCents`, given what
  * is already real. Expenses take the typed amount without its sign (-300 and 300 both mean 300 left).
  * For income a negative amount means real income is already above the forecast. Null when that would
