@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from "react";
 import { UNCATEGORIZED, forecastFromRemaining, forecastedTotal, forecastedValue, monthExpectedTotal } from "./forecast";
 import { toCents } from "./money";
 import { cardStyle } from "./cardStyle";
+import { rangeText, type Unit } from "./period";
 import {
   NEGATIVE_FUTURE_VALUE,
   PROJECTED_LABEL,
@@ -49,6 +50,7 @@ export function SummaryTable({
   months,
   projectedMonths,
   currentMonth,
+  unit = "month",
   currentForecast,
   expectedExceedsIncome = false,
   calculatedForecast,
@@ -62,7 +64,10 @@ export function SummaryTable({
   rows: SummaryRow[];
   months: string[];
   projectedMonths: Set<string>;
+  /** The current period's key (the month, the day or the week's Monday). */
   currentMonth: string;
+  /** Column unit. The current-month split (real / forecasted, adjustments, Real + forecasted) exists only for months. */
+  unit?: Unit;
   /** Forecast for the whole current month by category (signed sums, expenses negative). */
   currentForecast: Map<string, number>;
   expectedExceedsIncome?: boolean;
@@ -84,6 +89,10 @@ export function SummaryTable({
   );
   const forecastedSum = forecastedTotal(currentForecast, currentReals, kind);
 
+  const splitKey = unit === "month" ? currentMonth : null; // the column pair with real / forecasted
+  // Days and weeks have no split block: the current day or week only gets a grey background.
+  const nowBg = (m: string): CSSProperties => (unit !== "month" && m === currentMonth ? { background: NOW_BG } : {});
+  const noun = unit === "month" ? "month" : unit;
   const hasRows = rows.length > 0 || currentForecast.size > 0;
 
   // Adjusting the current month's forecast: click a "forecasted" cell, type what is still expected.
@@ -155,9 +164,9 @@ export function SummaryTable({
           <table style={{ borderCollapse: "separate", borderSpacing: 0, width: "100%" }}>
             <thead>
               <tr>
-                <th rowSpan={2} style={th("left", true)}>Category</th>
+                <th rowSpan={splitKey ? 2 : 1} style={th("left", true)}>Category</th>
                 {months.map((m) =>
-                  m === currentMonth ? (
+                  m === splitKey ? (
                     <th
                       key={m}
                       data-month={m}
@@ -174,19 +183,21 @@ export function SummaryTable({
                         borderTopRightRadius: 6,
                       }}
                     >
-                      {monthLabel(m)}
+                      {monthLabel(m, unit)}
                     </th>
                   ) : (
-                    <th key={m} data-month={m} rowSpan={2} style={th("right", false, projectedMonths.has(m))}>
-                      {monthLabel(m)}
+                    <th key={m} data-month={m} rowSpan={splitKey ? 2 : 1} title={rangeText(m, unit)} style={{ ...th("right", false, projectedMonths.has(m)), ...nowBg(m) }}>
+                      {monthLabel(m, unit)}
                     </th>
                   )
                 )}
               </tr>
-              <tr>
-                <th style={{ ...subHeader(false), ...nowCell("left") }}>real</th>
-                <th style={{ ...subHeader(true), ...nowCell("right") }}>forecasted</th>
-              </tr>
+              {splitKey && (
+                <tr>
+                  <th style={{ ...subHeader(false), ...nowCell("left") }}>real</th>
+                  <th style={{ ...subHeader(true), ...nowCell("right") }}>forecasted</th>
+                </tr>
+              )}
             </thead>
             <tbody>
               {names.map((name) => (
@@ -200,7 +211,8 @@ export function SummaryTable({
                         key={m}
                         style={{
                           ...td("right", v, false, projected),
-                          ...(m === currentMonth ? nowCell("left") : {}),
+                          ...nowBg(m),
+                          ...(m === splitKey ? nowCell("left") : {}),
                         }}
                       >
                         {v !== undefined && (
@@ -214,7 +226,7 @@ export function SummaryTable({
                         )}
                       </td>
                     );
-                    if (m !== currentMonth) return real;
+                    if (m !== splitKey) return real;
                     return [
                       real,
                       <td
@@ -278,13 +290,14 @@ export function SummaryTable({
                       style={{
                         ...td("right", monthTotal(m), false, projected),
                         borderTop: "2px solid #333",
-                        ...(m === currentMonth ? nowCell("left") : {}),
+                        ...nowBg(m),
+                        ...(m === splitKey ? nowCell("left") : {}),
                       }}
                     >
                       {hasData && (
                         <button
                           style={linkButton}
-                          title={projected ? "Show all forecast items for the month" : "Show all transactions for the month"}
+                          title={projected ? "Show all forecast items" : "Show all transactions"}
                           onClick={() => onSelect(null, m)}
                         >
                           {fmt(monthTotal(m))}
@@ -292,7 +305,7 @@ export function SummaryTable({
                       )}
                     </td>
                   );
-                  if (m !== currentMonth) return real;
+                  if (m !== splitKey) return real;
                   return [
                     real,
                     <td
@@ -313,10 +326,11 @@ export function SummaryTable({
                 })}
               </tr>
               {/* Under the current month's Total: real total plus forecasted total, in one cell. It closes the grey block. */}
+              {splitKey && (
               <tr style={{ fontWeight: "bold" }}>
                 <td style={td("left", undefined, true)}>Real + forecasted</td>
                 {months.map((m) => {
-                  if (m !== currentMonth) return <td key={m} style={td("right")} />;
+                  if (m !== splitKey) return <td key={m} style={td("right")} />;
                   const sum = monthExpectedTotal(forecastedSum, monthTotal(m));
                   const empty = currentForecast.size === 0 && monthTotal(m) === 0;
                   return (
@@ -341,13 +355,14 @@ export function SummaryTable({
                   );
                 })}
               </tr>
+              )}
             </tfoot>
           </table>
         </div>
       )}
       {hasRows && projectedMonths.size > 0 && (
         <p style={{ fontSize: 13, margin: "6px 0 0", color: PROJECTED_LABEL }}>
-          Blue months are in the future: a forecast from {projectionSource}, plus any transactions you
+          Blue {noun === "month" ? "months" : `${noun}s`} are in the future: a forecast from {projectionSource}, plus any transactions you
           have already dated there. Click a cell for the details.
         </p>
       )}

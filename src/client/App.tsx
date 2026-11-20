@@ -25,6 +25,19 @@ import { CashChart } from "./CashChart";
 import { BankAccountsTable, type AccountBalance } from "./BankAccountsTable";
 import { BANK_ACCOUNTS, CATEGORIES, EditListDialog } from "./EditListDialog";
 import { runningCash } from "./cashflow";
+import {
+  UNITS,
+  MAX_FORECAST_DAYS,
+  MAX_FORECAST_WEEKS,
+  firstDayOf,
+  horizonEnd,
+  keyOf,
+  keysBetween,
+  lastDayOf,
+  todayIso,
+  addDays,
+  type Unit,
+} from "./period";
 import { ReviewDialog, UploadDialog, type Category, type ImportResult } from "./ImportDialogs";
 
 const linkButtonStyle: React.CSSProperties = {
@@ -45,8 +58,14 @@ type ForecastOverride = {
   forecast_cents: number;
 };
 
+const NO_FORECAST = new Map<string, number>();
 export function App() {
-  const [summary, setSummary] = useState<SummaryRow[]>([]);
+  // Real totals. In Days and Weeks they are loaded per day and grouped here; `summaryUnit` says which
+  // load the rows belong to, so rows of another unit are never shown for a moment after switching.
+  const [summaryRows, setSummary] = useState<SummaryRow[]>([]);
+  const [summaryUnit, setSummaryUnit] = useState<Unit>("month");
+  const [unit, setUnit] = useState<Unit>("month");
+  const summary = summaryUnit === (unit === "month" ? "month" : "day") ? summaryRows : [];
   const [payments, setPayments] = useState<Payment[]>([]);
   const [balances, setBalances] = useState<AccountBalance[]>([]);
   const [overrides, setOverrides] = useState<ForecastOverride[]>([]);
@@ -78,11 +97,12 @@ export function App() {
   const load = async () => {
     const w = balanceWindow();
     const [sum, bal] = await Promise.all([
-      fetch("/api/summary"),
+      fetch(unit === "month" ? "/api/summary" : "/api/summary?period=day"),
       fetch(`/api/balances?from=${w.from}&to=${w.to}`),
     ]);
     if (!sum.ok || !bal.ok) return setError("Failed to load data");
     setSummary(await sum.json());
+    setSummaryUnit(unit === "month" ? "month" : "day");
     setBalances(await bal.json());
   };
 
@@ -116,6 +136,8 @@ export function App() {
 
   useEffect(() => {
     load();
+  }, [unit]);
+  useEffect(() => {
     loadCategories();
     loadAccounts();
     loadPayments();
@@ -178,9 +200,23 @@ export function App() {
     count: forecastMonths,
     today,
   });
-  const allRows: SummaryRow[] = mergeRows(summary, summarizeForecast(forecast.items));
   // The whole current month's forecast by category: the tables compare it with the real amounts.
   const currentItems = currentMonthForecast({ payments, sources: incomeSources, today });
+  const todayStr = todayIso(today);
+  const currentKey = keyOf(todayStr, unit); // the current month, day or week
+  // Days and weeks: what is still expected after today (the rest of this month, then the forecast),
+  // up to the end of the forecast shown. Real transactions come from the per-day totals.
+  const end = horizonEnd(today, forecastMonths, unit);
+  const planned =
+    unit === "month"
+      ? []
+      : [...currentItems.filter((i) => i.date > todayStr), ...forecast.items].filter((i) => i.date <= end);
+  const dayRows: SummaryRow[] =
+    unit === "month" ? [] : mergeRows(summary, summarizeForecast(planned, (d) => d)).filter((r) => r.month <= end);
+  const allRows: SummaryRow[] =
+    unit === "month"
+      ? mergeRows(summary, summarizeForecast(forecast.items))
+      : mergeRows(dayRows.map((r) => ({ ...r, month: keyOf(r.month, unit) })));
   const calculatedForecastBy = (kind: "expense" | "income") => {
     const byCategory = new Map<string, number>();
     for (const i of currentItems) {
@@ -225,37 +261,56 @@ export function App() {
     setError("");
     await loadOverrides();
   };
-  const months = [
-    ...new Set([...summary.map((r) => r.month), ...forecast.months, currentMonth]),
-  ].sort();
-  // Every month after the current one is a future month, shown in blue.
-  const projectedMonths = new Set(months.filter((m) => m > currentMonth));
-  // Cash: the accounts' initial balances are the cash at the start of the current month. The current
-  // month adds its real transactions, each future month adds income and subtracts expenses, and earlier
-  // months are worked out backwards.
+  // Columns. Months: those with data plus the forecast months. Days and weeks: every period from the
+  // earliest real transaction (at most a year back for days, two years for weeks) to the end of the forecast.
+  const pastStart = addDays(todayStr, unit === "day" ? -365 : -728);
+  const firstData = summary.reduce((min, r) => (r.month < min ? r.month : min), todayStr);
+  const months =
+    unit === "month"
+      ? [...new Set([...summary.map((r) => r.month), ...forecast.months, currentMonth])].sort()
+      : keysBetween(keyOf(firstData > pastStart ? firstData : pastStart, unit), keyOf(end, unit), unit);
+  // Every period after the current one is in the future, shown in blue.
+  const projectedMonths = new Set(months.filter((m) => m > currentKey));
+  // Cash: the accounts' initial balances are the cash at the start of the current month.
   const startCash = balances.reduce((sum, b) => sum + b.initial_balance_cents, 0);
-  // The current month's change is its Income plus Expenses "Real + forecasted" (expenses are negative),
-  // so it follows real transactions and forecast adjustments automatically.
-  const cashRows = [
-    ...allRows.filter((r) => r.month !== currentMonth),
-    { month: currentMonth, total_cents: expectedOf("income") + expectedOf("expense") },
-  ];
-  const cash = runningCash(months, cashRows, startCash, currentMonth);
-  // Forecast items behind the clicked cell when it is a future month (real ones are loaded by the dialog).
-  const forecastDetail =
-    detail && projectedMonths.has(detail.month)
-      ? forecast.items.filter(
-          (i) =>
-            i.kind === detail.kind &&
-            i.date.startsWith(detail.month) &&
-            (detail.category === null || i.category === detail.category)
-        )
-      : null;
+  let cash: Map<string, number>;
+  if (unit === "month") {
+    // The current month's change is its Income plus Expenses "Real + forecasted" (expenses are negative),
+    // so it follows real transactions and forecast adjustments automatically.
+    const cashRows = [
+      ...allRows.filter((r) => r.month !== currentMonth),
+      { month: currentMonth, total_cents: expectedOf("income") + expectedOf("expense") },
+    ];
+    cash = runningCash(months, cashRows, startCash, currentMonth);
+  } else {
+    // Day by day from the start of the current month (real up to today, forecast after), then the cash
+    // at the end of each day or week is read off.
+    const monthStart = `${currentMonth}-01`;
+    const first = firstDayOf(months[0], unit);
+    const days = keysBetween(first < monthStart ? first : monthStart, lastDayOf(months[months.length - 1], unit), "day");
+    const byDay = runningCash(days, dayRows, startCash, monthStart);
+    cash = new Map(months.map((k) => [k, byDay.get(lastDayOf(k, unit)) ?? startCash]));
+  }
+  // Forecast items behind the clicked cell when it has any (real ones are loaded by the dialog).
+  const forecastDetail = (() => {
+    if (!detail) return null;
+    const match = (i: { kind: Kind; category: string }) =>
+      i.kind === detail.kind && (detail.category === null || i.category === detail.category);
+    if (unit === "month") {
+      return projectedMonths.has(detail.month)
+        ? forecast.items.filter((i) => match(i) && i.date.startsWith(detail.month))
+        : null;
+    }
+    const from = firstDayOf(detail.month, unit);
+    const to = lastDayOf(detail.month, unit);
+    const items = planned.filter((i) => match(i) && i.date >= from && i.date <= to);
+    return projectedMonths.has(detail.month) || items.length > 0 ? items : null;
+  })();
   const detailTitle = detail
-    ? `${projectedMonths.has(detail.month) ? "Forecast · " : ""}${detail.kind === "expense" ? "Expenses" : "Income"} · ${detail.category ?? "All categories"} · ${monthLabel(detail.month)}`
+    ? `${projectedMonths.has(detail.month) ? "Forecast · " : ""}${detail.kind === "expense" ? "Expenses" : "Income"} · ${detail.category ?? "All categories"} · ${monthLabel(detail.month, unit)}`
     : "";
   const select = (kind: Kind) => (category: string | null, month: string) =>
-    setDetail({ category, month, kind });
+    setDetail({ category, month, kind, unit });
 
   return (
     <main
@@ -328,17 +383,34 @@ export function App() {
           />
           <span style={{ color: "#555", fontSize: 13 }}>1 to {MAX_FORECAST_MONTHS}, default {DEFAULT_FORECAST_MONTHS}</span>
         </label>
+        <label style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+          <strong>Show by</strong>
+          <select value={unit} onChange={(e) => setUnit(e.target.value as Unit)}>
+            {UNITS.map((u) => (
+              <option key={u.value} value={u.value}>
+                {u.label}
+              </option>
+            ))}
+          </select>
+          {unit !== "month" && (
+            <span style={{ color: "#555", fontSize: 13 }}>
+              Forecast shown: up to {unit === "day" ? `${MAX_FORECAST_DAYS} days` : `${MAX_FORECAST_WEEKS} weeks`} from today
+              (or the months above, if fewer). Adjusting the current month's forecast is available by months.
+            </span>
+          )}
+        </label>
       </section>
       <SummaryTable
         title="Expenses"
-        expectedExceedsIncome={expensesExceedIncome(expectedOf("expense"), expectedOf("income"))}
+        expectedExceedsIncome={unit === "month" && expensesExceedIncome(expectedOf("expense"), expectedOf("income"))}
         kind="expense"
         rows={allRows.filter((r) => r.kind === "expense")}
         months={months}
         projectedMonths={projectedMonths}
-        currentMonth={currentMonth}
-        currentForecast={currentForecastBy("expense")}
-        calculatedForecast={calculatedForecastBy("expense")}
+        currentMonth={currentKey}
+        unit={unit}
+        currentForecast={unit === "month" ? currentForecastBy("expense") : NO_FORECAST}
+        calculatedForecast={unit === "month" ? calculatedForecastBy("expense") : NO_FORECAST}
         onEditForecast={editForecast("expense")}
         projectionSource="Monthly payments"
         onSelect={select("expense")}
@@ -349,9 +421,10 @@ export function App() {
         rows={allRows.filter((r) => r.kind === "income")}
         months={months}
         projectedMonths={projectedMonths}
-        currentMonth={currentMonth}
-        currentForecast={currentForecastBy("income")}
-        calculatedForecast={calculatedForecastBy("income")}
+        currentMonth={currentKey}
+        unit={unit}
+        currentForecast={unit === "month" ? currentForecastBy("income") : NO_FORECAST}
+        calculatedForecast={unit === "month" ? calculatedForecastBy("income") : NO_FORECAST}
         onEditForecast={editForecast("income")}
         projectionSource="the Income table (paydays from each starting date)"
         onSelect={select("income")}
@@ -360,9 +433,10 @@ export function App() {
         months={months}
         cash={cash}
         projectedMonths={projectedMonths}
-        currentMonth={currentMonth}
+        currentMonth={currentKey}
+        unit={unit}
       />
-      <CashChart months={months} cash={cash} currentMonth={currentMonth} />
+      <CashChart months={months} cash={cash} currentMonth={currentKey} unit={unit} />
       <BankAccountsTable balances={balances} from={balanceWindow().from} to={balanceWindow().to} />
 
       </div>

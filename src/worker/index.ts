@@ -289,7 +289,7 @@ const categoryExists = async (db: D1Database, id: number) =>
   (await db.prepare("SELECT 1 FROM categories WHERE id = ?").bind(id).first()) !== null;
 
 // Transactions
-// Optional filters: ?month=YYYY-MM, ?category=<name> ("Uncategorized" matches no category),
+// Optional filters: ?month=YYYY-MM or ?from=YYYY-MM-DD&to=YYYY-MM-DD (both included), ?category=<name> ("Uncategorized" matches no category),
 // ?kind=expense|income
 app.get("/api/transactions", async (c) => {
   const month = c.req.query("month") ?? null;
@@ -301,6 +301,11 @@ app.get("/api/transactions", async (c) => {
   if (month !== null && !/^\d{4}-\d{2}$/.test(month)) {
     return c.json({ error: "Invalid month" }, 400);
   }
+  const from = c.req.query("from") ?? null;
+  const to = c.req.query("to") ?? null;
+  if ((from !== null && !isDate(from)) || (to !== null && !isDate(to))) {
+    return c.json({ error: "Invalid date range" }, 400);
+  }
   const { results } = await c.env.DB.prepare(
     `SELECT t.id, t.date, t.amount_cents, t.description, t.category_id, t.suspicious,
             COALESCE(c.name, 'Uncategorized') AS category,
@@ -311,9 +316,11 @@ app.get("/api/transactions", async (c) => {
      WHERE (?1 IS NULL OR substr(t.date, 1, 7) = ?1)
        AND (?2 IS NULL OR COALESCE(c.name, 'Uncategorized') = ?2)
        AND (?3 IS NULL OR (CASE WHEN t.amount_cents < 0 THEN 'expense' ELSE 'income' END) = ?3)
+       AND (?4 IS NULL OR t.date >= ?4)
+       AND (?5 IS NULL OR t.date <= ?5)
      ORDER BY t.date DESC, t.id DESC LIMIT 500`
   )
-    .bind(month, category, kind)
+    .bind(month, category, kind, from, to)
     .all();
   return c.json(results);
 });
@@ -355,20 +362,25 @@ app.post("/api/transactions", async (c) => {
   return c.json(row, 201);
 });
 
-// Totals per category, month and kind: expense (negative) or income (zero or positive)
+// Totals per category, month and kind: expense (negative) or income (zero or positive).
+// With ?period=day the "month" field holds the day (YYYY-MM-DD) instead of YYYY-MM.
 app.get("/api/summary", async (c) => {
+  const period = c.req.query("period") ?? "month";
+  if (period !== "month" && period !== "day") return c.json({ error: "Invalid period" }, 400);
+  const len = period === "day" ? 10 : 7;
   const { results } = await c.env.DB.prepare(
     `SELECT COALESCE(c.name, 'Uncategorized') AS category,
-            substr(t.date, 1, 7) AS month,
+            substr(t.date, 1, ?1) AS month,
             CASE WHEN t.amount_cents < 0 THEN 'expense' ELSE 'income' END AS kind,
             SUM(t.amount_cents) AS total_cents
      FROM transactions t LEFT JOIN categories c ON c.id = t.category_id
      GROUP BY category, month, kind
      ORDER BY month, category`
-  ).all();
+  )
+    .bind(len)
+    .all();
   return c.json(results);
 });
-
 type ImportItem = {
   date: string;
   amount_cents: number;

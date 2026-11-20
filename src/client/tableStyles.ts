@@ -1,11 +1,7 @@
 import { useEffect, useRef, type CSSProperties } from "react";
+import { labelOf, type Unit } from "./period";
 
-export const monthLabel = (m: string) =>
-  new Date(`${m}-01T00:00:00Z`).toLocaleDateString(undefined, {
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+export const monthLabel = (key: string, unit: Unit = "month") => labelOf(key, unit);
 export const fmt = (cents: number) => (cents / 100).toFixed(2);
 
 // Future months use blue: dark blue for the month label, blue for the values.

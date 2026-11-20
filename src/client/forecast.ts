@@ -317,11 +317,14 @@ export function mergeRows(...lists: ForecastRow[][]): ForecastRow[] {
   return [...totals.values()];
 }
 
-/** Totals per kind, month and category: the rows the Expenses and Income tables show. */
-export function summarizeForecast(items: ForecastItem[]): ForecastRow[] {
+/** Totals per kind, period (month by default) and category: the rows the Expenses and Income tables show. */
+export function summarizeForecast(
+  items: ForecastItem[],
+  keyOf: (date: string) => string = (date) => date.slice(0, 7)
+): ForecastRow[] {
   const totals = new Map<string, ForecastRow>();
   for (const it of items) {
-    const month = it.date.slice(0, 7);
+    const month = keyOf(it.date);
     const key = `${it.kind}|${month}|${it.category}`;
     const row = totals.get(key) ?? { category: it.category, month, kind: it.kind, total_cents: 0 };
     row.total_cents += it.amount_cents;

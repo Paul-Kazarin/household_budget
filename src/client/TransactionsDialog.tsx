@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
 import { Dialog } from "./Dialog";
 import type { ForecastItem } from "./forecast";
 import { monthLabel } from "./tableStyles";
+import { keyOf, lastDayOf, firstDayOf, type Unit } from "./period";
 
 type Tx = {
   id: number;
@@ -16,7 +17,8 @@ type Tx = {
 };
 
 export type Kind = "expense" | "income";
-export type Detail = { category: string | null; month: string; kind: Kind };
+/** `month` is the period's key: YYYY-MM, a day, or a week's Monday, depending on `unit` (months when omitted). */
+export type Detail = { category: string | null; month: string; kind: Kind; unit?: Unit };
 type Named = { id: number; name: string };
 
 // One line of the list: a real transaction (editable, can be deleted) or a forecast item (read-only).
@@ -78,7 +80,13 @@ export function TransactionsDialog({
 
   const load = useCallback(async () => {
     if (!detail) return;
-    const q = new URLSearchParams({ month: detail.month, kind: detail.kind });
+    const unit = detail.unit ?? "month";
+    const q = new URLSearchParams({ kind: detail.kind });
+    if (unit === "month") q.set("month", detail.month);
+    else {
+      q.set("from", firstDayOf(detail.month, unit));
+      q.set("to", lastDayOf(detail.month, unit));
+    }
     if (detail.category) q.set("category", detail.category);
     const res = await fetch(`/api/transactions?${q}`);
     if (!res.ok) return setError("Failed to load transactions");
@@ -154,14 +162,15 @@ export function TransactionsDialog({
     const newCategory = categories.find((c) => c.id === draft.category_id)?.name ?? "Uncategorized";
     const newKind: Kind = amount < 0 ? "expense" : "income";
     const stays =
-      draft.date.slice(0, 7) === detail.month &&
+      keyOf(draft.date, detail.unit ?? "month") === detail.month &&
       newKind === detail.kind &&
       (detail.category === null || detail.category === newCategory);
     setNotice(
       stays
         ? ""
         : `Saved. It now belongs to ${newKind === "expense" ? "Expenses" : "Income"} · ${newCategory} · ${monthLabel(
-            draft.date.slice(0, 7)
+            keyOf(draft.date, detail.unit ?? "month"),
+            detail.unit ?? "month"
           )}, so it is no longer listed here.`
     );
     cancelEdit();
@@ -214,7 +223,7 @@ export function TransactionsDialog({
       {forecast && (
         <p style={{ margin: "0 0 8px", color: "#0b2a6f", fontSize: 13 }}>
           Blue rows are forecast, not actual transactions. Change Monthly payments or Income to change them.
-          Black rows are real transactions dated in this month.
+          Black rows are real transactions dated in this period.
         </p>
       )}
       {txs === null ? (

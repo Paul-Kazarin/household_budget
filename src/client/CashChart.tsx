@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { cardStyle } from "./cardStyle";
 import { buildChart, type ChartLayout } from "./chart";
+import { type Unit } from "./period";
 import { NEGATIVE_FUTURE_VALUE, PROJECTED_LABEL, PROJECTED_VALUE, fmt, monthLabel } from "./tableStyles";
 
 const LAYOUT: ChartLayout = { width: 720, height: 300, left: 72, right: 30, top: 14, bottom: 40 };
@@ -15,10 +16,12 @@ export function CashChart({
   months,
   cash,
   currentMonth,
+  unit = "month",
 }: {
   months: string[];
   cash: Map<string, number>;
   currentMonth: string;
+  unit?: Unit;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   // The current month (real cash) is the starting point, then every future month.
@@ -51,7 +54,7 @@ export function CashChart({
         viewBox={`0 0 ${width} ${height}`}
         style={{ width: "100%", height: "auto", display: "block" }}
         role="img"
-        aria-label={`Cash from ${monthLabel(data[0].month)} to ${monthLabel(last.month)}. Lowest ${fmt(lowest.value)} in ${monthLabel(lowest.month)}, highest ${fmt(highest.value)} in ${monthLabel(highest.month)}.`}
+        aria-label={`Cash from ${monthLabel(data[0].month, unit)} to ${monthLabel(last.month, unit)}. Lowest ${fmt(lowest.value)} in ${monthLabel(lowest.month, unit)}, highest ${fmt(highest.value)} in ${monthLabel(highest.month, unit)}.`}
       >
         <defs>
           <clipPath id={aboveId}>
@@ -79,7 +82,7 @@ export function CashChart({
 
         {chart.xLabelIndexes.map((i) => (
           <text key={chart.points[i].month} x={chart.points[i].x} y={chart.plot.y1 + 18} textAnchor="middle" fontSize={11} fill={chart.points[i].month > currentMonth ? PROJECTED_LABEL : "#000"}>
-            {monthLabel(chart.points[i].month)}
+            {monthLabel(chart.points[i].month, unit)}
           </text>
         ))}
 
@@ -96,15 +99,15 @@ export function CashChart({
               />
             )}
             <circle cx={p.x} cy={p.y} r={8} fill="transparent">
-              <title>{`${monthLabel(p.month)}: ${fmt(p.value)}${i === 0 ? " (current month)" : ""}`}</title>
+              <title>{`${monthLabel(p.month, unit)}: ${fmt(p.value)}${i === 0 ? " (current ${unit})" : ""}`}</title>
             </circle>
           </g>
         ))}
       </svg>
       <p style={{ fontSize: 13, margin: "6px 0 0", color: PROJECTED_LABEL }}>
-        Lowest: {fmt(lowest.value)} in {monthLabel(lowest.month)}. Highest: {fmt(highest.value)} in{" "}
-        {monthLabel(highest.month)}. Last month: {fmt(last.value)} in {monthLabel(last.month)}. The black dot is the
-        current month; pink marks cash below zero. Hover a point for its value.
+        Lowest: {fmt(lowest.value)} in {monthLabel(lowest.month, unit)}. Highest: {fmt(highest.value)} in{" "}
+        {monthLabel(highest.month, unit)}. Last {unit}: {fmt(last.value)} in {monthLabel(last.month, unit)}. The black dot is the
+        current {unit}; pink marks cash below zero. Hover a point for its value.
       </p>
     </section>
   );

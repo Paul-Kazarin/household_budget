@@ -128,6 +128,7 @@ Returns up to 500 transactions, newest first (by date, then id). Each item also 
 
 Optional query parameters:
 - `month`: `YYYY-MM`. Returns `400` if malformed.
+- `from` and `to`: `YYYY-MM-DD`, both included, to list a day or a week. Either can be used alone. Returns `400` if malformed.
 - `category`: a category name, or `Uncategorized` for transactions without one.
 - `kind`: `expense` (negative amounts) or `income` (zero or positive). Returns `400` otherwise.
 
@@ -169,7 +170,7 @@ Responses:
 - `400`: `{ "error": "Invalid transaction" }`, `{ "error": "Unknown category" }` when `category_id` does not exist, or `{ "error": "Unknown account" }` when `account_id` does not exist.
 
 ### `GET /api/summary`
-Returns the sum of all transactions per category, month and kind. `kind` is `expense` for negative amounts and `income` for zero or positive amounts, so a category with both has two rows per month. Transactions without a category are grouped as `Uncategorized`. Only combinations that have transactions are returned.
+Returns the sum of all transactions per category, month and kind. With `?period=day` the `month` field holds the day (`YYYY-MM-DD`) instead of `YYYY-MM`; any other `period` except `month` returns `400`. `kind` is `expense` for negative amounts and `income` for zero or positive amounts, so a category with both has two rows per month. Transactions without a category are grouped as `Uncategorized`. Only combinations that have transactions are returned.
 
 Response `200`:
 ```json
