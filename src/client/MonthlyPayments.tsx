@@ -366,7 +366,7 @@ export function MonthlyPayments({
         <input name="amount" type="number" step="0.01" min="0.01" placeholder="Amount" required style={{ width: 90 }} />
         <input name="day" type="number" min="1" max="31" step="1" placeholder="Day (1-31)" required style={{ width: 90 }} />
         <label>
-          Last paid <input name="last" type="date" />
+          Last Payment <input name="last" type="date" />
         </label>
         <button>Add</button>
       </form>
