@@ -170,7 +170,7 @@ Responses:
 - `400`: `{ "error": "Invalid transaction" }`, `{ "error": "Unknown category" }` when `category_id` does not exist, or `{ "error": "Unknown account" }` when `account_id` does not exist.
 
 ### `GET /api/summary`
-Returns the sum of all transactions per category, month and kind. With `?period=day` the `month` field holds the day (`YYYY-MM-DD`) instead of `YYYY-MM`; any other `period` except `month` returns `400`. `kind` is `expense` for negative amounts and `income` for zero or positive amounts, so a category with both has two rows per month. Transactions without a category are grouped as `Uncategorized`. Only combinations that have transactions are returned.
+Returns the sum of all transactions per category, month and kind. `?account_id=<id>` limits the totals to one bank account (`400` if it is not an integer). With `?period=day` the `month` field holds the day (`YYYY-MM-DD`) instead of `YYYY-MM`; any other `period` except `month` returns `400`. `kind` is `expense` for negative amounts and `income` for zero or positive amounts, so a category with both has two rows per month. Transactions without a category are grouped as `Uncategorized`. Only combinations that have transactions are returned.
 
 Response `200`:
 ```json

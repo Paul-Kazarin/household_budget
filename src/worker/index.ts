@@ -363,21 +363,25 @@ app.post("/api/transactions", async (c) => {
 });
 
 // Totals per category, month and kind: expense (negative) or income (zero or positive).
-// With ?period=day the "month" field holds the day (YYYY-MM-DD) instead of YYYY-MM.
+// ?account_id=<id> limits it to one bank account. With ?period=day the "month" field holds the day (YYYY-MM-DD) instead of YYYY-MM.
 app.get("/api/summary", async (c) => {
   const period = c.req.query("period") ?? "month";
   if (period !== "month" && period !== "day") return c.json({ error: "Invalid period" }, 400);
   const len = period === "day" ? 10 : 7;
+  const accountParam = c.req.query("account_id") ?? null;
+  const accountId = accountParam === null ? null : Number(accountParam);
+  if (accountId !== null && !Number.isInteger(accountId)) return c.json({ error: "Invalid account_id" }, 400);
   const { results } = await c.env.DB.prepare(
     `SELECT COALESCE(c.name, 'Uncategorized') AS category,
             substr(t.date, 1, ?1) AS month,
             CASE WHEN t.amount_cents < 0 THEN 'expense' ELSE 'income' END AS kind,
             SUM(t.amount_cents) AS total_cents
      FROM transactions t LEFT JOIN categories c ON c.id = t.category_id
+     WHERE (?2 IS NULL OR t.account_id = ?2)
      GROUP BY category, month, kind
      ORDER BY month, category`
   )
-    .bind(len)
+    .bind(len, accountId)
     .all();
   return c.json(results);
 });

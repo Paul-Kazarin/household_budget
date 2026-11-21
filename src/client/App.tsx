@@ -65,12 +65,17 @@ export function App() {
   const [summaryRows, setSummary] = useState<SummaryRow[]>([]);
   const [summaryUnit, setSummaryUnit] = useState<Unit>("month");
   const [unit, setUnit] = useState<Unit>("month");
+  // Real totals of the Chase account only, for the Cash row of the Cashflow table (same unit rules).
+  const [chaseRows, setChaseRows] = useState<SummaryRow[]>([]);
+  const [chaseUnit, setChaseUnit] = useState<Unit>("month");
   const summary = summaryUnit === (unit === "month" ? "month" : "day") ? summaryRows : [];
+  const chaseSummary = chaseUnit === (unit === "month" ? "month" : "day") ? chaseRows : [];
   const [payments, setPayments] = useState<Payment[]>([]);
   const [balances, setBalances] = useState<AccountBalance[]>([]);
   const [overrides, setOverrides] = useState<ForecastOverride[]>([]);
   const [incomeSources, setIncomeSources] = useState<Source[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const chaseId = accounts.find((a) => a.name.trim().toLowerCase() === "chase")?.id ?? null;
   const [manualAccountId, setManualAccountId] = useState<number | null>(null);
   const [manualCategoryId, setManualCategoryId] = useState<number | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -96,11 +101,17 @@ export function App() {
 
   const load = async () => {
     const w = balanceWindow();
-    const [sum, bal] = await Promise.all([
-      fetch(unit === "month" ? "/api/summary" : "/api/summary?period=day"),
+    const period = unit === "month" ? "" : "period=day";
+    const [sum, bal, chase] = await Promise.all([
+      fetch(`/api/summary?${period}`),
       fetch(`/api/balances?from=${w.from}&to=${w.to}`),
+      chaseId === null ? null : fetch(`/api/summary?account_id=${chaseId}&${period}`),
     ]);
     if (!sum.ok || !bal.ok) return setError("Failed to load data");
+    if (chase?.ok) {
+      setChaseRows(await chase.json());
+      setChaseUnit(unit === "month" ? "month" : "day");
+    }
     setSummary(await sum.json());
     setSummaryUnit(unit === "month" ? "month" : "day");
     setBalances(await bal.json());
@@ -136,7 +147,7 @@ export function App() {
 
   useEffect(() => {
     load();
-  }, [unit]);
+  }, [unit, chaseId]);
   useEffect(() => {
     loadCategories();
     loadAccounts();
@@ -273,24 +284,52 @@ export function App() {
   const projectedMonths = new Set(months.filter((m) => m > currentKey));
   // Cash: the accounts' initial balances are the cash at the start of the current month.
   const startCash = balances.reduce((sum, b) => sum + b.initial_balance_cents, 0);
-  let cash: Map<string, number>;
-  if (unit === "month") {
-    // The current month's change is its Income plus Expenses "Real + forecasted" (expenses are negative),
-    // so it follows real transactions and forecast adjustments automatically.
-    const cashRows = [
-      ...allRows.filter((r) => r.month !== currentMonth),
-      { month: currentMonth, total_cents: expectedOf("income") + expectedOf("expense") },
-    ];
-    cash = runningCash(months, cashRows, startCash, currentMonth);
-  } else {
+  // Cash at the end of each period for one set of real rows: all accounts (`account` null) or one account.
+  const cashFor = (realRows: SummaryRow[], account: string | null, start: number): Map<string, number> => {
+    const mine = (i: { account: string | null }) => account === null || i.account === account;
+    if (unit === "month") {
+      const rows = mergeRows(realRows, summarizeForecast(forecast.items.filter(mine)));
+      // The current month's change is its Income plus Expenses "Real + forecasted" (expenses are negative),
+      // so it follows real transactions and forecast adjustments automatically. For one account the
+      // forecast is the calculated one: adjustments are made for all accounts together.
+      const expected = (kind: "expense" | "income") => {
+        const reals = new Map<string, number>();
+        for (const r of rows) {
+          if (r.kind === kind && r.month === currentMonth) reals.set(r.category, (reals.get(r.category) ?? 0) + r.total_cents);
+        }
+        const realTotal = [...reals.values()].reduce((sum, v) => sum + v, 0);
+        const forecastMap =
+          account === null
+            ? currentForecastBy(kind)
+            : (() => {
+                const byCategory = new Map<string, number>();
+                for (const i of currentItems) {
+                  if (i.kind === kind && mine(i)) byCategory.set(i.category, (byCategory.get(i.category) ?? 0) + i.amount_cents);
+                }
+                return byCategory;
+              })();
+        return monthExpectedTotal(forecastedTotal(forecastMap, reals, kind), realTotal).cents;
+      };
+      const cashRows = [
+        ...rows.filter((r) => r.month !== currentMonth),
+        { month: currentMonth, total_cents: expected("income") + expected("expense") },
+      ];
+      return runningCash(months, cashRows, start, currentMonth);
+    }
     // Day by day from the start of the current month (real up to today, forecast after), then the cash
     // at the end of each day or week is read off.
+    const byDayRows = mergeRows(realRows, summarizeForecast(planned.filter(mine), (d) => d)).filter((r) => r.month <= end);
     const monthStart = `${currentMonth}-01`;
     const first = firstDayOf(months[0], unit);
     const days = keysBetween(first < monthStart ? first : monthStart, lastDayOf(months[months.length - 1], unit), "day");
-    const byDay = runningCash(days, dayRows, startCash, monthStart);
-    cash = new Map(months.map((k) => [k, byDay.get(lastDayOf(k, unit)) ?? startCash]));
-  }
+    const byDay = runningCash(days, byDayRows, start, monthStart);
+    return new Map(months.map((k) => [k, byDay.get(lastDayOf(k, unit)) ?? start]));
+  };
+  const cash = cashFor(summary, null, startCash);
+  const chase = accounts.find((a) => a.id === chaseId);
+  const chaseCash = chase
+    ? cashFor(chaseSummary, chase.name, balances.find((b) => b.id === chaseId)?.initial_balance_cents ?? 0)
+    : null;
   // Forecast items behind the clicked cell when it has any (real ones are loaded by the dialog).
   const forecastDetail = (() => {
     if (!detail) return null;
@@ -433,7 +472,8 @@ export function App() {
       />
       <CashflowTable
         months={months}
-        cash={cash}
+        balance={cash}
+        cash={chaseCash}
         projectedMonths={projectedMonths}
         currentMonth={currentKey}
         unit={unit}

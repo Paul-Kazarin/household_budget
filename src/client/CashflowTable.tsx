@@ -12,13 +12,17 @@ import {
 
 export function CashflowTable({
   months,
+  balance,
   cash,
   projectedMonths,
   currentMonth,
   unit = "month",
 }: {
   months: string[];
-  cash: Map<string, number>;
+  /** Balance: all bank accounts. */
+  balance: Map<string, number>;
+  /** Cash: the Chase account only; null when there is no such account. */
+  cash: Map<string, number> | null;
   projectedMonths: Set<string>;
   currentMonth: string;
   unit?: Unit;
@@ -44,10 +48,14 @@ export function CashflowTable({
               </tr>
             </thead>
             <tbody>
-              <tr style={{ fontWeight: "bold" }}>
-                <td style={td("left", undefined, true)}>Cash</td>
+              {[
+                { label: "Balance", values: balance },
+                ...(cash ? [{ label: "Cash", values: cash }] : []),
+              ].map(({ label, values }) => (
+              <tr key={label} style={{ fontWeight: "bold" }}>
+                <td style={td("left", undefined, true)}>{label}</td>
                 {months.map((m) => {
-                  const v = cash.get(m) ?? 0;
+                  const v = values.get(m) ?? 0;
                   const future = projectedMonths.has(m);
                   return (
                     <td
@@ -62,6 +70,7 @@ export function CashflowTable({
                   );
                 })}
               </tr>
+              ))}
             </tbody>
           </table>
         </div>
@@ -69,15 +78,15 @@ export function CashflowTable({
       <p style={{ fontSize: 13, margin: "6px 0 0", color: PROJECTED_LABEL }}>
         {unit !== "month" && (
           <>
-            By {unit}: cash at the end of each {unit}. It is worked out day by day from the initial balances at the start
+            By {unit}: the balance at the end of each {unit}. It is worked out day by day from the initial balances at the start
             of the current month, using real transactions up to today and the forecast items dated after today. The month
             view nets the current month's forecast by category instead, so the two can differ for this month.{" "}
           </>
         )}
-        Cash starts from the total of the accounts' initial balances (the cash at the start of the current
+        Balance starts from the total of the accounts' initial balances (the cash at the start of the current
         month) and adds this month's Income and Expenses "Real + forecasted" (so it updates as you add transactions or adjust forecasts). Each blue month then adds its income and subtracts
         its expenses (forecast plus real transactions dated in it). Earlier months are worked out backwards
-        from the start. Pink means the forecast cash is below zero.
+        from the start. Pink means the forecast is below zero. Cash is the same calculation for the Chase account only (its initial balance, its transactions and the payments and income assigned to it; adjusted forecasts are not applied to it).
       </p>
     </section>
   );

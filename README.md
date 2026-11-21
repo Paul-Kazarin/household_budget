@@ -77,7 +77,7 @@ The **Show by** box under "Number of months for forecast" switches the Expenses,
 
 ## Cashflow
 
-The Cashflow table under Income has one row, **Cash**, with the same month columns. It starts from the total of the bank accounts' **initial balances**, which is the cash at the start of the current month (the Bank accounts table uses the same starting point).
+The Cashflow table under Income has two rows with the same month columns: **Balance** (all bank accounts) and, under it, **Cash**, the same calculation for the **Chase** account only (its initial balance, its transactions, and the Monthly payments and Income assigned to it). The Cash row is hidden when no account is named Chase. Forecast adjustments are not applied to Cash, because they are made for all accounts together. The rest of this section describes Balance; Cash works the same way. It starts from the total of the bank accounts' **initial balances**, which is the cash at the start of the current month (the Bank accounts table uses the same starting point).
 
 - **Current month:** initial balances plus the month's Income **Real + forecasted** and Expenses **Real + forecasted** (expenses negative).
 - **Future (blue) months:** the month before, plus that month's income, minus its expenses: the forecast plus any real transactions already dated in it.
