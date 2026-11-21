@@ -85,7 +85,7 @@ The Cashflow table under Income has two rows with the same month columns: **Bala
 
 It follows the "Number of months for forecast" box. A future month where cash is below zero is shown in pink. The current month's Cash is the starting point plus the month's Income and Expenses **Real + forecasted** (expenses negative), so it recalculates when you add transactions or adjust forecasted values, and a payment dated later this month is already in it, while the Bank accounts table only counts transactions through today.
 
-Below it, the **Cash forecast** chart plots the same cash as a line, from the current month through the forecast months: blue above zero, pink below, with the current month marked by a black dot. Hover a point to see its value.
+Below it, the **Cash forecast** chart plots the **Cash** row (the Chase account) as a line, or the Balance row when there is no Chase account, from the current month through the forecast months: blue above zero, pink below, with the current month marked by a black dot. Hover a point to see its value.
 
 ## Categories
 

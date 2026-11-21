@@ -478,7 +478,7 @@ export function App() {
         currentMonth={currentKey}
         unit={unit}
       />
-      <CashChart months={months} cash={cash} currentMonth={currentKey} unit={unit} />
+      <CashChart months={months} cash={chaseCash ?? cash} currentMonth={currentKey} unit={unit} />
       <BankAccountsTable balances={balances} from={balanceWindow().from} to={balanceWindow().to} />
 
       </div>
