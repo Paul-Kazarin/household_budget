@@ -359,6 +359,7 @@ export function App() {
       </form>
       </section>
       <section aria-label="Forecast settings" style={cardStyle}>
+        <div style={{ display: "flex", alignItems: "center", columnGap: 32, rowGap: 8, flexWrap: "wrap" }}>
         <label style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <strong>Number of months for forecast</strong>
           <input
@@ -383,7 +384,7 @@ export function App() {
           />
           <span style={{ color: "#555", fontSize: 13 }}>1 to {MAX_FORECAST_MONTHS}, default {DEFAULT_FORECAST_MONTHS}</span>
         </label>
-        <label style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+        <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <strong>Show by</strong>
           <select value={unit} onChange={(e) => setUnit(e.target.value as Unit)}>
             {UNITS.map((u) => (
@@ -392,13 +393,14 @@ export function App() {
               </option>
             ))}
           </select>
-          {unit !== "month" && (
-            <span style={{ color: "#555", fontSize: 13 }}>
-              Forecast shown: up to {unit === "day" ? `${MAX_FORECAST_DAYS} days` : `${MAX_FORECAST_WEEKS} weeks`} from today
-              (or the months above, if fewer). Adjusting the current month's forecast is available by months.
-            </span>
-          )}
         </label>
+        </div>
+        {unit !== "month" && (
+          <p style={{ color: "#555", fontSize: 13, margin: "8px 0 0" }}>
+            Forecast shown: up to {unit === "day" ? `${MAX_FORECAST_DAYS} days` : `${MAX_FORECAST_WEEKS} weeks`} from today
+            (or the months above, if fewer). Adjusting the current month's forecast is available by months.
+          </p>
+        )}
       </section>
       <SummaryTable
         title="Expenses"
