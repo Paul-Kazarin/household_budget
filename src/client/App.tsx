@@ -66,17 +66,32 @@ export function App() {
   const [summaryUnit, setSummaryUnit] = useState<Unit>("month");
   const [unit, setUnit] = useState<Unit>("month");
   const [me, setMe] = useState<string | null>(null);
-  // Real totals of the Chase account only, for the Cash row of the Cashflow table (same unit rules).
-  const [chaseRows, setChaseRows] = useState<SummaryRow[]>([]);
-  const [chaseUnit, setChaseUnit] = useState<Unit>("month");
+  // Real totals of the account chosen for the Account flow row and chart (same unit rules). `flowLoaded`
+  // says which unit and account they belong to, so stale rows are never shown after a change.
+  const [flowRows, setFlowRows] = useState<SummaryRow[]>([]);
+  const [flowLoaded, setFlowLoaded] = useState("");
+  // The account chosen in the Account flow dropdown; the last choice is remembered in this browser.
+  const [flowChoice, setFlowChoice] = useState<number | null>(() => {
+    const saved = Number(localStorage.getItem("accountFlowId"));
+    return Number.isInteger(saved) && saved > 0 ? saved : null;
+  });
   const summary = summaryUnit === (unit === "month" ? "month" : "day") ? summaryRows : [];
-  const chaseSummary = chaseUnit === (unit === "month" ? "month" : "day") ? chaseRows : [];
+  const flowKey = (u: Unit, id: number | null) => `${u === "month" ? "month" : "day"}:${id}`;
   const [payments, setPayments] = useState<Payment[]>([]);
   const [balances, setBalances] = useState<AccountBalance[]>([]);
   const [overrides, setOverrides] = useState<ForecastOverride[]>([]);
   const [incomeSources, setIncomeSources] = useState<Source[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
-  const chaseId = accounts.find((a) => a.name.trim().toLowerCase() === "chase")?.id ?? null;
+  // The saved choice if that account still exists, otherwise Chase (if there is one), otherwise the first account.
+  const flowId =
+    accounts.find((a) => a.id === flowChoice)?.id ??
+    accounts.find((a) => a.name.trim().toLowerCase() === "chase")?.id ??
+    accounts[0]?.id ??
+    null;
+  const chooseFlowAccount = (id: number) => {
+    setFlowChoice(id);
+    localStorage.setItem("accountFlowId", String(id));
+  };
   const [manualAccountId, setManualAccountId] = useState<number | null>(null);
   const [manualCategoryId, setManualCategoryId] = useState<number | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -103,15 +118,15 @@ export function App() {
   const load = async () => {
     const w = balanceWindow();
     const period = unit === "month" ? "" : "period=day";
-    const [sum, bal, chase] = await Promise.all([
+    const [sum, bal, flow] = await Promise.all([
       fetch(`/api/summary?${period}`),
       fetch(`/api/balances?from=${w.from}&to=${w.to}`),
-      chaseId === null ? null : fetch(`/api/summary?account_id=${chaseId}&${period}`),
+      flowId === null ? null : fetch(`/api/summary?account_id=${flowId}&${period}`),
     ]);
     if (!sum.ok || !bal.ok) return setError("Failed to load data");
-    if (chase?.ok) {
-      setChaseRows(await chase.json());
-      setChaseUnit(unit === "month" ? "month" : "day");
+    if (flow?.ok) {
+      setFlowRows(await flow.json());
+      setFlowLoaded(flowKey(unit, flowId));
     }
     setSummary(await sum.json());
     setSummaryUnit(unit === "month" ? "month" : "day");
@@ -148,7 +163,7 @@ export function App() {
 
   useEffect(() => {
     load();
-  }, [unit, chaseId]);
+  }, [unit, flowId]);
   useEffect(() => {
     fetch("/api/me")
       .then((r): Promise<{ email: string } | null> => (r.ok ? r.json() : Promise.resolve(null)))
@@ -331,9 +346,13 @@ export function App() {
     return new Map(months.map((k) => [k, byDay.get(lastDayOf(k, unit)) ?? start]));
   };
   const cash = cashFor(summary, null, startCash);
-  const chase = accounts.find((a) => a.id === chaseId);
-  const chaseCash = chase
-    ? cashFor(chaseSummary, chase.name, balances.find((b) => b.id === chaseId)?.initial_balance_cents ?? 0)
+  const flowAccount = accounts.find((a) => a.id === flowId);
+  const flowCash = flowAccount
+    ? cashFor(
+        flowLoaded === flowKey(unit, flowId) ? flowRows : [],
+        flowAccount.name,
+        balances.find((b) => b.id === flowId)?.initial_balance_cents ?? 0
+      )
     : null;
   // Forecast items behind the clicked cell when it has any (real ones are loaded by the dialog).
   const forecastDetail = (() => {
@@ -486,12 +505,15 @@ export function App() {
       <CashflowTable
         months={months}
         balance={cash}
-        cash={chaseCash}
+        accountFlow={flowCash}
+        accounts={accounts}
+        accountId={flowId}
+        onAccountChange={chooseFlowAccount}
         projectedMonths={projectedMonths}
         currentMonth={currentKey}
         unit={unit}
       />
-      <CashChart months={months} cash={chaseCash ?? cash} currentMonth={currentKey} unit={unit} />
+      <CashChart months={months} cash={flowCash ?? cash} accountName={flowAccount?.name ?? "All accounts"} currentMonth={currentKey} unit={unit} />
       <BankAccountsTable balances={balances} from={balanceWindow().from} to={balanceWindow().to} />
 
       </div>

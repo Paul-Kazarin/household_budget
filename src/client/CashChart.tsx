@@ -16,12 +16,15 @@ export function CashChart({
   months,
   cash,
   currentMonth,
+  accountName,
   unit = "month",
 }: {
   months: string[];
   cash: Map<string, number>;
   currentMonth: string;
   unit?: Unit;
+  /** The account the line shows (or all accounts). */
+  accountName: string;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   // The current month (real cash) is the starting point, then every future month.
@@ -30,8 +33,10 @@ export function CashChart({
 
   if (future.length === 0) {
     return (
-      <section aria-label="Cash forecast" style={cardStyle}>
-        <h2 style={{ marginTop: 0 }}>Cash forecast</h2>
+      <section aria-label="Account flow" style={cardStyle}>
+        <h2 style={{ marginTop: 0 }}>
+          Account flow <span style={{ fontSize: 16, fontWeight: "normal", color: "#555" }}>· {accountName}</span>
+        </h2>
         <p>Nothing to chart yet. Add Monthly payments or Income, and set the number of forecast months.</p>
       </section>
     );
@@ -48,13 +53,15 @@ export function CashChart({
   const { width, height } = LAYOUT;
 
   return (
-    <section aria-label="Cash forecast" style={cardStyle}>
-      <h2 style={{ marginTop: 0 }}>Cash forecast</h2>
+    <section aria-label="Account flow" style={cardStyle}>
+      <h2 style={{ marginTop: 0 }}>
+          Account flow <span style={{ fontSize: 16, fontWeight: "normal", color: "#555" }}>· {accountName}</span>
+        </h2>
       <svg
         viewBox={`0 0 ${width} ${height}`}
         style={{ width: "100%", height: "auto", display: "block" }}
         role="img"
-        aria-label={`Cash from ${monthLabel(data[0].month, unit)} to ${monthLabel(last.month, unit)}. Lowest ${fmt(lowest.value)} in ${monthLabel(lowest.month, unit)}, highest ${fmt(highest.value)} in ${monthLabel(highest.month, unit)}.`}
+        aria-label={`Account flow of ${accountName} from ${monthLabel(data[0].month, unit)} to ${monthLabel(last.month, unit)}. Lowest ${fmt(lowest.value)} in ${monthLabel(lowest.month, unit)}, highest ${fmt(highest.value)} in ${monthLabel(highest.month, unit)}.`}
       >
         <defs>
           <clipPath id={aboveId}>

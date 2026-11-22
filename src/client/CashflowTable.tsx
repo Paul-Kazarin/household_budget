@@ -13,7 +13,10 @@ import {
 export function CashflowTable({
   months,
   balance,
-  cash,
+  accountFlow,
+  accounts,
+  accountId,
+  onAccountChange,
   projectedMonths,
   currentMonth,
   unit = "month",
@@ -21,8 +24,11 @@ export function CashflowTable({
   months: string[];
   /** Balance: all bank accounts. */
   balance: Map<string, number>;
-  /** Cash: the Chase account only; null when there is no such account. */
-  cash: Map<string, number> | null;
+  /** Account flow: the account chosen in the dropdown; null when there are no accounts. */
+  accountFlow: Map<string, number> | null;
+  accounts: { id: number; name: string }[];
+  accountId: number | null;
+  onAccountChange: (id: number) => void;
   projectedMonths: Set<string>;
   currentMonth: string;
   unit?: Unit;
@@ -50,10 +56,30 @@ export function CashflowTable({
             <tbody>
               {[
                 { label: "Balance", values: balance },
-                ...(cash ? [{ label: "Cash", values: cash }] : []),
+                ...(accountFlow ? [{ label: "Account flow", values: accountFlow }] : []),
               ].map(({ label, values }) => (
               <tr key={label} style={{ fontWeight: "bold" }}>
-                <td style={td("left", undefined, true)}>{label}</td>
+                <td style={td("left", undefined, true)}>
+                  {label === "Account flow" ? (
+                    <>
+                      <div>Account flow</div>
+                      <select
+                        aria-label="Account flow"
+                        value={accountId ?? ""}
+                        onChange={(e) => onAccountChange(Number(e.target.value))}
+                        style={{ maxWidth: 140, fontWeight: "normal" }}
+                      >
+                        {accounts.map((a) => (
+                          <option key={a.id} value={a.id}>
+                            {a.name}
+                          </option>
+                        ))}
+                      </select>
+                    </>
+                  ) : (
+                    label
+                  )}
+                </td>
                 {months.map((m) => {
                   const v = values.get(m) ?? 0;
                   const future = projectedMonths.has(m);
@@ -86,7 +112,7 @@ export function CashflowTable({
         Balance starts from the total of the accounts' initial balances (the cash at the start of the current
         month) and adds this month's Income and Expenses "Real + forecasted" (so it updates as you add transactions or adjust forecasts). Each blue month then adds its income and subtracts
         its expenses (forecast plus real transactions dated in it). Earlier months are worked out backwards
-        from the start. Pink means the forecast is below zero. Cash is the same calculation for the Chase account only (its initial balance, its transactions and the payments and income assigned to it; adjusted forecasts are not applied to it).
+        from the start. Pink means the forecast is below zero. Account flow is the same calculation for the account you choose in its dropdown (its initial balance, its transactions and the payments and income assigned to it; adjusted forecasts are not applied to it). Your last choice is remembered.
       </p>
     </section>
   );
