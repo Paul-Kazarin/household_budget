@@ -2,6 +2,7 @@ import { cardStyle } from "./cardStyle";
 import { rangeText, type Unit } from "./period";
 import {
   NEGATIVE_FUTURE_VALUE,
+  NOW_BG,
   PROJECTED_LABEL,
   fmt,
   monthLabel,
@@ -47,7 +48,7 @@ export function CashflowTable({
               <tr>
                 <th style={th("left", true)}>{unit === "month" ? "Month" : unit === "week" ? "Week" : "Day"}</th>
                 {months.map((m) => (
-                  <th key={m} data-month={m} title={rangeText(m, unit)} style={th("right", false, projectedMonths.has(m))}>
+                  <th key={m} data-month={m} title={rangeText(m, unit)} style={{ ...th("right", false, projectedMonths.has(m)), ...(m === currentMonth ? { background: NOW_BG } : {}) }}>
                     {monthLabel(m, unit)}
                   </th>
                 ))}
@@ -89,6 +90,7 @@ export function CashflowTable({
                       style={{
                         ...td("right", v, false, future),
                         ...(future && v < 0 ? { color: NEGATIVE_FUTURE_VALUE } : {}),
+                        ...(m === currentMonth ? { background: NOW_BG } : {}),
                       }}
                     >
                       {fmt(v)}
