@@ -67,25 +67,25 @@ In the Expenses and Income tables the **current month is split in two columns**.
 
 ### Show by days, weeks or months
 
-The **Show by** box under "Number of months for forecast" switches the Expenses, Income and Cashflow tables and the Cash chart between **Days**, **Weeks** (Monday to Sunday, labelled by their dates) and **Months** (the default).
+The **Show by** box under "Number of months for forecast" switches the Expenses, Income and Cashflow tables and the Account flow chart between **Days**, **Weeks** (Monday to Sunday, labelled by their dates) and **Months** (the default).
 
 - Past columns start at the first real transaction, at most one year back for days and two years for weeks. Future columns follow the forecast box, but days stop 90 days from today and weeks 52 weeks from today.
 - Real transactions are grouped by their date. The forecast lists the expected payments and paydays dated after today (the rest of this month, then the following months). The current day or week has a grey background.
-- **Cash** is the cash at the end of each day or week, worked out day by day from the accounts' initial balances at the start of the current month (real transactions up to today, forecast items after). Because it uses the dated forecast items and not the netted current-month forecast, this month's end-of-month Cash can differ a little from the Months view.
+- **Balance** and **Account flow** are the cash at the end of each day or week, worked out day by day from the accounts' initial balances at the start of the current month (real transactions up to today, forecast items after). Because it uses the dated forecast items and not the netted current-month forecast, this month's end-of-month Cash can differ a little from the Months view.
 - The current-month split (real / forecasted columns, adjusting forecasted values, the Real + forecasted row and the red border) is only in the Months view.
 - Click a cell to list that day's or week's transactions and forecast items.
 
 ## Cashflow
 
-The Cashflow table under Income has two rows with the same month columns: **Balance** (all bank accounts) and, under it, **Cash**, the same calculation for the **Chase** account only (its initial balance, its transactions, and the Monthly payments and Income assigned to it). The Cash row is hidden when no account is named Chase. Forecast adjustments are not applied to Cash, because they are made for all accounts together. The rest of this section describes Balance; Cash works the same way. It starts from the total of the bank accounts' **initial balances**, which is the cash at the start of the current month (the Bank accounts table uses the same starting point).
+The Cashflow table under Income has two rows with the same month columns: **Balance** (all bank accounts) and, under it, **Account flow**: the same calculation for one bank account (its initial balance, its transactions, and the Monthly payments and Income assigned to it). Pick the account in the dropdown in the row's first cell. The last choice is remembered in this browser and used the next time; the first time it is Chase if you have an account with that name, otherwise your first account. Forecast adjustments are not applied to Account flow, because they are made for all accounts together. The rest of this section describes Balance; Account flow works the same way. It starts from the total of the bank accounts' **initial balances**, which is the cash at the start of the current month (the Bank accounts table uses the same starting point).
 
 - **Current month:** initial balances plus the month's Income **Real + forecasted** and Expenses **Real + forecasted** (expenses negative).
 - **Future (blue) months:** the month before, plus that month's income, minus its expenses: the forecast plus any real transactions already dated in it.
 - **Earlier months:** worked out backwards from the starting point, so each month's change still equals that month's income minus expenses.
 
-It follows the "Number of months for forecast" box. A future month where cash is below zero is shown in pink. The current month's Cash is the starting point plus the month's Income and Expenses **Real + forecasted** (expenses negative), so it recalculates when you add transactions or adjust forecasted values, and a payment dated later this month is already in it, while the Bank accounts table only counts transactions through today.
+It follows the "Number of months for forecast" box. A future month where cash is below zero is shown in pink. The current month's Balance is the starting point plus the month's Income and Expenses **Real + forecasted** (expenses negative), so it recalculates when you add transactions or adjust forecasted values, and a payment dated later this month is already in it, while the Bank accounts table only counts transactions through today.
 
-Below it, the **Cash forecast** chart plots the **Cash** row (the Chase account) as a line, or the Balance row when there is no Chase account, from the current month through the forecast months: blue above zero, pink below, with the current month marked by a black dot. Hover a point to see its value.
+Below it, the **Account flow** chart plots the Account flow row (the account chosen in the Cashflow dropdown, named next to the title) as a line, or the Balance row when you have no accounts, from the current month through the forecast months: blue above zero, pink below, with the current month marked by a black dot. Hover a point to see its value.
 
 ## Categories
 
@@ -95,7 +95,7 @@ The "Edit bank accounts" link next to it works the same way for bank accounts: a
 
 ## Bank accounts table
 
-The "Bank accounts" card under the Cash forecast chart lists each account with its **current balance**: the account's initial balance plus its real transactions dated from the first day of the current month through today. Earlier months are assumed to be already included in the initial balance, and transactions dated after today (planned ones) are not counted yet. The Total row adds the accounts up. Change an initial balance in "Edit bank accounts".
+The "Bank accounts" card under the Account flow chart lists each account with its **current balance**: the account's initial balance plus its real transactions dated from the first day of the current month through today. Earlier months are assumed to be already included in the initial balance, and transactions dated after today (planned ones) are not counted yet. The Total row adds the accounts up. Change an initial balance in "Edit bank accounts".
 
 ## Adding a transaction by hand
 
