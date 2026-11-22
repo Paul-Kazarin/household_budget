@@ -141,3 +141,15 @@ For local development, create `.dev.vars` (git-ignored) containing:
 DISABLE_AUTH=true
 ```
 Never set `DISABLE_AUTH` in production.
+
+## Users
+
+Several people can use the app, each with their own separate data: bank accounts, categories, transactions, Monthly payments, Income and forecast adjustments. Nobody can see or change another user's records.
+
+- **Who may sign in** is decided by the Access policy (step 2 above). To add a person, add their email to the policy in Zero Trust > Access > Applications. Access is free for up to 50 users. They sign in with a one-time code sent to their email (or another identity provider you enable).
+- **Accounts are created automatically.** The first time an allowed person opens the app, the Worker creates their user from the email in the Access token and gives them the default categories. There is no password and no separate sign-up form, because Access handles sign-in.
+- The page header shows who is signed in, with a **Sign out** link.
+- Existing data from before users were added belongs to `kazarinp@gmail.com` (migration `0012_users.sql`).
+- Suspicious-transaction emails go only to the person who imported. While the Resend sandbox sender is used, that is possible only for the address in `SUSPICIOUS_EMAIL_TO`; set `EMAIL_FROM` (a verified domain) to email every user their own alerts.
+- Locally (`DISABLE_AUTH=true`) the user is `dev@example.com`. Set `DEV_USER_EMAIL` in `.dev.vars` to change it, or send an `X-Dev-User: someone@example.com` header to act as another user.
+

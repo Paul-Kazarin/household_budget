@@ -10,37 +10,78 @@ type Env = {
     RESEND_API_KEY?: string; // secret: wrangler secret put RESEND_API_KEY
     SUSPICIOUS_EMAIL_TO?: string; // where suspicious-transaction emails go
     EMAIL_FROM?: string; // defaults to Resend's sandbox sender
+    DEV_USER_EMAIL?: string; // local development only (with DISABLE_AUTH): the signed-in user
   };
+  Variables: { userId: number; userEmail: string };
 };
 
 const app = new Hono<Env>();
 
 const jwksCache = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
 
-// Verifies the Cloudflare Access JWT on every /api request. Fails closed if not configured.
+// Verifies the Cloudflare Access JWT on every /api request and finds (or creates) the user whose email
+// is in it. Cloudflare Access decides who may sign in; every record belongs to one user and every query
+// below is limited to the signed-in user's records. Fails closed if not configured.
+const userIds = new Map<string, number>(); // email -> user id, per isolate (ids never change)
+const DEFAULT_CATEGORIES = [
+  "Groceries", "Dining", "Shopping", "Transport", "Health",
+  "Entertainment", "Bills", "Income", "Transfer", "Other",
+];
+async function userIdFor(db: D1Database, email: string): Promise<number> {
+  const key = email.toLowerCase();
+  const known = userIds.get(key);
+  if (known !== undefined) return known;
+  const existing = await db.prepare("SELECT id FROM users WHERE email = ?").bind(key).first<{ id: number }>();
+  let id = existing?.id;
+  if (id === undefined) {
+    // First visit: create the user with the default categories.
+    const created = await db
+      .prepare("INSERT INTO users (email) VALUES (?) ON CONFLICT(email) DO NOTHING RETURNING id")
+      .bind(key)
+      .first<{ id: number }>();
+    id = created?.id ?? (await db.prepare("SELECT id FROM users WHERE email = ?").bind(key).first<{ id: number }>())!.id;
+    await db.batch(
+      DEFAULT_CATEGORIES.map((name) =>
+        db.prepare("INSERT OR IGNORE INTO categories (user_id, name) VALUES (?, ?)").bind(id, name)
+      )
+    );
+  }
+  userIds.set(key, id);
+  return id;
+}
+const validEmail = (v: unknown): v is string => typeof v === "string" && v.length <= 254 && /^[^\s@]+@[^\s@]+$/.test(v);
 app.use("/api/*", async (c, next) => {
-  if (c.env.DISABLE_AUTH === "true") return next();
-
+  if (c.env.DISABLE_AUTH === "true") {
+    // Local development only. The X-Dev-User header lets tests act as another user.
+    const email = c.req.header("X-Dev-User") ?? c.env.DEV_USER_EMAIL ?? "dev@example.com";
+    if (!validEmail(email)) return c.json({ error: "Unauthorized" }, 401);
+    c.set("userEmail", email.toLowerCase());
+    c.set("userId", await userIdFor(c.env.DB, email));
+    return next();
+  }
   const team = c.env.ACCESS_TEAM_DOMAIN;
   const aud = c.env.ACCESS_AUD;
   if (!team || !aud) return c.json({ error: "Auth not configured" }, 500);
-
   const token = c.req.header("Cf-Access-Jwt-Assertion");
   if (!token) return c.json({ error: "Unauthorized" }, 401);
-
   let jwks = jwksCache.get(team);
   if (!jwks) {
     jwks = createRemoteJWKSet(new URL(`https://${team}/cdn-cgi/access/certs`));
     jwksCache.set(team, jwks);
   }
+  let email: unknown;
   try {
-    await jwtVerify(token, jwks, { issuer: `https://${team}`, audience: aud });
+    const { payload } = await jwtVerify(token, jwks, { issuer: `https://${team}`, audience: aud });
+    email = payload.email;
   } catch {
     return c.json({ error: "Unauthorized" }, 401);
   }
+  // A token without an email (for example a service token) is not a person with an account.
+  if (!validEmail(email)) return c.json({ error: "Unauthorized" }, 401);
+  c.set("userEmail", email.toLowerCase());
+  c.set("userId", await userIdFor(c.env.DB, email));
   return next();
 });
-
 const isDate = (v: unknown): v is string => {
   if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
   const d = new Date(`${v}T00:00:00Z`);
@@ -48,6 +89,8 @@ const isDate = (v: unknown): v is string => {
 };
 
 app.get("/api/health", (c) => c.json({ ok: true }));
+// The signed-in user.
+app.get("/api/me", (c) => c.json({ email: c.get("userEmail") }));
 
 // Categories
 // "Uncategorized" is the label for rows without a category, so it cannot be a real category name.
@@ -60,8 +103,10 @@ app.get("/api/categories", async (c) => {
             (SELECT COUNT(*) FROM transactions t WHERE t.category_id = c.id)
           + (SELECT COUNT(*) FROM monthly_payments p WHERE p.category_id = c.id)
           + (SELECT COUNT(*) FROM income_sources s WHERE s.category_id = c.id) AS uses
-     FROM categories c ORDER BY c.name`
-  ).all();
+     FROM categories c WHERE c.user_id = ? ORDER BY c.name`
+  )
+    .bind(c.get("userId"))
+    .all();
   return c.json(results);
 });
 
@@ -72,9 +117,9 @@ app.post("/api/categories", async (c) => {
   if (name.toLowerCase() === RESERVED_CATEGORY) return c.json({ error: "That name is reserved" }, 400);
   try {
     const row = await c.env.DB.prepare(
-      "INSERT INTO categories (name) VALUES (?) RETURNING id, name"
+      "INSERT INTO categories (user_id, name) VALUES (?, ?) RETURNING id, name"
     )
-      .bind(name)
+      .bind(c.get("userId"), name)
       .first();
     return c.json(row, 201);
   } catch {
@@ -88,8 +133,8 @@ app.patch("/api/categories/:id", async (c) => {
   if (!name || name.length > 100) return c.json({ error: "Invalid name" }, 400);
   if (name.toLowerCase() === RESERVED_CATEGORY) return c.json({ error: "That name is reserved" }, 400);
   try {
-    const res = await c.env.DB.prepare("UPDATE categories SET name = ? WHERE id = ?")
-      .bind(name, Number(c.req.param("id")))
+    const res = await c.env.DB.prepare("UPDATE categories SET name = ? WHERE id = ? AND user_id = ?")
+      .bind(name, Number(c.req.param("id")), c.get("userId"))
       .run();
     if (!res.meta.changes) return c.json({ error: "Not found" }, 404);
     return c.body(null, 204);
@@ -100,8 +145,8 @@ app.patch("/api/categories/:id", async (c) => {
 
 // Transactions, monthly payments and income that use the category keep existing and become uncategorized.
 app.delete("/api/categories/:id", async (c) => {
-  await c.env.DB.prepare("DELETE FROM categories WHERE id = ?")
-    .bind(Number(c.req.param("id")))
+  await c.env.DB.prepare("DELETE FROM categories WHERE id = ? AND user_id = ?")
+    .bind(Number(c.req.param("id")), c.get("userId"))
     .run();
   return c.body(null, 204);
 });
@@ -117,10 +162,10 @@ app.get("/api/forecast-overrides", async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT o.kind, o.category_id, c.name AS category, o.forecast_cents
      FROM forecast_overrides o LEFT JOIN categories c ON c.id = o.category_id
-     WHERE o.month = ?
+     WHERE o.user_id = ? AND o.month = ?
      ORDER BY o.kind, c.name`
   )
-    .bind(month)
+    .bind(c.get("userId"), month)
     .all();
   return c.json(results);
 });
@@ -138,15 +183,15 @@ app.put("/api/forecast-overrides", async (c) => {
   ) {
     return c.json({ error: "Invalid forecast" }, 400);
   }
-  if (b.category_id !== null && !(await categoryExists(c.env.DB, b.category_id))) {
+  if (b.category_id !== null && !(await categoryExists(c.env.DB, b.category_id, c.get("userId")))) {
     return c.json({ error: "Unknown category" }, 400);
   }
   await c.env.DB.batch([
-    c.env.DB.prepare("DELETE FROM forecast_overrides WHERE month = ? AND kind = ? AND category_id IS ?")
-      .bind(b.month, b.kind, b.category_id),
+    c.env.DB.prepare("DELETE FROM forecast_overrides WHERE user_id = ? AND month = ? AND kind = ? AND category_id IS ?")
+      .bind(c.get("userId"), b.month, b.kind, b.category_id),
     c.env.DB.prepare(
-      "INSERT INTO forecast_overrides (month, kind, category_id, forecast_cents) VALUES (?, ?, ?, ?)"
-    ).bind(b.month, b.kind, b.category_id, b.forecast_cents),
+      "INSERT INTO forecast_overrides (user_id, month, kind, category_id, forecast_cents) VALUES (?, ?, ?, ?, ?)"
+    ).bind(c.get("userId"), b.month, b.kind, b.category_id, b.forecast_cents),
   ]);
   return c.body(null, 204);
 });
@@ -160,8 +205,8 @@ app.delete("/api/forecast-overrides", async (c) => {
   if (!isMonth(month) || !isKind(kind) || !(categoryId === null || Number.isInteger(categoryId))) {
     return c.json({ error: "Invalid forecast" }, 400);
   }
-  await c.env.DB.prepare("DELETE FROM forecast_overrides WHERE month = ? AND kind = ? AND category_id IS ?")
-    .bind(month, kind, categoryId)
+  await c.env.DB.prepare("DELETE FROM forecast_overrides WHERE user_id = ? AND month = ? AND kind = ? AND category_id IS ?")
+    .bind(c.get("userId"), month, kind, categoryId)
     .run();
   return c.body(null, 204);
 });
@@ -174,8 +219,10 @@ app.get("/api/accounts", async (c) => {
             (SELECT COUNT(*) FROM transactions t WHERE t.account_id = a.id)
           + (SELECT COUNT(*) FROM monthly_payments p WHERE p.account_id = a.id)
           + (SELECT COUNT(*) FROM income_sources s WHERE s.account_id = a.id) AS uses
-     FROM bank_accounts a ORDER BY a.name`
-  ).all();
+     FROM bank_accounts a WHERE a.user_id = ? ORDER BY a.name`
+  )
+    .bind(c.get("userId"))
+    .all();
   return c.json(results);
 });
 
@@ -194,10 +241,10 @@ app.post("/api/accounts", async (c) => {
   if (body.type != null && !isAccountType(body.type)) return c.json({ error: "Invalid type" }, 400);
   try {
     const row = await c.env.DB.prepare(
-      `INSERT INTO bank_accounts (name, initial_balance_cents, type) VALUES (?, ?, ?)
+      `INSERT INTO bank_accounts (user_id, name, initial_balance_cents, type) VALUES (?, ?, ?, ?)
        RETURNING id, name, type, initial_balance_cents`
     )
-      .bind(name, body.initial_balance_cents ?? 0, body.type ?? "debit")
+      .bind(c.get("userId"), name, body.initial_balance_cents ?? 0, body.type ?? "debit")
       .first();
     return c.json(row, 201);
   } catch {
@@ -229,8 +276,8 @@ app.patch("/api/accounts/:id", async (c) => {
   }
   if (sets.length === 0) return c.json({ error: "Nothing to change" }, 400);
   try {
-    const res = await c.env.DB.prepare(`UPDATE bank_accounts SET ${sets.join(", ")} WHERE id = ?`)
-      .bind(...vals, Number(c.req.param("id")))
+    const res = await c.env.DB.prepare(`UPDATE bank_accounts SET ${sets.join(", ")} WHERE id = ? AND user_id = ?`)
+      .bind(...vals, Number(c.req.param("id")), c.get("userId"))
       .run();
     if (!res.meta.changes) return c.json({ error: "Not found" }, 404);
     return c.body(null, 204);
@@ -244,16 +291,16 @@ app.patch("/api/accounts/:id", async (c) => {
 app.delete("/api/accounts/:id", async (c) => {
   const id = Number(c.req.param("id"));
   const used = await c.env.DB.prepare(
-    `SELECT (SELECT COUNT(*) FROM transactions WHERE account_id = ?1) AS transactions,
-            (SELECT COUNT(*) FROM monthly_payments WHERE account_id = ?1) AS monthly_payments,
-            (SELECT COUNT(*) FROM income_sources WHERE account_id = ?1) AS income_sources`
+    `SELECT (SELECT COUNT(*) FROM transactions WHERE account_id = ?1 AND user_id = ?2) AS transactions,
+            (SELECT COUNT(*) FROM monthly_payments WHERE account_id = ?1 AND user_id = ?2) AS monthly_payments,
+            (SELECT COUNT(*) FROM income_sources WHERE account_id = ?1 AND user_id = ?2) AS income_sources`
   )
-    .bind(id)
+    .bind(id, c.get("userId"))
     .first<{ transactions: number; monthly_payments: number; income_sources: number }>();
   if (used && used.transactions + used.monthly_payments + used.income_sources > 0) {
     return c.json({ error: "Bank account is in use", uses: used }, 409);
   }
-  await c.env.DB.prepare("DELETE FROM bank_accounts WHERE id = ?").bind(id).run();
+  await c.env.DB.prepare("DELETE FROM bank_accounts WHERE id = ? AND user_id = ?").bind(id, c.get("userId")).run();
   return c.body(null, 204);
 });
 
@@ -274,19 +321,20 @@ app.get("/api/balances", async (c) => {
          ON t.account_id = a.id
         AND (?1 IS NULL OR t.date >= ?1)
         AND (?2 IS NULL OR t.date <= ?2)
+     WHERE a.user_id = ?3
      GROUP BY a.id, a.name, a.initial_balance_cents
      ORDER BY a.name`
   )
-    .bind(from, to)
+    .bind(from, to, c.get("userId"))
     .all();
   return c.json(results);
 });
 
-const accountExists = async (db: D1Database, id: number) =>
-  (await db.prepare("SELECT 1 FROM bank_accounts WHERE id = ?").bind(id).first()) !== null;
-
-const categoryExists = async (db: D1Database, id: number) =>
-  (await db.prepare("SELECT 1 FROM categories WHERE id = ?").bind(id).first()) !== null;
+// Only the user's own accounts and categories count.
+const accountExists = async (db: D1Database, id: number, userId: number) =>
+  (await db.prepare("SELECT 1 FROM bank_accounts WHERE id = ? AND user_id = ?").bind(id, userId).first()) !== null;
+const categoryExists = async (db: D1Database, id: number, userId: number) =>
+  (await db.prepare("SELECT 1 FROM categories WHERE id = ? AND user_id = ?").bind(id, userId).first()) !== null;
 
 // Transactions
 // Optional filters: ?month=YYYY-MM or ?from=YYYY-MM-DD&to=YYYY-MM-DD (both included), ?category=<name> ("Uncategorized" matches no category),
@@ -318,9 +366,10 @@ app.get("/api/transactions", async (c) => {
        AND (?3 IS NULL OR (CASE WHEN t.amount_cents < 0 THEN 'expense' ELSE 'income' END) = ?3)
        AND (?4 IS NULL OR t.date >= ?4)
        AND (?5 IS NULL OR t.date <= ?5)
+       AND t.user_id = ?6
      ORDER BY t.date DESC, t.id DESC LIMIT 500`
   )
-    .bind(month, category, kind, from, to)
+    .bind(month, category, kind, from, to, c.get("userId"))
     .all();
   return c.json(results);
 });
@@ -337,21 +386,22 @@ app.post("/api/transactions", async (c) => {
   ) {
     return c.json({ error: "Invalid transaction" }, 400);
   }
-  if (!(await accountExists(c.env.DB, b.account_id))) {
+  if (!(await accountExists(c.env.DB, b.account_id, c.get("userId")))) {
     return c.json({ error: "Unknown account" }, 400);
   }
   if (b.category_id != null) {
-    const exists = await c.env.DB.prepare("SELECT 1 FROM categories WHERE id = ?")
-      .bind(b.category_id)
+    const exists = await c.env.DB.prepare("SELECT 1 FROM categories WHERE id = ? AND user_id = ?")
+      .bind(b.category_id, c.get("userId"))
       .first();
     if (!exists) return c.json({ error: "Unknown category" }, 400);
   }
   const row = await c.env.DB.prepare(
-    `INSERT INTO transactions (date, amount_cents, description, category_id, account_id)
-     VALUES (?, ?, ?, ?, ?)
+    `INSERT INTO transactions (user_id, date, amount_cents, description, category_id, account_id)
+     VALUES (?, ?, ?, ?, ?, ?)
      RETURNING id, date, amount_cents, description, category_id, account_id`
   )
     .bind(
+      c.get("userId"),
       b.date,
       b.amount_cents,
       (b.description ?? "").trim().slice(0, 500),
@@ -377,11 +427,11 @@ app.get("/api/summary", async (c) => {
             CASE WHEN t.amount_cents < 0 THEN 'expense' ELSE 'income' END AS kind,
             SUM(t.amount_cents) AS total_cents
      FROM transactions t LEFT JOIN categories c ON c.id = t.category_id
-     WHERE (?2 IS NULL OR t.account_id = ?2)
+     WHERE t.user_id = ?3 AND (?2 IS NULL OR t.account_id = ?2)
      GROUP BY category, month, kind
      ORDER BY month, category`
   )
-    .bind(len, accountId)
+    .bind(len, accountId, c.get("userId"))
     .all();
   return c.json(results);
 });
@@ -423,11 +473,21 @@ function parseImportItem(x: any): ImportItem | null {
 
 async function sendSuspiciousEmail(
   env: Env["Bindings"],
+  userEmail: string,
   items: ImportItem[]
 ): Promise<{ sent: boolean; reason?: string }> {
   if (!env.RESEND_API_KEY || !env.SUSPICIOUS_EMAIL_TO) {
     return { sent: false, reason: "Email is not configured" };
   }
+  // A user's transactions are only ever emailed to that user. With a verified sending domain
+  // (EMAIL_FROM set) that is their own address. With Resend's sandbox sender, which can only deliver to
+  // the Resend account's email, only the owner (SUSPICIOUS_EMAIL_TO) gets alerts.
+  const to = env.EMAIL_FROM
+    ? userEmail
+    : userEmail === env.SUSPICIOUS_EMAIL_TO.toLowerCase()
+      ? env.SUSPICIOUS_EMAIL_TO
+      : null;
+  if (!to) return { sent: false, reason: "Email alerts are not available for your account" };
   const lines = items.map(
     (t) =>
       `${t.date}  ${(t.amount_cents / 100).toFixed(2).padStart(10)}  ${t.description}` +
@@ -442,7 +502,7 @@ async function sendSuspiciousEmail(
       },
       body: JSON.stringify({
         from: env.EMAIL_FROM || "Personal Budget <onboarding@resend.dev>",
-        to: [env.SUSPICIOUS_EMAIL_TO],
+        to: [to],
         subject: `Personal Budget: ${items.length} suspicious transaction(s) to investigate`,
         text: `These transactions were flagged as suspicious during import:\n\n${lines.join("\n")}\n`,
       }),
@@ -467,13 +527,17 @@ app.post("/api/transactions/import", async (c) => {
     items.push(item);
   }
 
-  const { results: accts } = await c.env.DB.prepare("SELECT id FROM bank_accounts").all<{ id: number }>();
+  const { results: accts } = await c.env.DB.prepare("SELECT id FROM bank_accounts WHERE user_id = ?")
+    .bind(c.get("userId"))
+    .all<{ id: number }>();
   const validAccounts = new Set(accts.map((r) => r.id));
   if (items.some((t) => !validAccounts.has(t.account_id))) {
     return c.json({ error: "Unknown account" }, 400);
   }
 
-  const { results: cats } = await c.env.DB.prepare("SELECT id FROM categories").all<{ id: number }>();
+  const { results: cats } = await c.env.DB.prepare("SELECT id FROM categories WHERE user_id = ?")
+    .bind(c.get("userId"))
+    .all<{ id: number }>();
   const validIds = new Set(cats.map((r) => r.id));
   if (items.some((t) => t.category_id != null && !validIds.has(t.category_id))) {
     return c.json({ error: "Unknown category" }, 400);
@@ -481,12 +545,13 @@ app.post("/api/transactions/import", async (c) => {
 
   const stmt = c.env.DB.prepare(
     `INSERT OR IGNORE INTO transactions
-       (date, amount_cents, description, category_id, reference, suspicious, account_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`
+       (user_id, date, amount_cents, description, category_id, reference, suspicious, account_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
   );
   const results = await c.env.DB.batch(
     items.map((t) =>
       stmt.bind(
+        c.get("userId"),
         t.date,
         t.amount_cents,
         t.description,
@@ -501,7 +566,7 @@ app.post("/api/transactions/import", async (c) => {
   const suspicious = inserted.filter((t) => t.suspicious);
 
   const email = suspicious.length
-    ? await sendSuspiciousEmail(c.env, suspicious)
+    ? await sendSuspiciousEmail(c.env, c.get("userEmail"), suspicious)
     : { sent: false, reason: "No suspicious transactions" };
 
   return c.json({
@@ -539,7 +604,7 @@ app.patch("/api/transactions/:id", async (c) => {
   }
   if ("category_id" in b) {
     if (b.category_id !== null && !Number.isInteger(b.category_id)) return invalid();
-    if (b.category_id !== null && !(await categoryExists(c.env.DB, b.category_id))) {
+    if (b.category_id !== null && !(await categoryExists(c.env.DB, b.category_id, c.get("userId")))) {
       return c.json({ error: "Unknown category" }, 400);
     }
     sets.push("category_id = ?");
@@ -547,22 +612,22 @@ app.patch("/api/transactions/:id", async (c) => {
   }
   if ("account_id" in b) {
     if (!Number.isInteger(b.account_id)) return invalid();
-    if (!(await accountExists(c.env.DB, b.account_id))) return c.json({ error: "Unknown account" }, 400);
+    if (!(await accountExists(c.env.DB, b.account_id, c.get("userId")))) return c.json({ error: "Unknown account" }, 400);
     sets.push("account_id = ?");
     vals.push(b.account_id);
   }
   if (sets.length === 0) return invalid();
 
-  const res = await c.env.DB.prepare(`UPDATE transactions SET ${sets.join(", ")} WHERE id = ?`)
-    .bind(...vals, Number(c.req.param("id")))
+  const res = await c.env.DB.prepare(`UPDATE transactions SET ${sets.join(", ")} WHERE id = ? AND user_id = ?`)
+    .bind(...vals, Number(c.req.param("id")), c.get("userId"))
     .run();
   if (!res.meta.changes) return c.json({ error: "Not found" }, 404);
   return c.body(null, 204);
 });
 
 app.delete("/api/transactions/:id", async (c) => {
-  await c.env.DB.prepare("DELETE FROM transactions WHERE id = ?")
-    .bind(Number(c.req.param("id")))
+  await c.env.DB.prepare("DELETE FROM transactions WHERE id = ? AND user_id = ?")
+    .bind(Number(c.req.param("id")), c.get("userId"))
     .run();
   return c.body(null, 204);
 });
@@ -576,8 +641,11 @@ app.get("/api/monthly-payments", async (c) => {
      FROM monthly_payments p
        JOIN bank_accounts a ON a.id = p.account_id
        LEFT JOIN categories c ON c.id = p.category_id
+     WHERE p.user_id = ?
      ORDER BY p.day_of_month, p.id`
-  ).all();
+  )
+    .bind(c.get("userId"))
+    .all();
   return c.json(results);
 });
 
@@ -602,20 +670,21 @@ app.post("/api/monthly-payments", async (c) => {
   ) {
     return c.json({ error: "Invalid monthly payment" }, 400);
   }
-  if (!(await accountExists(c.env.DB, b.account_id))) {
+  if (!(await accountExists(c.env.DB, b.account_id, c.get("userId")))) {
     return c.json({ error: "Unknown account" }, 400);
   }
-  if (b.category_id != null && !(await categoryExists(c.env.DB, b.category_id))) {
+  if (b.category_id != null && !(await categoryExists(c.env.DB, b.category_id, c.get("userId")))) {
     return c.json({ error: "Unknown category" }, 400);
   }
   const row = await c.env.DB.prepare(
     `INSERT INTO monthly_payments
-       (account_id, where_to, what_for, amount_cents, day_of_month, last_payment_date, category_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?)
+       (user_id, account_id, where_to, what_for, amount_cents, day_of_month, last_payment_date, category_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
      RETURNING id, account_id, where_to, what_for, category_id, amount_cents, day_of_month,
                last_payment_date`
   )
     .bind(
+      c.get("userId"),
       b.account_id,
       whereTo,
       whatFor.trim(),
@@ -638,13 +707,13 @@ app.patch("/api/monthly-payments/:id", async (c) => {
   const vals: unknown[] = [];
   if ("account_id" in b) {
     if (!Number.isInteger(b.account_id)) return invalid();
-    if (!(await accountExists(c.env.DB, b.account_id))) return c.json({ error: "Unknown account" }, 400);
+    if (!(await accountExists(c.env.DB, b.account_id, c.get("userId")))) return c.json({ error: "Unknown account" }, 400);
     sets.push("account_id = ?");
     vals.push(b.account_id);
   }
   if ("category_id" in b) {
     if (b.category_id !== null && !Number.isInteger(b.category_id)) return invalid();
-    if (b.category_id !== null && !(await categoryExists(c.env.DB, b.category_id))) {
+    if (b.category_id !== null && !(await categoryExists(c.env.DB, b.category_id, c.get("userId")))) {
       return c.json({ error: "Unknown category" }, 400);
     }
     sets.push("category_id = ?");
@@ -678,16 +747,16 @@ app.patch("/api/monthly-payments/:id", async (c) => {
   }
   if (sets.length === 0) return invalid();
 
-  const res = await c.env.DB.prepare(`UPDATE monthly_payments SET ${sets.join(", ")} WHERE id = ?`)
-    .bind(...vals, Number(c.req.param("id")))
+  const res = await c.env.DB.prepare(`UPDATE monthly_payments SET ${sets.join(", ")} WHERE id = ? AND user_id = ?`)
+    .bind(...vals, Number(c.req.param("id")), c.get("userId"))
     .run();
   if (!res.meta.changes) return c.json({ error: "Not found" }, 404);
   return c.body(null, 204);
 });
 
 app.delete("/api/monthly-payments/:id", async (c) => {
-  await c.env.DB.prepare("DELETE FROM monthly_payments WHERE id = ?")
-    .bind(Number(c.req.param("id")))
+  await c.env.DB.prepare("DELETE FROM monthly_payments WHERE id = ? AND user_id = ?")
+    .bind(Number(c.req.param("id")), c.get("userId"))
     .run();
   return c.body(null, 204);
 });
@@ -734,8 +803,11 @@ app.get("/api/income-sources", async (c) => {
      FROM income_sources s
        LEFT JOIN categories c ON c.id = s.category_id
        LEFT JOIN bank_accounts a ON a.id = s.account_id
+     WHERE s.user_id = ?
      ORDER BY s.who, s.where_from, s.id`
-  ).all();
+  )
+    .bind(c.get("userId"))
+    .all();
   return c.json(results);
 });
 
@@ -743,19 +815,19 @@ app.post("/api/income-sources", async (c) => {
   const f = parseIncome(await c.req.json().catch(() => null), true);
   if (!f) return c.json({ error: "Invalid income source" }, 400);
   const categoryId = (f.category_id ?? null) as number | null;
-  if (categoryId !== null && !(await categoryExists(c.env.DB, categoryId))) {
+  if (categoryId !== null && !(await categoryExists(c.env.DB, categoryId, c.get("userId")))) {
     return c.json({ error: "Unknown category" }, 400);
   }
   const accountId = (f.account_id ?? null) as number | null;
-  if (accountId !== null && !(await accountExists(c.env.DB, accountId))) {
+  if (accountId !== null && !(await accountExists(c.env.DB, accountId, c.get("userId")))) {
     return c.json({ error: "Unknown account" }, 400);
   }
   const row = await c.env.DB.prepare(
-    `INSERT INTO income_sources (who, where_from, frequency, amount_cents, category_id, start_date, account_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO income_sources (user_id, who, where_from, frequency, amount_cents, category_id, start_date, account_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
      RETURNING id, who, where_from, frequency, amount_cents, category_id, start_date, account_id`
   )
-    .bind(f.who, f.where_from, f.frequency, f.amount_cents, categoryId, f.start_date ?? null, accountId)
+    .bind(c.get("userId"), f.who, f.where_from, f.frequency, f.amount_cents, categoryId, f.start_date ?? null, accountId)
     .first();
   return c.json(row, 201);
 });
@@ -764,25 +836,25 @@ app.post("/api/income-sources", async (c) => {
 app.patch("/api/income-sources/:id", async (c) => {
   const f = parseIncome(await c.req.json().catch(() => null), false);
   if (!f) return c.json({ error: "Invalid income source" }, 400);
-  if (f.category_id != null && !(await categoryExists(c.env.DB, f.category_id as number))) {
+  if (f.category_id != null && !(await categoryExists(c.env.DB, f.category_id as number, c.get("userId")))) {
     return c.json({ error: "Unknown category" }, 400);
   }
-  if (f.account_id != null && !(await accountExists(c.env.DB, f.account_id as number))) {
+  if (f.account_id != null && !(await accountExists(c.env.DB, f.account_id as number, c.get("userId")))) {
     return c.json({ error: "Unknown account" }, 400);
   }
   const keys = Object.keys(f); // fixed whitelist from INCOME_FIELDS, safe to interpolate
   const res = await c.env.DB.prepare(
-    `UPDATE income_sources SET ${keys.map((k) => `${k} = ?`).join(", ")} WHERE id = ?`
+    `UPDATE income_sources SET ${keys.map((k) => `${k} = ?`).join(", ")} WHERE id = ? AND user_id = ?`
   )
-    .bind(...keys.map((k) => f[k]), Number(c.req.param("id")))
+    .bind(...keys.map((k) => f[k]), Number(c.req.param("id")), c.get("userId"))
     .run();
   if (!res.meta.changes) return c.json({ error: "Not found" }, 404);
   return c.body(null, 204);
 });
 
 app.delete("/api/income-sources/:id", async (c) => {
-  await c.env.DB.prepare("DELETE FROM income_sources WHERE id = ?")
-    .bind(Number(c.req.param("id")))
+  await c.env.DB.prepare("DELETE FROM income_sources WHERE id = ? AND user_id = ?")
+    .bind(Number(c.req.param("id")), c.get("userId"))
     .run();
   return c.body(null, 204);
 });

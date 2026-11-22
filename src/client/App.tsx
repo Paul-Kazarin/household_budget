@@ -65,6 +65,7 @@ export function App() {
   const [summaryRows, setSummary] = useState<SummaryRow[]>([]);
   const [summaryUnit, setSummaryUnit] = useState<Unit>("month");
   const [unit, setUnit] = useState<Unit>("month");
+  const [me, setMe] = useState<string | null>(null);
   // Real totals of the Chase account only, for the Cash row of the Cashflow table (same unit rules).
   const [chaseRows, setChaseRows] = useState<SummaryRow[]>([]);
   const [chaseUnit, setChaseUnit] = useState<Unit>("month");
@@ -149,6 +150,10 @@ export function App() {
     load();
   }, [unit, chaseId]);
   useEffect(() => {
+    fetch("/api/me")
+      .then((r): Promise<{ email: string } | null> => (r.ok ? r.json() : Promise.resolve(null)))
+      .then((d: { email: string } | null) => setMe(d?.email ?? null))
+      .catch(() => setMe(null));
     loadCategories();
     loadAccounts();
     loadPayments();
@@ -370,6 +375,14 @@ export function App() {
         <button onClick={() => setAccountsOpen(true)} style={linkButtonStyle}>
           Edit bank accounts
         </button>
+        {me && (
+          <span style={{ marginLeft: "auto", fontSize: 14, color: "#555" }}>
+            Signed in as <strong>{me}</strong> ·{" "}
+            <a href="/cdn-cgi/access/logout" style={{ color: "#0b57d0" }}>
+              Sign out
+            </a>
+          </span>
+        )}
       </div>
       {notice && <p style={{ background: "#eef7ee", padding: 8, margin: 0 }}>{notice}</p>}
       {error && <p style={{ color: "crimson", margin: 0 }}>{error}</p>}

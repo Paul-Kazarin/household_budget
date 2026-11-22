@@ -3,6 +3,8 @@
 Base URL: `http://localhost:8787` (local) or your deployed Worker URL.
 All endpoints are under `/api`. Requests and responses use JSON.
 
+**Users:** every record belongs to the signed-in user, identified by the email in the Access token (created automatically on first use). All endpoints only read and change that user's own records; ids that belong to someone else behave as if they do not exist (`404` or `400 Unknown ...`). Bank references for imports are unique per user.
+
 **Authentication:** every request must carry a valid Cloudflare Access JWT (`Cf-Access-Jwt-Assertion`, added by Access at the edge). Missing or invalid tokens return `401`. See the README for setup. Locally, `DISABLE_AUTH=true` in `.dev.vars` skips the check.
 
 ## Errors
@@ -15,6 +17,16 @@ Errors return a JSON body of the form `{ "error": "message" }`.
 | 400 | Invalid request body |
 | 500 | Auth not configured (team domain or AUD missing) |
 | 409 | Conflict (duplicate category name) |
+
+## Current user
+
+### `GET /api/me`
+Returns the signed-in user.
+
+Response `200`:
+```json
+{ "email": "someone@example.com" }
+```
 
 ## Health
 
