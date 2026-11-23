@@ -338,7 +338,7 @@ const categoryExists = async (db: D1Database, id: number, userId: number) =>
 
 // Transactions
 // Optional filters: ?month=YYYY-MM or ?from=YYYY-MM-DD&to=YYYY-MM-DD (both included), ?category=<name> ("Uncategorized" matches no category),
-// ?kind=expense|income
+// ?kind=expense|income, ?account_id=<id>, and ?limit=<1..500> (the newest ones).
 app.get("/api/transactions", async (c) => {
   const month = c.req.query("month") ?? null;
   const category = c.req.query("category") ?? null;
@@ -354,6 +354,12 @@ app.get("/api/transactions", async (c) => {
   if ((from !== null && !isDate(from)) || (to !== null && !isDate(to))) {
     return c.json({ error: "Invalid date range" }, 400);
   }
+  const accountRaw = c.req.query("account_id") ?? null;
+  const accountFilter = accountRaw === null ? null : Number(accountRaw);
+  if (accountFilter !== null && !Number.isInteger(accountFilter)) return c.json({ error: "Invalid account_id" }, 400);
+  const limitRaw = c.req.query("limit") ?? null;
+  const limit = limitRaw === null ? 500 : Number(limitRaw);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 500) return c.json({ error: "Invalid limit" }, 400);
   const { results } = await c.env.DB.prepare(
     `SELECT t.id, t.date, t.amount_cents, t.description, t.category_id, t.suspicious,
             COALESCE(c.name, 'Uncategorized') AS category,
@@ -367,9 +373,10 @@ app.get("/api/transactions", async (c) => {
        AND (?4 IS NULL OR t.date >= ?4)
        AND (?5 IS NULL OR t.date <= ?5)
        AND t.user_id = ?6
-     ORDER BY t.date DESC, t.id DESC LIMIT 500`
+       AND (?7 IS NULL OR t.account_id = ?7)
+     ORDER BY t.date DESC, t.id DESC LIMIT ?8`
   )
-    .bind(month, category, kind, from, to, c.get("userId"))
+    .bind(month, category, kind, from, to, c.get("userId"), accountFilter, limit)
     .all();
   return c.json(results);
 });

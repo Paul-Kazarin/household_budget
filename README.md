@@ -95,7 +95,7 @@ The "Edit bank accounts" link next to it works the same way for bank accounts: a
 
 ## Bank accounts table
 
-The "Bank accounts" card under the Account flow chart lists each account with its **current balance**: the account's initial balance plus its real transactions dated from the first day of the current month through today. Earlier months are assumed to be already included in the initial balance, and transactions dated after today (planned ones) are not counted yet. The Total row adds the accounts up. Change an initial balance in "Edit bank accounts".
+The "Bank accounts" card under the Account flow chart lists each account with its **current balance**: the account's initial balance plus its real transactions dated from the first day of the current month through today. Earlier months are assumed to be already included in the initial balance, and transactions dated after today (planned ones) are not counted yet. Click a balance to see the account's last 10 transactions (the newest ones dated through today) in a dialog. The Total row adds the accounts up. Change an initial balance in "Edit bank accounts".
 
 ## Adding a transaction by hand
 

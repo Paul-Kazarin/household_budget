@@ -143,6 +143,8 @@ Optional query parameters:
 - `from` and `to`: `YYYY-MM-DD`, both included, to list a day or a week. Either can be used alone. Returns `400` if malformed.
 - `category`: a category name, or `Uncategorized` for transactions without one.
 - `kind`: `expense` (negative amounts) or `income` (zero or positive). Returns `400` otherwise.
+- `account_id`: only that bank account's transactions. Returns `400` if not an integer.
+- `limit`: how many of the newest to return, 1 to 500 (default 500). Returns `400` otherwise.
 
 Response `200`:
 ```json
