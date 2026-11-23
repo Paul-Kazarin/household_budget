@@ -298,7 +298,11 @@ export function App() {
   const firstData = summary.reduce((min, r) => (r.month < min ? r.month : min), todayStr);
   const months =
     unit === "month"
-      ? [...new Set([...summary.map((r) => r.month), ...forecast.months, currentMonth])].sort()
+      ? (() => {
+          // Every month from the earliest one with data to the last forecast month, so gaps show as empty columns.
+          const known = [...summary.map((r) => r.month), ...forecast.months, currentMonth].sort();
+          return keysBetween(known[0], known[known.length - 1], "month");
+        })()
       : keysBetween(keyOf(firstData > pastStart ? firstData : pastStart, unit), keyOf(end, unit), unit);
   // Every period after the current one is in the future, shown in blue.
   const projectedMonths = new Set(months.filter((m) => m > currentKey));

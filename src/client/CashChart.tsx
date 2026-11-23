@@ -5,6 +5,8 @@ import { type Unit } from "./period";
 import { NEGATIVE_FUTURE_VALUE, PROJECTED_LABEL, PROJECTED_VALUE, fmt, monthLabel } from "./tableStyles";
 
 const LAYOUT: ChartLayout = { width: 720, height: 300, left: 72, right: 30, top: 14, bottom: 40 };
+// How far back the line starts, when there is data: 6 months, 12 weeks or 30 days before the current one.
+const PAST = { month: 6, week: 12, day: 30 };
 const MAX_DOTS = 40; // beyond this the dots are hidden (hover targets stay)
 
 const axisLabel = (cents: number, step: number) =>
@@ -27,8 +29,10 @@ export function CashChart({
   accountName: string;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
-  // The current month (real cash) is the starting point, then every future month.
-  const data = months.filter((m) => m >= currentMonth).map((m) => ({ month: m, value: cash.get(m) ?? 0 }));
+  // Some past periods, the current one, then every future one.
+  const past = months.filter((m) => m < currentMonth).slice(-PAST[unit]);
+  const data = [...past, ...months.filter((m) => m >= currentMonth)].map((m) => ({ month: m, value: cash.get(m) ?? 0 }));
+  const nowIndex = past.length;
   const future = data.filter((d) => d.month > currentMonth);
 
   if (future.length === 0) {
@@ -93,28 +97,39 @@ export function CashChart({
           </text>
         ))}
 
+        {nowIndex > 0 && (
+          <line
+            x1={chart.points[nowIndex].x}
+            x2={chart.points[nowIndex].x}
+            y1={chart.plot.y0}
+            y2={chart.plot.y1}
+            stroke="#999"
+            strokeDasharray="4 4"
+          />
+        )}
         {chart.points.map((p, i) => (
           <g key={p.month} data-month={p.month}>
             {chart.points.length <= MAX_DOTS && (
               <circle
                 cx={p.x}
                 cy={p.y}
-                r={i === 0 ? 4.5 : 3.5}
-                fill={i === 0 ? "#000" : dot(p.value)}
+                r={i === nowIndex ? 4.5 : 3.5}
+                fill={i === nowIndex ? "#000" : i < nowIndex ? "#777" : dot(p.value)}
                 stroke="#fff"
                 strokeWidth={1.5}
               />
             )}
             <circle cx={p.x} cy={p.y} r={8} fill="transparent">
-              <title>{`${monthLabel(p.month, unit)}: ${fmt(p.value)}${i === 0 ? " (current ${unit})" : ""}`}</title>
+              <title>{`${monthLabel(p.month, unit)}: ${fmt(p.value)}${i === nowIndex ? ` (current ${unit})` : i < nowIndex ? " (past)" : ""}`}</title>
             </circle>
           </g>
         ))}
       </svg>
       <p style={{ fontSize: 13, margin: "6px 0 0", color: PROJECTED_LABEL }}>
-        Lowest: {fmt(lowest.value)} in {monthLabel(lowest.month, unit)}. Highest: {fmt(highest.value)} in{" "}
-        {monthLabel(highest.month, unit)}. Last {unit}: {fmt(last.value)} in {monthLabel(last.month, unit)}. The black dot is the
-        current {unit}; pink marks cash below zero. Hover a point for its value.
+        From the current {unit} on, the lowest is {fmt(lowest.value)} in {monthLabel(lowest.month, unit)} and the highest is{" "}
+        {fmt(highest.value)} in {monthLabel(highest.month, unit)}. Last {unit}: {fmt(last.value)} in {monthLabel(last.month, unit)}.
+        The black dot is the current {unit}, grey dots are past ones (the dashed line marks where the past ends); pink
+        marks cash below zero. Hover a point for its value.
       </p>
     </section>
   );
