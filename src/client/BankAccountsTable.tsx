@@ -68,6 +68,9 @@ function LastTransactionsDialog({
       <p style={{ fontSize: 13, margin: "8px 0 0", color: PROJECTED_LABEL }}>
         The newest transactions dated through today. Change them from the Expenses and Income tables.
       </p>
+      <div style={{ textAlign: "right", marginTop: 12 }}>
+        <button onClick={onClose}>Close</button>
+      </div>
     </Dialog>
   );
 }
