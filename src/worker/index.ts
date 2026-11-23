@@ -508,9 +508,9 @@ async function sendSuspiciousEmail(
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        from: env.EMAIL_FROM || "Personal Budget <onboarding@resend.dev>",
+        from: env.EMAIL_FROM || "Household Budget <onboarding@resend.dev>",
         to: [to],
-        subject: `Personal Budget: ${items.length} suspicious transaction(s) to investigate`,
+        subject: `Household Budget: ${items.length} suspicious transaction(s) to investigate`,
         text: `These transactions were flagged as suspicious during import:\n\n${lines.join("\n")}\n`,
       }),
     });

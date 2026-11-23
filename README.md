@@ -1,4 +1,4 @@
-# Personal Budget
+# Household Budget
 
 React (Vite) frontend and Hono API on a single Cloudflare Worker, with D1 (SQLite) storage.
 

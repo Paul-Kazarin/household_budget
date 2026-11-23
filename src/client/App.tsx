@@ -391,7 +391,7 @@ export function App() {
       {/* minWidth 0 lets wide tables scroll inside the half instead of stretching it */}
       <div style={{ ...panelStyle, borderRight: "1px solid #d0d4da" }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 16, flexWrap: "wrap" }}>
-        <h1 style={{ margin: 0 }}>Personal Budget</h1>
+        <h1 style={{ margin: 0 }}>Household Budget</h1>
         <button onClick={() => setCategoriesOpen(true)} style={linkButtonStyle}>
           Edit categories
         </button>
