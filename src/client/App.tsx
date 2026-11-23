@@ -386,8 +386,18 @@ export function App() {
         gridTemplateColumns: "1fr 1fr",
         minHeight: "100vh",
         fontFamily: "sans-serif",
+        position: "relative",
       }}
     >
+      {/* Top right corner of the page */}
+      {me && (
+        <span style={{ position: "absolute", top: 3, right: 16, fontSize: 12, color: "#555", zIndex: 2 }}>
+          Signed in as <strong>{me}</strong> ·{" "}
+          <a href="/cdn-cgi/access/logout" style={{ color: "#0b57d0" }}>
+            Sign out
+          </a>
+        </span>
+      )}
       {/* minWidth 0 lets wide tables scroll inside the half instead of stretching it */}
       <div style={{ ...panelStyle, borderRight: "1px solid #d0d4da" }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 16, flexWrap: "wrap" }}>
@@ -398,14 +408,6 @@ export function App() {
         <button onClick={() => setAccountsOpen(true)} style={linkButtonStyle}>
           Edit bank accounts
         </button>
-        {me && (
-          <span style={{ marginLeft: "auto", fontSize: 14, color: "#555" }}>
-            Signed in as <strong>{me}</strong> ·{" "}
-            <a href="/cdn-cgi/access/logout" style={{ color: "#0b57d0" }}>
-              Sign out
-            </a>
-          </span>
-        )}
       </div>
       {notice && <p style={{ background: "#eef7ee", padding: 8, margin: 0 }}>{notice}</p>}
       {error && <p style={{ color: "crimson", margin: 0 }}>{error}</p>}
