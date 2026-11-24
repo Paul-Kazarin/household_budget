@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { type ImportRow } from "./csv";
 import { AccountSelect, type Account } from "./AccountSelect";
 import { CategorySelect } from "./CategorySelect";
+import { SubcategorySelect, type Subcategory } from "./SubcategorySelect";
 import { MonthlyPayments, type Payment } from "./MonthlyPayments";
 import { IncomeSources, type Source } from "./IncomeSources";
 import {
@@ -95,6 +96,8 @@ export function App() {
   };
   const [manualAccountId, setManualAccountId] = useState<number | null>(null);
   const [manualCategoryId, setManualCategoryId] = useState<number | null>(null);
+  const [manualSubcategoryId, setManualSubcategoryId] = useState<number | null>(null);
+  const [subcategories, setSubcategories] = useState<Subcategory[]>([]);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [error, setError] = useState("");
@@ -161,6 +164,10 @@ export function App() {
     const res = await fetch("/api/categories");
     if (res.ok) setCategories(await res.json());
   };
+  const loadSubcategories = async () => {
+    const res = await fetch("/api/subcategories");
+    if (res.ok) setSubcategories(await res.json());
+  };
 
   useEffect(() => {
     load();
@@ -171,6 +178,7 @@ export function App() {
       .then((d: { email: string } | null) => setMe(d?.email ?? null))
       .catch(() => setMe(null));
     loadCategories();
+    loadSubcategories();
     loadAccounts();
     loadPayments();
     loadIncomeSources();
@@ -190,6 +198,7 @@ export function App() {
         amount_cents: Math.round(Number(f.get("amount")) * 100),
         description: String(f.get("payee") ?? "").trim(),
         category_id: manualCategoryId,
+        subcategory_id: manualSubcategoryId,
         account_id: manualAccountId,
       }),
     });
@@ -197,6 +206,7 @@ export function App() {
     setError("");
     form.reset();
     setManualCategoryId(null);
+    setManualSubcategoryId(null);
     load();
   };
 
@@ -436,8 +446,17 @@ export function App() {
         <CategorySelect
           categories={categories}
           value={manualCategoryId}
-          onChange={setManualCategoryId}
+          onChange={(id) => {
+            setManualCategoryId(id);
+            setManualSubcategoryId(null);
+          }}
           onCreated={loadCategories}
+        />
+        <SubcategorySelect
+          subcategories={subcategories}
+          categoryId={manualCategoryId}
+          value={manualSubcategoryId}
+          onChange={setManualSubcategoryId}
         />
         <button>Add</button>
       </form>
@@ -539,6 +558,7 @@ export function App() {
       </div>
       <div style={panelStyle}>
         <MonthlyPayments
+          subcategories={subcategories}
           accounts={accounts}
           onAccountsChanged={loadAccounts}
           categories={categories}
@@ -548,6 +568,7 @@ export function App() {
           reload={loadPayments}
         />
         <IncomeSources
+          subcategories={subcategories}
           categories={categories}
           onCategoriesChanged={loadCategories}
           sources={incomeSources}
@@ -564,6 +585,7 @@ export function App() {
         onChanged={() => {
           // Names and ids changed: reload everything that shows a category.
           loadCategories();
+          loadSubcategories();
           loadOverrides();
           load();
           loadPayments();
@@ -584,6 +606,7 @@ export function App() {
         }}
       />
       <TransactionsDialog
+        subcategories={subcategories}
         detail={detail}
         forecast={forecastDetail}
         categories={categories}
@@ -604,6 +627,7 @@ export function App() {
         }}
       />
       <ReviewDialog
+        subcategories={subcategories}
         open={stage === "review"}
         warnings={warnings}
         rows={rows}

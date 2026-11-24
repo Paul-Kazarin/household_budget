@@ -75,6 +75,8 @@ Deletes a category. Transactions, monthly payments and income sources that used 
 Response: `204` with no body. Returns `204` even if the id does not exist.
 
 ### Subcategories
+- `GET /api/subcategories`: every subcategory of the user (`id`, `category_id`, `name`), sorted by name, for dropdowns.
+- Transactions, monthly payments and income sources take an optional `subcategory_id` (integer or `null`) on `POST` and `PATCH`, and return `subcategory_id` and `subcategory` (its name). It must belong to the item's category, otherwise `400` `{ "error": "Unknown subcategory" }`. On `PATCH`, changing `category_id` without sending `subcategory_id` clears the old subcategory. `POST /api/transactions/import` rows accept `subcategory_id` too. Deleting a subcategory sets it to `null` on its items.
 Subcategory object: `{ "id": number, "category_id": number, "name": string }`. `name` is trimmed, 1 to 100 characters, and unique within its category. A category you do not own is treated as not found.
 
 - `GET /api/categories/:id/subcategories`: the category's subcategories sorted by name. `404` if the category does not exist.

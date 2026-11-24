@@ -8,6 +8,7 @@ import { isTransfer } from "./transfer";
 import { AccountSelect, type Account } from "./AccountSelect";
 import { dayTiming } from "./payments";
 import { CategorySelect } from "./CategorySelect";
+import { SubcategorySelect, type Subcategory } from "./SubcategorySelect";
 import { cardStyle } from "./cardStyle";
 import type { Category } from "./ImportDialogs";
 
@@ -19,6 +20,8 @@ export type Payment = {
   what_for: string;
   category_id: number | null;
   category: string | null;
+  subcategory_id: number | null;
+  subcategory: string | null;
   amount_cents: number;
   day_of_month: number;
   last_payment_date: string | null;
@@ -29,6 +32,7 @@ type Draft = {
   where_to: string;
   what_for: string;
   category_id: number | null;
+  subcategory_id: number | null;
   amount: string;
   day: string;
   last: string;
@@ -52,10 +56,12 @@ export function MonthlyPayments({
   onAccountsChanged,
   categories,
   onCategoriesChanged,
+  subcategories,
   payments,
   setPayments,
   reload,
 }: {
+  subcategories: Subcategory[];
   payments: Payment[];
   setPayments: React.Dispatch<React.SetStateAction<Payment[]>>;
   reload: () => Promise<void> | void;
@@ -67,6 +73,7 @@ export function MonthlyPayments({
   const [error, setError] = useState("");
   const [accountId, setAccountId] = useState<number | null>(null);
   const [categoryId, setCategoryId] = useState<number | null>(null);
+  const [subcategoryId, setSubcategoryId] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
 
@@ -84,6 +91,7 @@ export function MonthlyPayments({
         where_to: f.get("where_to"),
         what_for: f.get("what_for"),
         category_id: categoryId,
+        subcategory_id: subcategoryId,
         amount_cents: Math.round(Number(f.get("amount")) * 100),
         day_of_month: Number(f.get("day")),
         last_payment_date: f.get("last") || null,
@@ -93,6 +101,7 @@ export function MonthlyPayments({
     setError("");
     form.reset();
     setCategoryId(null);
+    setSubcategoryId(null);
     reload();
   };
 
@@ -118,6 +127,7 @@ export function MonthlyPayments({
       where_to: p.where_to,
       what_for: p.what_for,
       category_id: p.category_id,
+      subcategory_id: p.subcategory_id,
       amount: fmt(p.amount_cents),
       day: String(p.day_of_month),
       last: p.last_payment_date ?? "",
@@ -140,6 +150,7 @@ export function MonthlyPayments({
         where_to: draft.where_to,
         what_for: draft.what_for,
         category_id: draft.category_id,
+        subcategory_id: draft.subcategory_id,
         amount_cents: Math.round(Number(draft.amount) * 100),
         day_of_month: Number(draft.day),
         last_payment_date: draft.last || null,
@@ -193,6 +204,7 @@ export function MonthlyPayments({
               <th style={th}>Where to</th>
               <th style={th}>What for</th>
               <th style={th}>Category</th>
+              <th style={th}>Subcategory</th>
               <th style={{ ...th, textAlign: "right" }}>Amount</th>
               <th style={{ ...th, textAlign: "right" }}>Day of<br />month</th>
               <th style={th}>Last payment<br />date</th>
@@ -202,7 +214,7 @@ export function MonthlyPayments({
           <tbody>
             {payments.length === 0 && (
               <tr>
-                <td style={td} colSpan={8}>No monthly payments yet.</td>
+                <td style={td} colSpan={9}>No monthly payments yet.</td>
               </tr>
             )}
             {payments.map((p) =>
@@ -239,8 +251,16 @@ export function MonthlyPayments({
                     <CategorySelect
                       categories={categories}
                       value={draft.category_id}
-                      onChange={(id) => setDraft({ ...draft, category_id: id })}
+                      onChange={(id) => setDraft({ ...draft, category_id: id, subcategory_id: null })}
                       onCreated={onCategoriesChanged}
+                    />
+                  </td>
+                  <td style={td}>
+                    <SubcategorySelect
+                      subcategories={subcategories}
+                      categoryId={draft.category_id}
+                      value={draft.subcategory_id}
+                      onChange={(id) => setDraft({ ...draft, subcategory_id: id })}
                     />
                   </td>
                   <td style={tdNoWrap}>
@@ -298,6 +318,7 @@ export function MonthlyPayments({
                   <td style={td}>{p.where_to}</td>
                   <td style={td}>{p.what_for}</td>
                   <td style={td}>{p.category ?? ""}</td>
+                  <td style={td}>{p.subcategory ?? ""}</td>
                   <td style={{ ...tdNoWrap, textAlign: "right" }}>{fmt(p.amount_cents)}</td>
                   <td style={{ ...tdNoWrap, textAlign: "right" }}>{p.day_of_month}</td>
                   <td style={tdNoWrap}>
@@ -327,7 +348,7 @@ export function MonthlyPayments({
           {payments.length > 0 && (
             <tfoot>
               <tr style={{ fontWeight: "bold" }}>
-                <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={4}>Total per month</td>
+                <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={5}>Total per month</td>
                 <td style={{ ...tdNoWrap, textAlign: "right", borderTop: "2px solid #333" }}>{fmt(total)}</td>
                 <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={3} />
               </tr>
@@ -362,8 +383,17 @@ export function MonthlyPayments({
         <CategorySelect
           categories={categories}
           value={categoryId}
-          onChange={setCategoryId}
+          onChange={(id) => {
+            setCategoryId(id);
+            setSubcategoryId(null);
+          }}
           onCreated={onCategoriesChanged}
+        />
+        <SubcategorySelect
+          subcategories={subcategories}
+          categoryId={categoryId}
+          value={subcategoryId}
+          onChange={setSubcategoryId}
         />
         <input name="amount" type="number" step="0.01" min="0.01" placeholder="Amount" required style={{ width: 90 }} />
         <input name="day" type="number" min="1" max="31" step="1" placeholder="Day (1-31)" required style={{ width: 90 }} />

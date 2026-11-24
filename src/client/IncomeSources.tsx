@@ -1,6 +1,7 @@
 import { estimatedMonthlyTotalCents, monthlyEquivalentCents } from "./income";
 import { isTransfer } from "./transfer";
 import { CategorySelect } from "./CategorySelect";
+import { SubcategorySelect, type Subcategory } from "./SubcategorySelect";
 import { cardStyle } from "./cardStyle";
 import { AccountSelect, type Account } from "./AccountSelect";
 import type { Category } from "./ImportDialogs";
@@ -19,6 +20,8 @@ export type Source = {
   amount_cents: number;
   category_id: number | null;
   category: string | null;
+  subcategory_id: number | null;
+  subcategory: string | null;
   start_date: string | null;
   account_id: number | null;
   account: string | null;
@@ -28,6 +31,7 @@ type Draft = {
   who: string;
   where_from: string;
   category_id: number | null;
+  subcategory_id: number | null;
   frequency: string;
   amount: string;
   start: string;
@@ -81,11 +85,13 @@ function FrequencySelect({
 export function IncomeSources({
   categories,
   onCategoriesChanged,
+  subcategories,
   sources,
   reload,
   accounts,
   onAccountsChanged,
 }: {
+  subcategories: Subcategory[];
   accounts: Account[];
   onAccountsChanged: () => Promise<void> | void;
   sources: Source[];
@@ -95,6 +101,7 @@ export function IncomeSources({
 }) {
   const [error, setError] = useState("");
   const [categoryId, setCategoryId] = useState<number | null>(null);
+  const [subcategoryId, setSubcategoryId] = useState<number | null>(null);
   const [accountId, setAccountId] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -111,6 +118,7 @@ export function IncomeSources({
         who: f.get("who"),
         where_from: f.get("where_from"),
         category_id: categoryId,
+        subcategory_id: subcategoryId,
         frequency: f.get("frequency"),
         start_date: f.get("start") || null,
         account_id: accountId,
@@ -121,6 +129,7 @@ export function IncomeSources({
     setError("");
     form.reset();
     setCategoryId(null);
+    setSubcategoryId(null);
     setAccountId(null);
     reload();
   };
@@ -132,6 +141,7 @@ export function IncomeSources({
       who: s.who,
       where_from: s.where_from,
       category_id: s.category_id,
+      subcategory_id: s.subcategory_id,
       frequency: s.frequency,
       amount: fmt(s.amount_cents),
       start: s.start_date ?? "",
@@ -153,6 +163,7 @@ export function IncomeSources({
         who: draft.who,
         where_from: draft.where_from,
         category_id: draft.category_id,
+        subcategory_id: draft.subcategory_id,
         frequency: draft.frequency,
         start_date: draft.start || null,
         account_id: draft.account_id,
@@ -202,6 +213,7 @@ export function IncomeSources({
               <th style={th}>Who</th>
               <th style={th}>Where from</th>
               <th style={th}>Category</th>
+              <th style={th}>Subcategory</th>
               <th style={th}>Bank account</th>
               <th style={th}>Frequency</th>
               <th style={th}>Starting date</th>
@@ -213,7 +225,7 @@ export function IncomeSources({
           <tbody>
             {sources.length === 0 && (
               <tr>
-                <td style={td} colSpan={9}>No income yet.</td>
+                <td style={td} colSpan={10}>No income yet.</td>
               </tr>
             )}
             {sources.map((s) =>
@@ -242,8 +254,16 @@ export function IncomeSources({
                     <CategorySelect
                       categories={categories}
                       value={draft.category_id}
-                      onChange={(id) => setDraft({ ...draft, category_id: id })}
+                      onChange={(id) => setDraft({ ...draft, category_id: id, subcategory_id: null })}
                       onCreated={onCategoriesChanged}
+                    />
+                  </td>
+                  <td style={td}>
+                    <SubcategorySelect
+                      subcategories={subcategories}
+                      categoryId={draft.category_id}
+                      value={draft.subcategory_id}
+                      onChange={(id) => setDraft({ ...draft, subcategory_id: id })}
                     />
                   </td>
                   <td style={td}>
@@ -297,6 +317,7 @@ export function IncomeSources({
                   <td style={td}>{s.who}</td>
                   <td style={td}>{s.where_from}</td>
                   <td style={td}>{s.category ?? ""}</td>
+                  <td style={td}>{s.subcategory ?? ""}</td>
                   <td style={td}>{s.account ?? ""}</td>
                   <td style={tdNoWrap}>{frequencyLabel(s.frequency)}</td>
                   <td style={tdNoWrap}>{s.start_date ?? ""}</td>
@@ -322,7 +343,7 @@ export function IncomeSources({
           {sources.length > 0 && (
             <tfoot>
               <tr style={{ fontWeight: "bold" }}>
-                <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={7}>Estimated monthly total</td>
+                <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={8}>Estimated monthly total</td>
                 <td style={{ ...tdNoWrap, textAlign: "right", borderTop: "2px solid #333" }}>
                   {fmt(estimatedMonthlyTotalCents(sources.filter((s) => !isTransfer(s.category))))}
                 </td>
@@ -359,8 +380,17 @@ export function IncomeSources({
         <CategorySelect
           categories={categories}
           value={categoryId}
-          onChange={setCategoryId}
+          onChange={(id) => {
+            setCategoryId(id);
+            setSubcategoryId(null);
+          }}
           onCreated={onCategoriesChanged}
+        />
+        <SubcategorySelect
+          subcategories={subcategories}
+          categoryId={categoryId}
+          value={subcategoryId}
+          onChange={setSubcategoryId}
         />
         <AccountSelect
           accounts={accounts}

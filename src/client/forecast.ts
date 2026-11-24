@@ -7,6 +7,7 @@ export type ForecastItem = {
   amount_cents: number; // expenses negative, income positive
   description: string;
   category: string;
+  subcategory?: string | null;
   account: string | null;
   kind: "expense" | "income";
 };
@@ -25,6 +26,7 @@ type PaymentLike = {
   day_of_month: number;
   last_payment_date: string | null; // final payment: nothing is forecast after this date
   category: string | null;
+  subcategory?: string | null;
   account: string | null;
 };
 
@@ -35,6 +37,7 @@ type SourceLike = {
   amount_cents: number;
   start_date: string | null; // first payday; every later payday follows from it
   category: string | null;
+  subcategory?: string | null;
   account: string | null; // bank account that receives the money
 };
 
@@ -128,6 +131,7 @@ function expenseItem(p: PaymentLike, y: number, m0: number): ForecastItem | null
     amount_cents: -p.amount_cents,
     description: p.what_for ? `${p.where_to} - ${p.what_for}` : p.where_to,
     category: p.category ?? UNCATEGORIZED,
+    subcategory: p.subcategory ?? null,
     account: p.account,
     kind: "expense",
   };
@@ -139,6 +143,7 @@ function incomeItem(s: SourceLike, date: string): ForecastItem {
     amount_cents: s.amount_cents,
     description: `${s.who} - ${s.where_from}`,
     category: s.category ?? UNCATEGORIZED,
+    subcategory: s.subcategory ?? null,
     account: s.account,
     kind: "income",
   };

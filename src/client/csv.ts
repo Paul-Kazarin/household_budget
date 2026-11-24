@@ -9,7 +9,7 @@ export type ParsedRow = {
 };
 
 // A parsed row plus where it goes: the bank account chosen for its source file.
-export type ImportRow = ParsedRow & { account_id: number; account_name: string };
+export type ImportRow = ParsedRow & { account_id: number; account_name: string; subcategory_id?: number | null };
 
 export function parseCsv(input: string): string[][] {
   const text = input.replace(/^\uFEFF/, "");

@@ -390,6 +390,54 @@ const accountExists = async (db: D1Database, id: number, userId: number) =>
 const categoryExists = async (db: D1Database, id: number, userId: number) =>
   (await db.prepare("SELECT 1 FROM categories WHERE id = ? AND user_id = ?").bind(id, userId).first()) !== null;
 
+// A subcategory must belong to the user and to the item's category.
+const subcategoryMatches = async (db: D1Database, userId: number, id: number, categoryId: number) =>
+  (await db
+    .prepare("SELECT 1 FROM subcategories WHERE id = ? AND user_id = ? AND category_id = ?")
+    .bind(id, userId, categoryId)
+    .first()) !== null;
+// For a new record: the subcategory to store, null for none, undefined when it is not valid.
+async function newSubcategory(db: D1Database, userId: number, id: unknown, categoryId: number | null) {
+  if (id == null) return null;
+  if (!Number.isInteger(id) || categoryId === null) return undefined;
+  return (await subcategoryMatches(db, userId, id as number, categoryId)) ? (id as number) : undefined;
+}
+// For an update: what to do with subcategory_id. `skip` leaves it alone, `value` sets it, `error` is a 400.
+// Changing the category without sending a subcategory clears the old one (it belonged to the old category).
+async function updatedSubcategory(
+  db: D1Database,
+  userId: number,
+  table: "transactions" | "monthly_payments" | "income_sources",
+  rowId: number,
+  b: Record<string, unknown>
+): Promise<{ skip: true } | { value: number | null } | { error: string }> {
+  const hasSub = "subcategory_id" in b;
+  const hasCat = "category_id" in b;
+  if (!hasSub && !hasCat) return { skip: true };
+  const existing = await db
+    .prepare(`SELECT category_id, subcategory_id FROM ${table} WHERE id = ? AND user_id = ?`)
+    .bind(rowId, userId)
+    .first<{ category_id: number | null; subcategory_id: number | null }>();
+  if (!existing) return { skip: true }; // the update itself will answer 404
+  const category = hasCat ? (b.category_id as number | null) : existing.category_id;
+  if (hasSub) {
+    if (b.subcategory_id === null) return { value: null };
+    if (!Number.isInteger(b.subcategory_id) || category === null) return { error: "Unknown subcategory" };
+    return (await subcategoryMatches(db, userId, b.subcategory_id as number, category))
+      ? { value: b.subcategory_id as number }
+      : { error: "Unknown subcategory" };
+  }
+  return category !== existing.category_id && existing.subcategory_id !== null ? { value: null } : { skip: true };
+}
+// Every subcategory of the user, for the dropdowns.
+app.get("/api/subcategories", async (c) => {
+  const { results } = await c.env.DB.prepare(
+    "SELECT id, category_id, name FROM subcategories WHERE user_id = ? ORDER BY name"
+  )
+    .bind(c.get("userId"))
+    .all();
+  return c.json(results);
+});
 // Transactions
 // Optional filters: ?month=YYYY-MM or ?from=YYYY-MM-DD&to=YYYY-MM-DD (both included), ?category=<name> ("Uncategorized" matches no category),
 // ?kind=expense|income, ?account_id=<id>, and ?limit=<1..500> (the newest ones).
@@ -417,9 +465,11 @@ app.get("/api/transactions", async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT t.id, t.date, t.amount_cents, t.description, t.category_id, t.suspicious,
             COALESCE(c.name, 'Uncategorized') AS category,
+            t.subcategory_id, sc.name AS subcategory,
             t.account_id, a.name AS account
      FROM transactions t
        LEFT JOIN categories c ON c.id = t.category_id
+       LEFT JOIN subcategories sc ON sc.id = t.subcategory_id
        LEFT JOIN bank_accounts a ON a.id = t.account_id
      WHERE (?1 IS NULL OR substr(t.date, 1, 7) = ?1)
        AND (?2 IS NULL OR COALESCE(c.name, 'Uncategorized') = ?2)
@@ -443,7 +493,8 @@ app.post("/api/transactions", async (c) => {
     !Number.isInteger(b.amount_cents) ||
     !Number.isInteger(b.account_id) ||
     (b.description != null && typeof b.description !== "string") ||
-    (b.category_id != null && !Number.isInteger(b.category_id))
+    (b.category_id != null && !Number.isInteger(b.category_id)) ||
+    (b.subcategory_id != null && !Number.isInteger(b.subcategory_id))
   ) {
     return c.json({ error: "Invalid transaction" }, 400);
   }
@@ -456,10 +507,12 @@ app.post("/api/transactions", async (c) => {
       .first();
     if (!exists) return c.json({ error: "Unknown category" }, 400);
   }
+  const subcategoryId = await newSubcategory(c.env.DB, c.get("userId"), b.subcategory_id, b.category_id ?? null);
+  if (subcategoryId === undefined) return c.json({ error: "Unknown subcategory" }, 400);
   const row = await c.env.DB.prepare(
-    `INSERT INTO transactions (user_id, date, amount_cents, description, category_id, account_id)
-     VALUES (?, ?, ?, ?, ?, ?)
-     RETURNING id, date, amount_cents, description, category_id, account_id`
+    `INSERT INTO transactions (user_id, date, amount_cents, description, category_id, account_id, subcategory_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     RETURNING id, date, amount_cents, description, category_id, subcategory_id, account_id`
   )
     .bind(
       c.get("userId"),
@@ -467,7 +520,8 @@ app.post("/api/transactions", async (c) => {
       b.amount_cents,
       (b.description ?? "").trim().slice(0, 500),
       b.category_id ?? null,
-      b.account_id
+      b.account_id,
+      subcategoryId
     )
     .first();
   return c.json(row, 201);
@@ -502,6 +556,7 @@ type ImportItem = {
   description: string;
   reference: string | null;
   category_id: number | null;
+  subcategory_id: number | null;
   suspicious: boolean;
   account_id: number;
 };
@@ -516,6 +571,7 @@ function parseImportItem(x: any): ImportItem | null {
     typeof x.description !== "string" ||
     (x.reference != null && (typeof x.reference !== "string" || x.reference.length > 100)) ||
     (x.category_id != null && !Number.isInteger(x.category_id)) ||
+    (x.subcategory_id != null && !Number.isInteger(x.subcategory_id)) ||
     typeof x.suspicious !== "boolean" ||
     !Number.isInteger(x.account_id)
   ) {
@@ -527,6 +583,7 @@ function parseImportItem(x: any): ImportItem | null {
     description: x.description.trim().slice(0, 500),
     reference: x.reference ? x.reference.trim() || null : null,
     category_id: x.category_id ?? null,
+    subcategory_id: x.subcategory_id ?? null,
     suspicious: x.suspicious,
     account_id: x.account_id,
   };
@@ -604,10 +661,17 @@ app.post("/api/transactions/import", async (c) => {
     return c.json({ error: "Unknown category" }, 400);
   }
 
+  const { results: subs } = await c.env.DB.prepare("SELECT id, category_id FROM subcategories WHERE user_id = ?")
+    .bind(c.get("userId"))
+    .all<{ id: number; category_id: number }>();
+  const subCategory = new Map(subs.map((r) => [r.id, r.category_id]));
+  if (items.some((t) => t.subcategory_id != null && subCategory.get(t.subcategory_id) !== t.category_id)) {
+    return c.json({ error: "Unknown subcategory" }, 400);
+  }
   const stmt = c.env.DB.prepare(
     `INSERT OR IGNORE INTO transactions
-       (user_id, date, amount_cents, description, category_id, reference, suspicious, account_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+       (user_id, date, amount_cents, description, category_id, reference, suspicious, account_id, subcategory_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
   );
   const results = await c.env.DB.batch(
     items.map((t) =>
@@ -619,7 +683,8 @@ app.post("/api/transactions/import", async (c) => {
         t.category_id,
         t.reference,
         t.suspicious ? 1 : 0,
-        t.account_id
+        t.account_id,
+        t.subcategory_id
       )
     )
   );
@@ -677,6 +742,12 @@ app.patch("/api/transactions/:id", async (c) => {
     sets.push("account_id = ?");
     vals.push(b.account_id);
   }
+  const sub = await updatedSubcategory(c.env.DB, c.get("userId"), "transactions", Number(c.req.param("id")), b);
+  if ("error" in sub) return c.json({ error: sub.error }, 400);
+  if ("value" in sub) {
+    sets.push("subcategory_id = ?");
+    vals.push(sub.value);
+  }
   if (sets.length === 0) return invalid();
 
   const res = await c.env.DB.prepare(`UPDATE transactions SET ${sets.join(", ")} WHERE id = ? AND user_id = ?`)
@@ -697,11 +768,12 @@ app.delete("/api/transactions/:id", async (c) => {
 app.get("/api/monthly-payments", async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT p.id, p.account_id, a.name AS account, p.where_to, p.what_for,
-            p.category_id, c.name AS category,
+            p.category_id, c.name AS category, p.subcategory_id, sc.name AS subcategory,
             p.amount_cents, p.day_of_month, p.last_payment_date
      FROM monthly_payments p
        JOIN bank_accounts a ON a.id = p.account_id
        LEFT JOIN categories c ON c.id = p.category_id
+       LEFT JOIN subcategories sc ON sc.id = p.subcategory_id
      WHERE p.user_id = ?
      ORDER BY p.day_of_month, p.id`
   )
@@ -727,7 +799,8 @@ app.post("/api/monthly-payments", async (c) => {
     b.day_of_month < 1 ||
     b.day_of_month > 31 ||
     (b.last_payment_date != null && !isDate(b.last_payment_date)) ||
-    (b.category_id != null && !Number.isInteger(b.category_id))
+    (b.category_id != null && !Number.isInteger(b.category_id)) ||
+    (b.subcategory_id != null && !Number.isInteger(b.subcategory_id))
   ) {
     return c.json({ error: "Invalid monthly payment" }, 400);
   }
@@ -737,11 +810,13 @@ app.post("/api/monthly-payments", async (c) => {
   if (b.category_id != null && !(await categoryExists(c.env.DB, b.category_id, c.get("userId")))) {
     return c.json({ error: "Unknown category" }, 400);
   }
+  const subcategoryId = await newSubcategory(c.env.DB, c.get("userId"), b.subcategory_id, b.category_id ?? null);
+  if (subcategoryId === undefined) return c.json({ error: "Unknown subcategory" }, 400);
   const row = await c.env.DB.prepare(
     `INSERT INTO monthly_payments
-       (user_id, account_id, where_to, what_for, amount_cents, day_of_month, last_payment_date, category_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-     RETURNING id, account_id, where_to, what_for, category_id, amount_cents, day_of_month,
+       (user_id, account_id, where_to, what_for, amount_cents, day_of_month, last_payment_date, category_id, subcategory_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+     RETURNING id, account_id, where_to, what_for, category_id, subcategory_id, amount_cents, day_of_month,
                last_payment_date`
   )
     .bind(
@@ -752,7 +827,8 @@ app.post("/api/monthly-payments", async (c) => {
       b.amount_cents,
       b.day_of_month,
       b.last_payment_date ?? null,
-      b.category_id ?? null
+      b.category_id ?? null,
+      subcategoryId
     )
     .first();
   return c.json(row, 201);
@@ -806,6 +882,12 @@ app.patch("/api/monthly-payments/:id", async (c) => {
     sets.push("last_payment_date = ?");
     vals.push(b.last_payment_date);
   }
+  const sub = await updatedSubcategory(c.env.DB, c.get("userId"), "monthly_payments", Number(c.req.param("id")), b);
+  if ("error" in sub) return c.json({ error: sub.error }, 400);
+  if ("value" in sub) {
+    sets.push("subcategory_id = ?");
+    vals.push(sub.value);
+  }
   if (sets.length === 0) return invalid();
 
   const res = await c.env.DB.prepare(`UPDATE monthly_payments SET ${sets.join(", ")} WHERE id = ? AND user_id = ?`)
@@ -838,8 +920,9 @@ const INCOME_FIELDS: Record<string, (v: unknown) => IncomeValue | undefined> = {
   category_id: (v) => (v === null || Number.isInteger(v) ? (v as number | null) : undefined),
   start_date: (v) => (v === null || isDate(v) ? (v as string | null) : undefined),
   account_id: (v) => (v === null || Number.isInteger(v) ? (v as number | null) : undefined),
+  subcategory_id: (v) => (v === null || Number.isInteger(v) ? (v as number | null) : undefined),
 };
-const OPTIONAL_INCOME_FIELDS = new Set(["category_id", "start_date", "account_id"]);
+const OPTIONAL_INCOME_FIELDS = new Set(["category_id", "subcategory_id", "start_date", "account_id"]);
 
 // Returns the validated fields, or null if invalid. With requireAll=false only the sent fields are checked.
 function parseIncome(b: any, requireAll: boolean): Record<string, IncomeValue> | null {
@@ -860,9 +943,10 @@ function parseIncome(b: any, requireAll: boolean): Record<string, IncomeValue> |
 app.get("/api/income-sources", async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT s.id, s.who, s.where_from, s.frequency, s.amount_cents, s.start_date, s.category_id,
-            c.name AS category, s.account_id, a.name AS account
+            c.name AS category, s.subcategory_id, sc.name AS subcategory, s.account_id, a.name AS account
      FROM income_sources s
        LEFT JOIN categories c ON c.id = s.category_id
+       LEFT JOIN subcategories sc ON sc.id = s.subcategory_id
        LEFT JOIN bank_accounts a ON a.id = s.account_id
      WHERE s.user_id = ?
      ORDER BY s.who, s.where_from, s.id`
@@ -883,20 +967,28 @@ app.post("/api/income-sources", async (c) => {
   if (accountId !== null && !(await accountExists(c.env.DB, accountId, c.get("userId")))) {
     return c.json({ error: "Unknown account" }, 400);
   }
+  const subcategoryId = await newSubcategory(c.env.DB, c.get("userId"), f.subcategory_id, categoryId);
+  if (subcategoryId === undefined) return c.json({ error: "Unknown subcategory" }, 400);
   const row = await c.env.DB.prepare(
-    `INSERT INTO income_sources (user_id, who, where_from, frequency, amount_cents, category_id, start_date, account_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-     RETURNING id, who, where_from, frequency, amount_cents, category_id, start_date, account_id`
+    `INSERT INTO income_sources (user_id, who, where_from, frequency, amount_cents, category_id, subcategory_id, start_date, account_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+     RETURNING id, who, where_from, frequency, amount_cents, category_id, subcategory_id, start_date, account_id`
   )
-    .bind(c.get("userId"), f.who, f.where_from, f.frequency, f.amount_cents, categoryId, f.start_date ?? null, accountId)
+    .bind(c.get("userId"), f.who, f.where_from, f.frequency, f.amount_cents, categoryId, subcategoryId, f.start_date ?? null, accountId)
     .first();
   return c.json(row, 201);
 });
 
 // Partial update: send only the fields to change.
 app.patch("/api/income-sources/:id", async (c) => {
-  const f = parseIncome(await c.req.json().catch(() => null), false);
+  const raw = await c.req.json().catch(() => null);
+  const f = parseIncome(raw, false);
   if (!f) return c.json({ error: "Invalid income source" }, 400);
+  // The subcategory is resolved against the category it will end up with.
+  delete f.subcategory_id;
+  const sub = await updatedSubcategory(c.env.DB, c.get("userId"), "income_sources", Number(c.req.param("id")), raw);
+  if ("error" in sub) return c.json({ error: sub.error }, 400);
+  if ("value" in sub) f.subcategory_id = sub.value;
   if (f.category_id != null && !(await categoryExists(c.env.DB, f.category_id as number, c.get("userId")))) {
     return c.json({ error: "Unknown category" }, 400);
   }

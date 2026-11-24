@@ -3,6 +3,7 @@ import { Dialog } from "./Dialog";
 import type { ForecastItem } from "./forecast";
 import { monthLabel } from "./tableStyles";
 import { isTransfer } from "./transfer";
+import { SubcategorySelect, type Subcategory } from "./SubcategorySelect";
 import { keyOf, lastDayOf, firstDayOf, type Unit } from "./period";
 
 type Tx = {
@@ -12,6 +13,8 @@ type Tx = {
   description: string;
   category_id: number | null;
   category: string;
+  subcategory_id: number | null;
+  subcategory: string | null;
   account_id: number | null;
   account: string | null;
   suspicious: number;
@@ -41,6 +44,7 @@ type Line = {
   description: string;
   account: string | null;
   category: string;
+  subcategory: string | null;
   amount_cents: number;
   suspicious: boolean;
   tx: Tx | null;
@@ -51,6 +55,7 @@ type Draft = {
   description: string;
   account_id: number | null;
   category_id: number | null;
+  subcategory_id: number | null;
   amount: string;
 };
 
@@ -68,11 +73,13 @@ export function TransactionsDialog({
   detail,
   forecast,
   categories,
+  subcategories,
   accounts,
   title,
   onClose,
   onChanged,
 }: {
+  subcategories: Subcategory[];
   detail: Detail | null;
   /**
    * Set for future months: the forecast items to show together with any real transactions
@@ -146,6 +153,7 @@ export function TransactionsDialog({
       description: t.description,
       account_id: t.account_id,
       category_id: t.category_id,
+      subcategory_id: t.subcategory_id,
       amount: fmt(t.amount_cents),
     });
   };
@@ -170,6 +178,7 @@ export function TransactionsDialog({
     if (amount !== original.amount_cents) changes.amount_cents = amount;
     if (draft.description.trim() !== original.description) changes.description = draft.description.trim();
     if (draft.category_id !== original.category_id) changes.category_id = draft.category_id;
+    if (draft.subcategory_id !== original.subcategory_id) changes.subcategory_id = draft.subcategory_id;
     if (draft.account_id !== original.account_id) changes.account_id = draft.account_id;
     if (Object.keys(changes).length === 0) return cancelEdit();
 
@@ -237,6 +246,7 @@ export function TransactionsDialog({
     description: t.description,
     account: t.account,
     category: t.category,
+    subcategory: t.subcategory,
     amount_cents: t.amount_cents,
     suspicious: !!t.suspicious,
     tx: t,
@@ -247,6 +257,7 @@ export function TransactionsDialog({
     description: f.description,
     account: f.account,
     category: f.category,
+    subcategory: f.subcategory ?? null,
     amount_cents: f.amount_cents,
     suspicious: false,
     tx: null,
@@ -279,6 +290,7 @@ export function TransactionsDialog({
                 <th>Payee</th>
                 <th>Bank account</th>
                 <th>Category</th>
+                <th>Subcategory</th>
                 <th style={{ textAlign: "right" }}>Amount</th>
                 <th />
               </tr>
@@ -324,7 +336,7 @@ export function TransactionsDialog({
                         aria-label="Category"
                         value={draft.category_id ?? ""}
                         onChange={(e) =>
-                          setDraft({ ...draft, category_id: e.target.value ? Number(e.target.value) : null })
+                          setDraft({ ...draft, category_id: e.target.value ? Number(e.target.value) : null, subcategory_id: null })
                         }
                       >
                         <option value="">Uncategorized</option>
@@ -332,6 +344,14 @@ export function TransactionsDialog({
                           <option key={c.id} value={c.id}>{c.name}</option>
                         ))}
                       </select>
+                    </td>
+                    <td>
+                      <SubcategorySelect
+                        subcategories={subcategories}
+                        categoryId={draft.category_id}
+                        value={draft.subcategory_id}
+                        onChange={(id) => setDraft({ ...draft, subcategory_id: id })}
+                      />
                     </td>
                     <td style={{ textAlign: "right" }}>
                       <input
@@ -367,6 +387,7 @@ export function TransactionsDialog({
                     </td>
                     <td>{l.account ?? ""}</td>
                     <td>{l.category}</td>
+                    <td>{l.subcategory ?? ""}</td>
                     <td style={{ textAlign: "right", color: l.tx && l.amount_cents < 0 ? "#b00020" : undefined }}>
                       {fmt(l.amount_cents)}
                     </td>
@@ -390,7 +411,7 @@ export function TransactionsDialog({
             {forecast && (
               <tfoot>
                 <tr style={{ fontWeight: "bold" }}>
-                  <td colSpan={4} style={{ borderTop: "2px solid #333" }}>Total</td>
+                  <td colSpan={5} style={{ borderTop: "2px solid #333" }}>Total</td>
                   <td style={{ textAlign: "right", borderTop: "2px solid #333" }}>{fmt(total)}</td>
                   <td style={{ borderTop: "2px solid #333" }} />
                 </tr>

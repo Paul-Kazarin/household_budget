@@ -386,7 +386,14 @@ function ListEditor({
         <button onClick={onClose}>Close</button>
       </div>
       {config.subcategories && (
-        <SubcategoriesDialog category={subOf} onClose={() => setSubOf(null)} onChanged={load} />
+        <SubcategoriesDialog
+          category={subOf}
+          onClose={() => setSubOf(null)}
+          onChanged={() => {
+            load();
+            onChanged();
+          }}
+        />
       )}
     </>
   );

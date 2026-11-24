@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { SubcategorySelect, type Subcategory } from "./SubcategorySelect";
 import { Dialog } from "./Dialog";
 import { AccountSelect, type Account } from "./AccountSelect";
 import { parseBankCsv, type ImportRow } from "./csv";
@@ -173,11 +174,13 @@ export function ReviewDialog({
   warnings,
   rows,
   categories,
+  subcategories,
   onChange,
   onCategoriesChanged,
   onClose,
   onImported,
 }: {
+  subcategories: Subcategory[];
   open: boolean;
   warnings: string[];
   rows: ImportRow[];
@@ -200,12 +203,22 @@ export function ReviewDialog({
     onChange(
       rows.map((r) =>
         r.key === row.key || (applyToSamePayee && payeeKey(r.description) === key)
-          ? { ...r, category_id }
+          ? { ...r, category_id, subcategory_id: null }
           : r
       )
     );
   };
 
+  const setSubcategory = (row: ImportRow, subcategory_id: number | null) => {
+    const key = payeeKey(row.description);
+    onChange(
+      rows.map((r) =>
+        r.key === row.key || (applyToSamePayee && payeeKey(r.description) === key && r.category_id === row.category_id)
+          ? { ...r, subcategory_id }
+          : r
+      )
+    );
+  };
   const addCategory = async () => {
     const name = newCategory.trim();
     if (!name) return;
@@ -235,6 +248,7 @@ export function ReviewDialog({
             description: r.description,
             reference: r.reference,
             category_id: r.category_id,
+            subcategory_id: r.subcategory_id ?? null,
             suspicious: r.suspicious,
             account_id: r.account_id,
           })),
@@ -282,7 +296,7 @@ export function ReviewDialog({
           checked={applyToSamePayee}
           onChange={(e) => setApplyToSamePayee(e.target.checked)}
         />{" "}
-        Apply a category to all rows with the same payee
+        Apply a category or subcategory to all rows with the same payee
       </label>
       <div style={{ maxHeight: "55vh", overflow: "auto" }}>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
@@ -293,6 +307,7 @@ export function ReviewDialog({
               <th>Bank account</th>
               <th style={{ textAlign: "right" }}>Amount</th>
               <th>Category</th>
+              <th>Subcategory</th>
               <th>Suspicious</th>
             </tr>
           </thead>
@@ -314,6 +329,14 @@ export function ReviewDialog({
                       <option key={c.id} value={c.id}>{c.name}</option>
                     ))}
                   </select>
+                </td>
+                <td>
+                  <SubcategorySelect
+                    subcategories={subcategories}
+                    categoryId={r.category_id}
+                    value={r.subcategory_id ?? null}
+                    onChange={(id) => setSubcategory(r, id)}
+                  />
                 </td>
                 <td style={{ textAlign: "center" }}>
                   <input
