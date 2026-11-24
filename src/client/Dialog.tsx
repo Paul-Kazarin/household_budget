@@ -29,7 +29,9 @@ export function Dialog({
       ref={ref}
       // The browser also fires "close" when we close the dialog from code (open=false).
       // Only treat it as a user cancel (Esc) while the parent still wants it open.
-      onClose={() => {
+      // React also bubbles a nested dialog's close event up to this one, so ignore events from other dialogs.
+      onClose={(e) => {
+        if (e.target !== e.currentTarget) return;
         if (openRef.current) onClose();
       }}
       style={{ width, maxWidth: "95vw", border: "1px solid #999", borderRadius: 8, padding: 16 }}

@@ -102,7 +102,8 @@ app.get("/api/categories", async (c) => {
     `SELECT c.id, c.name,
             (SELECT COUNT(*) FROM transactions t WHERE t.category_id = c.id)
           + (SELECT COUNT(*) FROM monthly_payments p WHERE p.category_id = c.id)
-          + (SELECT COUNT(*) FROM income_sources s WHERE s.category_id = c.id) AS uses
+          + (SELECT COUNT(*) FROM income_sources s WHERE s.category_id = c.id) AS uses,
+            (SELECT COUNT(*) FROM subcategories sc WHERE sc.category_id = c.id) AS subcategories
      FROM categories c WHERE c.user_id = ? ORDER BY c.name`
   )
     .bind(c.get("userId"))
@@ -151,6 +152,59 @@ app.delete("/api/categories/:id", async (c) => {
   return c.body(null, 204);
 });
 
+// Subcategories: names listed under a category. They belong to the signed-in user through their category.
+const subcategoryName = (v: unknown) => (typeof v === "string" && v.trim() && v.trim().length <= 100 ? v.trim() : null);
+app.get("/api/categories/:id/subcategories", async (c) => {
+  const categoryId = Number(c.req.param("id"));
+  if (!Number.isInteger(categoryId) || !(await categoryExists(c.env.DB, categoryId, c.get("userId")))) {
+    return c.json({ error: "Not found" }, 404);
+  }
+  const { results } = await c.env.DB.prepare(
+    "SELECT id, category_id, name FROM subcategories WHERE category_id = ? AND user_id = ? ORDER BY name"
+  )
+    .bind(categoryId, c.get("userId"))
+    .all();
+  return c.json(results);
+});
+app.post("/api/categories/:id/subcategories", async (c) => {
+  const categoryId = Number(c.req.param("id"));
+  if (!Number.isInteger(categoryId) || !(await categoryExists(c.env.DB, categoryId, c.get("userId")))) {
+    return c.json({ error: "Not found" }, 404);
+  }
+  const body = await c.req.json().catch(() => null);
+  const name = subcategoryName(body?.name);
+  if (!name) return c.json({ error: "Invalid name" }, 400);
+  try {
+    const row = await c.env.DB.prepare(
+      "INSERT INTO subcategories (user_id, category_id, name) VALUES (?, ?, ?) RETURNING id, category_id, name"
+    )
+      .bind(c.get("userId"), categoryId, name)
+      .first();
+    return c.json(row, 201);
+  } catch {
+    return c.json({ error: "Subcategory already exists" }, 409);
+  }
+});
+app.patch("/api/subcategories/:id", async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const name = subcategoryName(body?.name);
+  if (!name) return c.json({ error: "Invalid name" }, 400);
+  try {
+    const res = await c.env.DB.prepare("UPDATE subcategories SET name = ? WHERE id = ? AND user_id = ?")
+      .bind(name, Number(c.req.param("id")), c.get("userId"))
+      .run();
+    if (!res.meta.changes) return c.json({ error: "Not found" }, 404);
+    return c.body(null, 204);
+  } catch {
+    return c.json({ error: "Subcategory already exists" }, 409);
+  }
+});
+app.delete("/api/subcategories/:id", async (c) => {
+  await c.env.DB.prepare("DELETE FROM subcategories WHERE id = ? AND user_id = ?")
+    .bind(Number(c.req.param("id")), c.get("userId"))
+    .run();
+  return c.body(null, 204);
+});
 // Forecast overrides: your own forecast for one category in one month. The page uses them for the
 // current month, where "forecasted" is the forecast minus what is already real.
 const isMonth = (v: unknown): v is string => typeof v === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(v);

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Dialog } from "./Dialog";
+import { SubcategoriesDialog } from "./SubcategoriesDialog";
 import { fmt } from "./tableStyles";
 
 type AccountType = "debit" | "credit";
@@ -8,7 +9,14 @@ const ACCOUNT_TYPES: { value: AccountType; label: string }[] = [
   { value: "credit", label: "Credit" },
 ];
 
-type Row = { id: number; name: string; uses: number; initial_balance_cents?: number; type?: AccountType };
+type Row = {
+  id: number;
+  name: string;
+  uses: number;
+  subcategories?: number;
+  initial_balance_cents?: number;
+  type?: AccountType;
+};
 
 // "12.50" -> 1250. Blank counts as 0. Null when it is not a usable number.
 function toCents(text: string): number | null {
@@ -30,21 +38,24 @@ export type ListConfig = {
   balanceField: boolean;
   /** Shows and edits the "Type" (debit or credit) of each row (bank accounts). */
   typeField: boolean;
-  deleteWarning: (r: { name: string; uses: number }) => string;
+  /** Clicking a row opens its subcategories (categories); renaming then has its own button. */
+  subcategories?: boolean;
+  deleteWarning: (r: { name: string; uses: number; subcategories?: number }) => string;
 };
 
 export const CATEGORIES: ListConfig = {
   title: "Edit categories",
   endpoint: "/api/categories",
   singular: "category",
-  hint: "Click a category to rename it. Enter saves, Esc cancels. Deleting a category keeps its items and makes them Uncategorized.",
+  hint: "Click a category to add, rename or delete its subcategories. Use Rename to rename the category (Enter saves, Esc cancels). Deleting a category keeps its items and makes them Uncategorized.",
   blockDeleteWhenUsed: false,
   balanceField: false,
   typeField: false,
+  subcategories: true,
   deleteWarning: (r) =>
-    r.uses > 0
+    (r.uses > 0
       ? `${r.uses} transaction, payment or income item(s) use it and will become Uncategorized.`
-      : "Nothing uses it.",
+      : "Nothing uses it.") + (r.subcategories ? ` Its ${r.subcategories} subcategory(ies) will be deleted.` : ""),
 };
 
 export const BANK_ACCOUNTS: ListConfig = {
@@ -99,6 +110,7 @@ function ListEditor({
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState("");
   const [draftBalance, setDraftBalance] = useState("");
+  const [subOf, setSubOf] = useState<Row | null>(null);
 
   const load = useCallback(async () => {
     const res = await fetch(endpoint);
@@ -253,6 +265,7 @@ function ListEditor({
                 <th>Name</th>
                 {config.typeField && <th>Type</th>}
                 {config.balanceField && <th style={{ textAlign: "right" }}>Initial balance</th>}
+                {config.subcategories && <th style={{ textAlign: "right" }}>Subcategories</th>}
                 <th style={{ textAlign: "right" }}>Used by</th>
                 <th />
               </tr>
@@ -296,6 +309,7 @@ function ListEditor({
                         />
                       </td>
                     )}
+                    {config.subcategories && <td style={{ textAlign: "right" }}>{r.subcategories ?? 0}</td>}
                     <td style={{ textAlign: "right" }}>{r.uses}</td>
                     <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
                       <button onClick={saveEdit}>Save</button> <button onClick={cancelEdit}>Cancel</button>
@@ -304,14 +318,19 @@ function ListEditor({
                 ) : (
                   <tr
                     key={r.id}
-                    title={editingId === null ? `Click to rename` : undefined}
+                    title={editingId === null ? (config.subcategories ? "Click to edit its subcategories" : "Click to rename") : undefined}
                     tabIndex={0}
                     style={{ cursor: editingId === null ? "pointer" : "default" }}
                     onClick={() => {
-                      if (editingId === null) startEdit(r);
+                      if (editingId !== null) return;
+                      if (config.subcategories) setSubOf(r);
+                      else startEdit(r);
                     }}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter" && e.target === e.currentTarget && editingId === null) startEdit(r);
+                      if (e.key === "Enter" && e.target === e.currentTarget && editingId === null) {
+                        if (config.subcategories) setSubOf(r);
+                        else startEdit(r);
+                      }
                     }}
                   >
                     <td style={{ padding: "4px 0" }}>{r.name}</td>
@@ -323,8 +342,22 @@ function ListEditor({
                         {fmt(r.initial_balance_cents ?? 0)}
                       </td>
                     )}
+                    {config.subcategories && <td style={{ textAlign: "right", color: "#555" }}>{r.subcategories ?? 0}</td>}
                     <td style={{ textAlign: "right", color: "#555" }}>{r.uses}</td>
-                    <td style={{ textAlign: "right" }}>
+                    <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                      {config.subcategories && (
+                        <>
+                          <button
+                            aria-label={`Rename ${r.name}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              startEdit(r);
+                            }}
+                          >
+                            Rename
+                          </button>{" "}
+                        </>
+                      )}
                       <button
                         aria-label={`Delete ${r.name}`}
                         disabled={config.blockDeleteWhenUsed && r.uses > 0}
@@ -352,6 +385,9 @@ function ListEditor({
       <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
         <button onClick={onClose}>Close</button>
       </div>
+      {config.subcategories && (
+        <SubcategoriesDialog category={subOf} onClose={() => setSubOf(null)} onChanged={load} />
+      )}
     </>
   );
 }

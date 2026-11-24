@@ -38,7 +38,7 @@ Response `200`:
 
 ## Categories
 
-Category object: `{ "id": number, "name": string }`. `GET` also returns `uses`.
+Category object: `{ "id": number, "name": string }`. `GET` also returns `uses` and `subcategories` (how many subcategories it has).
 
 "Uncategorized" is the label for items without a category, so it cannot be used as a category name (case-insensitive).
 
@@ -73,6 +73,14 @@ Responses: `204`, `400` for an invalid or reserved name, `404` if the id does no
 Deletes a category. Transactions, monthly payments and income sources that used it keep existing, and their `category_id` becomes `null` (shown as Uncategorized).
 
 Response: `204` with no body. Returns `204` even if the id does not exist.
+
+### Subcategories
+Subcategory object: `{ "id": number, "category_id": number, "name": string }`. `name` is trimmed, 1 to 100 characters, and unique within its category. A category you do not own is treated as not found.
+
+- `GET /api/categories/:id/subcategories`: the category's subcategories sorted by name. `404` if the category does not exist.
+- `POST /api/categories/:id/subcategories`: request `{ "name": "Fruit" }`. `201` with the subcategory, `400` for an invalid name, `404` for an unknown category, `409` `{ "error": "Subcategory already exists" }`.
+- `PATCH /api/subcategories/:id`: request `{ "name": "Fresh fruit" }`. `204`, `400`, `404`, or `409` if the category already has that name.
+- `DELETE /api/subcategories/:id`: `204`, also when it does not exist. Deleting a category deletes its subcategories.
 
 ## Bank accounts
 
