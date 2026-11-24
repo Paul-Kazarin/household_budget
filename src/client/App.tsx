@@ -22,7 +22,7 @@ import { TransactionsDialog, type Detail, type Kind } from "./TransactionsDialog
 import { SummaryTable, monthLabel, type SummaryRow } from "./SummaryTable";
 import { CashflowTable } from "./CashflowTable";
 import { CashChart } from "./CashChart";
-import { BankAccountsTable, type AccountBalance } from "./BankAccountsTable";
+import { BankAccountsTable, LAST_TRANSACTIONS, type AccountBalance } from "./BankAccountsTable";
 import { BANK_ACCOUNTS, CATEGORIES, EditListDialog } from "./EditListDialog";
 import { runningCash } from "./cashflow";
 import { isTransfer } from "./transfer";
@@ -365,7 +365,7 @@ export function App() {
     : null;
   // Forecast items behind the clicked cell when it has any (real ones are loaded by the dialog).
   const forecastDetail = (() => {
-    if (!detail) return null;
+    if (!detail || detail.accountId !== undefined) return null;
     const match = (i: { kind: Kind; category: string }) =>
       i.kind === detail.kind && (detail.category === null || i.category === detail.category);
     if (unit === "month") {
@@ -378,7 +378,9 @@ export function App() {
     const items = planned.filter((i) => match(i) && i.date >= from && i.date <= to);
     return projectedMonths.has(detail.month) || items.length > 0 ? items : null;
   })();
-  const detailTitle = detail
+  const detailTitle = detail?.accountId !== undefined
+    ? `${accounts.find((a) => a.id === detail.accountId)?.name ?? "Account"} · last ${detail.limit} transactions`
+    : detail
     ? `${projectedMonths.has(detail.month) ? "Forecast · " : ""}${detail.kind === "expense" ? "Expenses" : "Income"} · ${detail.category ?? "All categories"} · ${monthLabel(detail.month, unit)}`
     : "";
   const select = (kind: Kind) => (category: string | null, month: string) =>
@@ -525,7 +527,14 @@ export function App() {
         unit={unit}
       />
       <CashChart months={months} cash={flowCash ?? cash} accountName={flowAccount?.name ?? "All accounts"} currentMonth={currentKey} unit={unit} />
-      <BankAccountsTable balances={balances} from={balanceWindow().from} to={balanceWindow().to} />
+      <BankAccountsTable
+        balances={balances}
+        from={balanceWindow().from}
+        to={balanceWindow().to}
+        onSelect={(a) =>
+          setDetail({ category: null, month: "", kind: null, accountId: a.id, to: balanceWindow().to, limit: LAST_TRANSACTIONS })
+        }
+      />
 
       </div>
       <div style={panelStyle}>

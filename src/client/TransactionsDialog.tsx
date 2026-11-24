@@ -19,7 +19,19 @@ type Tx = {
 
 export type Kind = "expense" | "income";
 /** `month` is the period's key: YYYY-MM, a day, or a week's Monday, depending on `unit` (months when omitted). */
-export type Detail = { category: string | null; month: string; kind: Kind; unit?: Unit };
+export type Detail = {
+  category: string | null;
+  month: string;
+  kind: Kind | null;
+  unit?: Unit;
+  /**
+   * Set for the Bank accounts table: list this account's newest `limit` transactions dated through `to`
+   * (all kinds and categories) instead of a table cell's transactions. They are editable like any other.
+   */
+  accountId?: number;
+  to?: string;
+  limit?: number;
+};
 type Named = { id: number; name: string };
 
 // One line of the list: a real transaction (editable, can be deleted) or a forecast item (read-only).
@@ -82,17 +94,29 @@ export function TransactionsDialog({
   const load = useCallback(async () => {
     if (!detail) return;
     const unit = detail.unit ?? "month";
-    const q = new URLSearchParams({ kind: detail.kind });
-    if (unit === "month") q.set("month", detail.month);
-    else {
-      q.set("from", firstDayOf(detail.month, unit));
-      q.set("to", lastDayOf(detail.month, unit));
+    const q = new URLSearchParams();
+    if (detail.accountId !== undefined) {
+      q.set("account_id", String(detail.accountId));
+      if (detail.to) q.set("to", detail.to);
+      if (detail.limit) q.set("limit", String(detail.limit));
+    } else {
+      if (detail.kind) q.set("kind", detail.kind);
+      if (unit === "month") q.set("month", detail.month);
+      else {
+        q.set("from", firstDayOf(detail.month, unit));
+        q.set("to", lastDayOf(detail.month, unit));
+      }
+      if (detail.category) q.set("category", detail.category);
     }
-    if (detail.category) q.set("category", detail.category);
     const res = await fetch(`/api/transactions?${q}`);
-    if (!res.ok) return setError("Failed to load transactions");
+    if (!res.ok) {
+      setError("Failed to load transactions");
+      return null;
+    }
     setError("");
-    setTxs(await res.json());
+    const list: Tx[] = await res.json();
+    setTxs(list);
+    return list;
   }, [detail]);
 
   useEffect(() => {
@@ -163,9 +187,22 @@ export function TransactionsDialog({
     const newCategory = categories.find((c) => c.id === draft.category_id)?.name ?? "Uncategorized";
     const newKind: Kind = amount < 0 ? "expense" : "income";
     const stays =
-      keyOf(draft.date, detail.unit ?? "month") === detail.month &&
-      newKind === detail.kind &&
-      (detail.category === null || detail.category === newCategory);
+      detail.accountId !== undefined
+        ? null // decided after reloading: it may also drop out of the newest ones
+        : keyOf(draft.date, detail.unit ?? "month") === detail.month &&
+          newKind === detail.kind &&
+          (detail.category === null || detail.category === newCategory);
+    if (stays === null) {
+      cancelEdit();
+      const list = await load();
+      setNotice(
+        list && !list.some((t) => t.id === original.id)
+          ? "Saved. It is no longer listed here (another account, dated after today, or not among the newest)."
+          : ""
+      );
+      onChanged();
+      return;
+    }
     setNotice(
       stays
         ? ""
@@ -193,7 +230,7 @@ export function TransactionsDialog({
   };
 
   // The Expenses and Income totals leave out Transfers, so the list behind a total does too.
-  const hide = (category: string) => detail?.category === null && isTransfer(category);
+  const hide = (category: string) => detail?.accountId === undefined && detail?.category === null && isTransfer(category);
   const actual: Line[] = (txs ?? []).filter((t) => !hide(t.category)).map((t) => ({
     key: `tx-${t.id}`,
     date: t.date,
