@@ -256,20 +256,19 @@ export function App() {
     }
     return byCategory;
   };
-  // The Expenses table leaves out the Transfer category (money moving between your own accounts). Cash and
-  // balances still count it, because it does move money between accounts.
-  const withoutTransfers = (m: Map<string, number>, kind: "expense" | "income") =>
-    kind === "income" ? m : new Map([...m].filter(([category]) => !isTransfer(category)));
+  // The Expenses and Income tables leave out the Transfer category (money moving between your own accounts).
+  // Cash and balances still count it, because it does move money between accounts.
+  const withoutTransfers = (m: Map<string, number>) => new Map([...m].filter(([category]) => !isTransfer(category)));
   // With the user's own adjustments applied.
   // Current month's "Real + forecasted" for one table (same sum the table shows).
   const expectedOf = (kind: "expense" | "income") => {
     const reals = new Map<string, number>();
     for (const r of allRows) {
-      if (r.kind === kind && r.month === currentMonth && !(kind === "expense" && isTransfer(r.category)))
+      if (r.kind === kind && r.month === currentMonth && !isTransfer(r.category))
         reals.set(r.category, (reals.get(r.category) ?? 0) + r.total_cents);
     }
     const realTotal = [...reals.values()].reduce((sum, v) => sum + v, 0);
-    return monthExpectedTotal(forecastedTotal(withoutTransfers(currentForecastBy(kind), kind), reals, kind), realTotal).cents;
+    return monthExpectedTotal(forecastedTotal(withoutTransfers(currentForecastBy(kind)), reals, kind), realTotal).cents;
   };
   const currentForecastBy = (kind: "expense" | "income") =>
     applyForecastOverrides(
@@ -494,8 +493,8 @@ export function App() {
         projectedMonths={projectedMonths}
         currentMonth={currentKey}
         unit={unit}
-        currentForecast={unit === "month" ? withoutTransfers(currentForecastBy("expense"), "expense") : NO_FORECAST}
-        calculatedForecast={unit === "month" ? withoutTransfers(calculatedForecastBy("expense"), "expense") : NO_FORECAST}
+        currentForecast={unit === "month" ? withoutTransfers(currentForecastBy("expense")) : NO_FORECAST}
+        calculatedForecast={unit === "month" ? withoutTransfers(calculatedForecastBy("expense")) : NO_FORECAST}
         onEditForecast={editForecast("expense")}
         projectionSource="Monthly payments"
         onSelect={select("expense")}
@@ -503,13 +502,13 @@ export function App() {
       <SummaryTable
         title="Income"
         kind="income"
-        rows={allRows.filter((r) => r.kind === "income")}
+        rows={allRows.filter((r) => r.kind === "income" && !isTransfer(r.category))}
         months={months}
         projectedMonths={projectedMonths}
         currentMonth={currentKey}
         unit={unit}
-        currentForecast={unit === "month" ? currentForecastBy("income") : NO_FORECAST}
-        calculatedForecast={unit === "month" ? calculatedForecastBy("income") : NO_FORECAST}
+        currentForecast={unit === "month" ? withoutTransfers(currentForecastBy("income")) : NO_FORECAST}
+        calculatedForecast={unit === "month" ? withoutTransfers(calculatedForecastBy("income")) : NO_FORECAST}
         onEditForecast={editForecast("income")}
         projectionSource="the Income table (paydays from each starting date)"
         onSelect={select("income")}

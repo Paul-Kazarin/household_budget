@@ -1,4 +1,5 @@
 import { estimatedMonthlyTotalCents, monthlyEquivalentCents } from "./income";
+import { isTransfer } from "./transfer";
 import { CategorySelect } from "./CategorySelect";
 import { cardStyle } from "./cardStyle";
 import { AccountSelect, type Account } from "./AccountSelect";
@@ -323,7 +324,7 @@ export function IncomeSources({
               <tr style={{ fontWeight: "bold" }}>
                 <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={7}>Estimated monthly total</td>
                 <td style={{ ...tdNoWrap, textAlign: "right", borderTop: "2px solid #333" }}>
-                  {fmt(estimatedMonthlyTotalCents(sources))}
+                  {fmt(estimatedMonthlyTotalCents(sources.filter((s) => !isTransfer(s.category))))}
                 </td>
                 <td style={{ ...td, borderTop: "2px solid #333" }} />
               </tr>

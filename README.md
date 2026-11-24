@@ -77,7 +77,7 @@ The **Show by** box under "Number of months for forecast" switches the Expenses,
 
 ## Transfers
 
-Money moved between your own accounts is not spending. Anything in the **Transfer** category (one of the default categories) is left out of the **Expenses** table: its row, the Total, the "Real + forecasted" cell and the red-border comparison, and the list behind a Total. The Monthly payments **Total per month** also skips payments in that category. Balance and Account flow still count transfers, because they do move money between accounts. Income is not affected. Rename or delete the category and the exclusion stops. It is matched by the name "Transfer", ignoring case.
+Money moved between your own accounts is not spending or earnings. Anything in the **Transfer** category (one of the default categories) is left out of the **Expenses** and **Income** tables: its row, the Total, the "Real + forecasted" cell, the red-border comparison and the list behind a Total. The Monthly payments **Total per month** and the Income **Estimated monthly total** also skip rows in that category. Balance and Account flow still count transfers, because they do move money between accounts. Rename or delete the category and the exclusion stops. It is matched by the name "Transfer", ignoring case.
 
 ## Cashflow
 

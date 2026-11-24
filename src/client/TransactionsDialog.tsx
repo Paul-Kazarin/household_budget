@@ -192,8 +192,8 @@ export function TransactionsDialog({
     }
   };
 
-  // The Expenses table's totals leave out Transfers, so the list behind a total does too.
-  const hide = (category: string) => detail?.kind === "expense" && detail.category === null && isTransfer(category);
+  // The Expenses and Income totals leave out Transfers, so the list behind a total does too.
+  const hide = (category: string) => detail?.category === null && isTransfer(category);
   const actual: Line[] = (txs ?? []).filter((t) => !hide(t.category)).map((t) => ({
     key: `tx-${t.id}`,
     date: t.date,
