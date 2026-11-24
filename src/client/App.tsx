@@ -25,6 +25,7 @@ import { CashChart } from "./CashChart";
 import { BankAccountsTable, type AccountBalance } from "./BankAccountsTable";
 import { BANK_ACCOUNTS, CATEGORIES, EditListDialog } from "./EditListDialog";
 import { runningCash } from "./cashflow";
+import { isTransfer } from "./transfer";
 import {
   UNITS,
   MAX_FORECAST_DAYS,
@@ -255,15 +256,20 @@ export function App() {
     }
     return byCategory;
   };
+  // The Expenses table leaves out the Transfer category (money moving between your own accounts). Cash and
+  // balances still count it, because it does move money between accounts.
+  const withoutTransfers = (m: Map<string, number>, kind: "expense" | "income") =>
+    kind === "income" ? m : new Map([...m].filter(([category]) => !isTransfer(category)));
   // With the user's own adjustments applied.
   // Current month's "Real + forecasted" for one table (same sum the table shows).
   const expectedOf = (kind: "expense" | "income") => {
     const reals = new Map<string, number>();
     for (const r of allRows) {
-      if (r.kind === kind && r.month === currentMonth) reals.set(r.category, (reals.get(r.category) ?? 0) + r.total_cents);
+      if (r.kind === kind && r.month === currentMonth && !(kind === "expense" && isTransfer(r.category)))
+        reals.set(r.category, (reals.get(r.category) ?? 0) + r.total_cents);
     }
     const realTotal = [...reals.values()].reduce((sum, v) => sum + v, 0);
-    return monthExpectedTotal(forecastedTotal(currentForecastBy(kind), reals, kind), realTotal).cents;
+    return monthExpectedTotal(forecastedTotal(withoutTransfers(currentForecastBy(kind), kind), reals, kind), realTotal).cents;
   };
   const currentForecastBy = (kind: "expense" | "income") =>
     applyForecastOverrides(
@@ -483,13 +489,13 @@ export function App() {
         title="Expenses"
         expectedExceedsIncome={unit === "month" && expensesExceedIncome(expectedOf("expense"), expectedOf("income"))}
         kind="expense"
-        rows={allRows.filter((r) => r.kind === "expense")}
+        rows={allRows.filter((r) => r.kind === "expense" && !isTransfer(r.category))}
         months={months}
         projectedMonths={projectedMonths}
         currentMonth={currentKey}
         unit={unit}
-        currentForecast={unit === "month" ? currentForecastBy("expense") : NO_FORECAST}
-        calculatedForecast={unit === "month" ? calculatedForecastBy("expense") : NO_FORECAST}
+        currentForecast={unit === "month" ? withoutTransfers(currentForecastBy("expense"), "expense") : NO_FORECAST}
+        calculatedForecast={unit === "month" ? withoutTransfers(calculatedForecastBy("expense"), "expense") : NO_FORECAST}
         onEditForecast={editForecast("expense")}
         projectionSource="Monthly payments"
         onSelect={select("expense")}

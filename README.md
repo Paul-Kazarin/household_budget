@@ -75,6 +75,10 @@ The **Show by** box under "Number of months for forecast" switches the Expenses,
 - The current-month split (real / forecasted columns, adjusting forecasted values, the Real + forecasted row and the red border) is only in the Months view.
 - Click a cell to list that day's or week's transactions and forecast items.
 
+## Transfers
+
+Money moved between your own accounts is not spending. Anything in the **Transfer** category (one of the default categories) is left out of the **Expenses** table: its row, the Total, the "Real + forecasted" cell and the red-border comparison, and the list behind a Total. The Monthly payments **Total per month** also skips payments in that category. Balance and Account flow still count transfers, because they do move money between accounts. Income is not affected. Rename or delete the category and the exclusion stops. It is matched by the name "Transfer", ignoring case.
+
 ## Cashflow
 
 The Cashflow table under Income has two rows with the same month columns: **Balance** (all bank accounts) and, under it, **Account flow**: the same calculation for one bank account (its initial balance, its transactions, and the Monthly payments and Income assigned to it). Pick the account in the dropdown in the row's first cell. The last choice is remembered in this browser and used the next time; the first time it is Chase if you have an account with that name, otherwise your first account. Forecast adjustments are not applied to Account flow, because they are made for all accounts together. The rest of this section describes Balance; Account flow works the same way. It starts from the total of the bank accounts' **initial balances**, which is the cash at the start of the current month (the Bank accounts table uses the same starting point).

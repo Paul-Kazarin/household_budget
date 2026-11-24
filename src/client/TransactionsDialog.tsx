@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
 import { Dialog } from "./Dialog";
 import type { ForecastItem } from "./forecast";
 import { monthLabel } from "./tableStyles";
+import { isTransfer } from "./transfer";
 import { keyOf, lastDayOf, firstDayOf, type Unit } from "./period";
 
 type Tx = {
@@ -191,7 +192,9 @@ export function TransactionsDialog({
     }
   };
 
-  const actual: Line[] = (txs ?? []).map((t) => ({
+  // The Expenses table's totals leave out Transfers, so the list behind a total does too.
+  const hide = (category: string) => detail?.kind === "expense" && detail.category === null && isTransfer(category);
+  const actual: Line[] = (txs ?? []).filter((t) => !hide(t.category)).map((t) => ({
     key: `tx-${t.id}`,
     date: t.date,
     description: t.description,
@@ -201,7 +204,7 @@ export function TransactionsDialog({
     suspicious: !!t.suspicious,
     tx: t,
   }));
-  const planned: Line[] = (forecast ?? []).map((f, i) => ({
+  const planned: Line[] = (forecast ?? []).filter((f) => !hide(f.category)).map((f, i) => ({
     key: `fc-${f.date}-${f.description}-${i}`,
     date: f.date,
     description: f.description,

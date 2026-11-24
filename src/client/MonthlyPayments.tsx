@@ -4,6 +4,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
+import { isTransfer } from "./transfer";
 import { AccountSelect, type Account } from "./AccountSelect";
 import { dayTiming } from "./payments";
 import { CategorySelect } from "./CategorySelect";
@@ -174,7 +175,8 @@ export function MonthlyPayments({
   };
 
   const today = new Date();
-  const total = payments.reduce((sum, p) => sum + p.amount_cents, 0);
+  // Payments in the Transfer category move money between your own accounts, so they are not counted.
+  const total = payments.reduce((sum, p) => (isTransfer(p.category) ? sum : sum + p.amount_cents), 0);
 
   return (
     <section
