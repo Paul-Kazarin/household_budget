@@ -1,26 +1,29 @@
 import { cardStyle } from "./cardStyle";
 import { PROJECTED_LABEL, fmt, td, th } from "./tableStyles";
-
 export type AccountBalance = {
   id: number;
   name: string;
+  /** Name of the account's type (Checking, Saving, ...), null when it has none. */
+  type: string | null;
   initial_balance_cents: number;
   balance_cents: number;
 };
-
 export const LAST_TRANSACTIONS = 10;
-export function BankAccountsTable({
+/**
+ * Accounts whose type is one of these go to the "Savings" table on the right. Every other account (checking,
+ * credit, HELOC principal, rewards, cash, and any type you add later or none) goes to "Cash accounts".
+ */
+export const SAVINGS_TYPES = ["cryptocurrency", "retirement", "saving", "stock"];
+export const isSavingsAccount = (b: { type: string | null }) => SAVINGS_TYPES.includes((b.type ?? "").trim().toLowerCase());
+function BalancesCard({
+  title,
+  empty,
   balances,
-  from,
-  to,
   onSelect,
 }: {
+  title: string;
+  empty: string;
   balances: AccountBalance[];
-  /** First day (YYYY-MM-DD) whose real transactions are added to the initial balance. */
-  from: string;
-  /** Last day (YYYY-MM-DD): today. */
-  to: string;
-  /** Opens the account's newest transactions (editable). */
   onSelect: (account: AccountBalance) => void;
 }) {
   const total = balances.reduce((sum, b) => sum + b.balance_cents, 0);
@@ -28,24 +31,23 @@ export function BankAccountsTable({
     ...td("right", cents),
     ...(bold ? { fontWeight: "bold" as const, borderTop: "2px solid #333" } : {}),
   });
-
   return (
-    <section aria-label="Bank accounts" style={cardStyle}>
-      <h2 style={{ marginTop: 0 }}>Bank accounts</h2>
+    <section aria-label={title} style={{ ...cardStyle, minWidth: 0 }}>
+      <h2 style={{ marginTop: 0 }}>{title}</h2>
       {balances.length === 0 ? (
-        <p>No bank accounts yet. Add one with "Edit bank accounts".</p>
+        <p>{empty}</p>
       ) : (
-        <table style={{ borderCollapse: "collapse" }}>
+        <table style={{ borderCollapse: "collapse", width: "100%" }}>
           <thead>
             <tr>
-              <th style={{ ...th("left"), paddingRight: 32 }}>Bank account</th>
-              <th style={th("right")}>Current balance</th>
+              <th style={th("left")}>Bank account</th>
+              <th style={{ ...th("right"), whiteSpace: "normal" }}>Current balance</th>
             </tr>
           </thead>
           <tbody>
             {balances.map((b) => (
               <tr key={b.id}>
-                <td style={{ ...td("left"), paddingRight: 32 }}>{b.name}</td>
+                <td style={{ ...td("left"), whiteSpace: "normal" }} title={b.type ?? undefined}>{b.name}</td>
                 <td
                   style={cell(b.balance_cents)}
                   title={`Initial balance ${fmt(b.initial_balance_cents)} plus real transactions ${fmt(b.balance_cents - b.initial_balance_cents)}`}
@@ -63,17 +65,50 @@ export function BankAccountsTable({
           </tbody>
           <tfoot>
             <tr>
-              <td style={{ ...td("left"), paddingRight: 32, fontWeight: "bold", borderTop: "2px solid #333" }}>Total</td>
+              <td style={{ ...td("left"), fontWeight: "bold", borderTop: "2px solid #333" }}>Total</td>
               <td style={cell(total, true)}>{fmt(total)}</td>
             </tr>
           </tfoot>
         </table>
       )}
-      <p style={{ fontSize: 13, margin: "8px 0 0", color: PROJECTED_LABEL }}>
+    </section>
+  );
+}
+/** Two side-by-side tables: Cash accounts (left) and Savings (right), each with its own total. */
+export function BankAccountsTable({
+  balances,
+  from,
+  to,
+  onSelect,
+}: {
+  balances: AccountBalance[];
+  /** First day (YYYY-MM-DD) whose real transactions are added to the initial balance. */
+  from: string;
+  /** Last day (YYYY-MM-DD): today. */
+  to: string;
+  /** Opens the account's newest transactions (editable). */
+  onSelect: (account: AccountBalance) => void;
+}) {
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, alignItems: "start" }}>
+      <BalancesCard
+        title="Cash accounts"
+        empty='No cash accounts yet. Add one with "Edit bank accounts".'
+        balances={balances.filter((b) => !isSavingsAccount(b))}
+        onSelect={onSelect}
+      />
+      <BalancesCard
+        title="Savings"
+        empty="No savings accounts yet. Give an account the type Saving, Stock, Retirement or Cryptocurrency."
+        balances={balances.filter(isSavingsAccount)}
+        onSelect={onSelect}
+      />
+      <p style={{ gridColumn: "1 / -1", fontSize: 13, margin: 0, color: PROJECTED_LABEL }}>
         Current balance is the account's initial balance plus its real transactions dated from {from} through
         today ({to}). Earlier months and transactions dated after today are not counted. Change an initial
-        balance in "Edit bank accounts".
+        balance in "Edit bank accounts". Accounts of type Saving, Stock, Retirement and Cryptocurrency are listed
+        under Savings, all others under Cash accounts. Click a balance to see the last transactions.
       </p>
-    </section>
+    </div>
   );
 }

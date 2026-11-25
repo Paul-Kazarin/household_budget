@@ -121,7 +121,7 @@ If transactions, monthly payments or income sources still use the account, nothi
 ```
 
 ### `GET /api/balances`
-Returns each bank account's balance: its initial balance plus its transactions dated within an optional range. Accounts with no transactions in the range are included.
+Returns each bank account's balance (with its account type name in `type`, or `null`): its initial balance plus its transactions dated within an optional range. Accounts with no transactions in the range are included.
 
 Query parameters (both optional, `YYYY-MM-DD`, inclusive): `from` and `to`. Without them every transaction counts. A malformed date returns `400` `{ "error": "Invalid date" }`.
 
@@ -133,6 +133,7 @@ Response `200`:
   {
     "id": 1,
     "name": "Bank of America",
+    "type": "Checking",
     "initial_balance_cents": 100000,
     "transactions_cents": -10000,
     "balance_cents": 90000

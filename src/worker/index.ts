@@ -435,16 +435,17 @@ app.get("/api/balances", async (c) => {
     return c.json({ error: "Invalid date" }, 400);
   }
   const { results } = await c.env.DB.prepare(
-    `SELECT a.id, a.name, a.initial_balance_cents,
+    `SELECT a.id, a.name, ty.name AS type, a.initial_balance_cents,
             COALESCE(SUM(t.amount_cents), 0) AS transactions_cents,
             a.initial_balance_cents + COALESCE(SUM(t.amount_cents), 0) AS balance_cents
      FROM bank_accounts a
+       LEFT JOIN account_types ty ON ty.id = a.type_id
        LEFT JOIN transactions t
          ON t.account_id = a.id
         AND (?1 IS NULL OR t.date >= ?1)
         AND (?2 IS NULL OR t.date <= ?2)
      WHERE a.user_id = ?3
-     GROUP BY a.id, a.name, a.initial_balance_cents
+     GROUP BY a.id, a.name, ty.name, a.initial_balance_cents
      ORDER BY a.name`
   )
     .bind(from, to, c.get("userId"))

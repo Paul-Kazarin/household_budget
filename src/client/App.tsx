@@ -428,6 +428,14 @@ export function App() {
       </div>
       {notice && <p style={{ background: "#eef7ee", padding: 8, margin: 0 }}>{notice}</p>}
       {error && <p style={{ color: "crimson", margin: 0 }}>{error}</p>}
+      <BankAccountsTable
+        balances={balances}
+        from={balanceWindow().from}
+        to={balanceWindow().to}
+        onSelect={(a) =>
+          setDetail({ category: null, month: "", kind: null, accountId: a.id, to: balanceWindow().to, limit: LAST_TRANSACTIONS })
+        }
+      />
       <section aria-label="Add transactions" style={cardStyle}>
       <h2 style={{ marginTop: 0 }}>Add transactions</h2>
       <div style={{ marginBottom: 16 }}>
@@ -546,14 +554,6 @@ export function App() {
         unit={unit}
       />
       <CashChart months={months} cash={flowCash ?? cash} accountName={flowAccount?.name ?? "All accounts"} currentMonth={currentKey} unit={unit} />
-      <BankAccountsTable
-        balances={balances}
-        from={balanceWindow().from}
-        to={balanceWindow().to}
-        onSelect={(a) =>
-          setDetail({ category: null, month: "", kind: null, accountId: a.id, to: balanceWindow().to, limit: LAST_TRANSACTIONS })
-        }
-      />
 
       </div>
       <div style={panelStyle}>
