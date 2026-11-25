@@ -23,6 +23,7 @@ const jwksCache = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
 // is in it. Cloudflare Access decides who may sign in; every record belongs to one user and every query
 // below is limited to the signed-in user's records. Fails closed if not configured.
 const userIds = new Map<string, number>(); // email -> user id, per isolate (ids never change)
+const DEFAULT_ACCOUNT_TYPES = ["Debit", "Credit"];
 const DEFAULT_CATEGORIES = [
   "Groceries", "Dining", "Shopping", "Transport", "Health",
   "Entertainment", "Bills", "Income", "Transfer", "Other",
@@ -40,11 +41,14 @@ async function userIdFor(db: D1Database, email: string): Promise<number> {
       .bind(key)
       .first<{ id: number }>();
     id = created?.id ?? (await db.prepare("SELECT id FROM users WHERE email = ?").bind(key).first<{ id: number }>())!.id;
-    await db.batch(
-      DEFAULT_CATEGORIES.map((name) =>
+    await db.batch([
+      ...DEFAULT_CATEGORIES.map((name) =>
         db.prepare("INSERT OR IGNORE INTO categories (user_id, name) VALUES (?, ?)").bind(id, name)
-      )
-    );
+      ),
+      ...DEFAULT_ACCOUNT_TYPES.map((name) =>
+        db.prepare("INSERT OR IGNORE INTO account_types (user_id, name) VALUES (?, ?)").bind(id, name)
+      ),
+    ]);
   }
   userIds.set(key, id);
   return id;
@@ -265,26 +269,73 @@ app.delete("/api/forecast-overrides", async (c) => {
   return c.body(null, 204);
 });
 
-// Bank accounts
-app.get("/api/accounts", async (c) => {
-  // `uses` counts everything that points at the account, so the UI can show why it cannot be deleted.
+// Account types: the user's own list (Debit and Credit to start with) for the "Type" of a bank account.
+const typeName = (v: unknown) => (typeof v === "string" && v.trim() && v.trim().length <= 100 ? v.trim() : null);
+app.get("/api/account-types", async (c) => {
   const { results } = await c.env.DB.prepare(
-    `SELECT a.id, a.name, a.type, a.initial_balance_cents,
-            (SELECT COUNT(*) FROM transactions t WHERE t.account_id = a.id)
-          + (SELECT COUNT(*) FROM monthly_payments p WHERE p.account_id = a.id)
-          + (SELECT COUNT(*) FROM income_sources s WHERE s.account_id = a.id) AS uses
-     FROM bank_accounts a WHERE a.user_id = ? ORDER BY a.name`
+    `SELECT t.id, t.name, (SELECT COUNT(*) FROM bank_accounts a WHERE a.type_id = t.id) AS uses
+     FROM account_types t WHERE t.user_id = ? ORDER BY t.name`
   )
     .bind(c.get("userId"))
     .all();
   return c.json(results);
 });
-
+app.post("/api/account-types", async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const name = typeName(body?.name);
+  if (!name) return c.json({ error: "Invalid name" }, 400);
+  try {
+    const row = await c.env.DB.prepare("INSERT INTO account_types (user_id, name) VALUES (?, ?) RETURNING id, name")
+      .bind(c.get("userId"), name)
+      .first();
+    return c.json(row, 201);
+  } catch {
+    return c.json({ error: "Account type already exists" }, 409);
+  }
+});
+app.patch("/api/account-types/:id", async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const name = typeName(body?.name);
+  if (!name) return c.json({ error: "Invalid name" }, 400);
+  try {
+    const res = await c.env.DB.prepare("UPDATE account_types SET name = ? WHERE id = ? AND user_id = ?")
+      .bind(name, Number(c.req.param("id")), c.get("userId"))
+      .run();
+    if (!res.meta.changes) return c.json({ error: "Not found" }, 404);
+    return c.body(null, 204);
+  } catch {
+    return c.json({ error: "Account type already exists" }, 409);
+  }
+});
+// A type that bank accounts still use cannot be deleted.
+app.delete("/api/account-types/:id", async (c) => {
+  const id = Number(c.req.param("id"));
+  const used = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM bank_accounts WHERE type_id = ? AND user_id = ?")
+    .bind(id, c.get("userId"))
+    .first<{ n: number }>();
+  if (used && used.n > 0) return c.json({ error: "Account type is in use", uses: used.n }, 409);
+  await c.env.DB.prepare("DELETE FROM account_types WHERE id = ? AND user_id = ?").bind(id, c.get("userId")).run();
+  return c.body(null, 204);
+});
+const accountTypeExists = async (db: D1Database, userId: number, id: number) =>
+  (await db.prepare("SELECT 1 FROM account_types WHERE id = ? AND user_id = ?").bind(id, userId).first()) !== null;
+// Bank accounts
+app.get("/api/accounts", async (c) => {
+  // `uses` counts everything that points at the account, so the UI can show why it cannot be deleted.
+  const { results } = await c.env.DB.prepare(
+    `SELECT a.id, a.name, a.type_id, ty.name AS type, a.initial_balance_cents,
+            (SELECT COUNT(*) FROM transactions t WHERE t.account_id = a.id)
+          + (SELECT COUNT(*) FROM monthly_payments p WHERE p.account_id = a.id)
+          + (SELECT COUNT(*) FROM income_sources s WHERE s.account_id = a.id) AS uses
+     FROM bank_accounts a LEFT JOIN account_types ty ON ty.id = a.type_id
+     WHERE a.user_id = ? ORDER BY a.name`
+  )
+    .bind(c.get("userId"))
+    .all();
+  return c.json(results);
+});
 // Opening balance in cents. Optional; may be negative.
 const isCents = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v);
-const ACCOUNT_TYPES = ["debit", "credit"];
-const isAccountType = (v: unknown): v is string => typeof v === "string" && ACCOUNT_TYPES.includes(v);
-
 app.post("/api/accounts", async (c) => {
   const body = await c.req.json().catch(() => null);
   const name = typeof body?.name === "string" ? body.name.trim() : "";
@@ -292,21 +343,34 @@ app.post("/api/accounts", async (c) => {
   if (body.initial_balance_cents != null && !isCents(body.initial_balance_cents)) {
     return c.json({ error: "Invalid initial balance" }, 400);
   }
-  if (body.type != null && !isAccountType(body.type)) return c.json({ error: "Invalid type" }, 400);
+  let typeId: number | null;
+  if (body.type_id != null) {
+    if (!Number.isInteger(body.type_id) || !(await accountTypeExists(c.env.DB, c.get("userId"), body.type_id))) {
+      return c.json({ error: "Unknown account type" }, 400);
+    }
+    typeId = body.type_id;
+  } else {
+    // No type given: use "Debit" if the user still has it, otherwise their first type, otherwise none.
+    const dflt = await c.env.DB.prepare(
+      "SELECT id FROM account_types WHERE user_id = ? ORDER BY (lower(name) = 'debit') DESC, id LIMIT 1"
+    )
+      .bind(c.get("userId"))
+      .first<{ id: number }>();
+    typeId = dflt?.id ?? null;
+  }
   try {
     const row = await c.env.DB.prepare(
-      `INSERT INTO bank_accounts (user_id, name, initial_balance_cents, type) VALUES (?, ?, ?, ?)
-       RETURNING id, name, type, initial_balance_cents`
+      `INSERT INTO bank_accounts (user_id, name, initial_balance_cents, type_id) VALUES (?, ?, ?, ?)
+       RETURNING id, name, type_id, initial_balance_cents`
     )
-      .bind(c.get("userId"), name, body.initial_balance_cents ?? 0, body.type ?? "debit")
+      .bind(c.get("userId"), name, body.initial_balance_cents ?? 0, typeId)
       .first();
     return c.json(row, 201);
   } catch {
     return c.json({ error: "Bank account already exists" }, 409);
   }
 });
-
-// Send the fields to change: `name`, `initial_balance_cents` and/or `type`.
+// Send the fields to change: `name`, `initial_balance_cents` and/or `type_id`.
 app.patch("/api/accounts/:id", async (c) => {
   const body = await c.req.json().catch(() => null);
   if (!body || typeof body !== "object") return c.json({ error: "Invalid account" }, 400);
@@ -323,10 +387,15 @@ app.patch("/api/accounts/:id", async (c) => {
     sets.push("initial_balance_cents = ?");
     vals.push(body.initial_balance_cents);
   }
-  if ("type" in body) {
-    if (!isAccountType(body.type)) return c.json({ error: "Invalid type" }, 400);
-    sets.push("type = ?");
-    vals.push(body.type);
+  if ("type_id" in body) {
+    if (
+      body.type_id !== null &&
+      (!Number.isInteger(body.type_id) || !(await accountTypeExists(c.env.DB, c.get("userId"), body.type_id)))
+    ) {
+      return c.json({ error: "Unknown account type" }, 400);
+    }
+    sets.push("type_id = ?");
+    vals.push(body.type_id);
   }
   if (sets.length === 0) return c.json({ error: "Nothing to change" }, 400);
   try {
@@ -339,7 +408,6 @@ app.patch("/api/accounts/:id", async (c) => {
     return c.json({ error: "Bank account already exists" }, 409);
   }
 });
-
 // An account that transactions, monthly payments or income still use cannot be deleted: those
 // records need an account, and deleting it would orphan or destroy them.
 app.delete("/api/accounts/:id", async (c) => {

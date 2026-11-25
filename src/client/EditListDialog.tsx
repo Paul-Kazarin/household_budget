@@ -1,13 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Dialog } from "./Dialog";
 import { SubcategoriesDialog } from "./SubcategoriesDialog";
+import { AccountTypesDialog, type AccountType } from "./AccountTypesDialog";
 import { fmt } from "./tableStyles";
 
-type AccountType = "debit" | "credit";
-const ACCOUNT_TYPES: { value: AccountType; label: string }[] = [
-  { value: "debit", label: "Debit" },
-  { value: "credit", label: "Credit" },
-];
 
 type Row = {
   id: number;
@@ -15,7 +11,8 @@ type Row = {
   uses: number;
   subcategories?: number;
   initial_balance_cents?: number;
-  type?: AccountType;
+  type_id?: number | null;
+  type?: string | null;
 };
 
 // "12.50" -> 1250. Blank counts as 0. Null when it is not a usable number.
@@ -36,7 +33,7 @@ export type ListConfig = {
   blockDeleteWhenUsed: boolean;
   /** Shows and edits an "Initial balance" for each row (bank accounts). */
   balanceField: boolean;
-  /** Shows and edits the "Type" (debit or credit) of each row (bank accounts). */
+  /** Shows and edits the "Type" of each row (bank accounts), chosen from the user's own account types. */
   typeField: boolean;
   /** Clicking a row opens its subcategories (categories); renaming then has its own button. */
   subcategories?: boolean;
@@ -62,7 +59,7 @@ export const BANK_ACCOUNTS: ListConfig = {
   title: "Edit bank accounts",
   endpoint: "/api/accounts",
   singular: "bank account",
-  hint: "Click an account to change its name, type or initial balance. Enter saves, Esc cancels. An account that transactions, monthly payments or income use cannot be deleted.",
+  hint: "Click an account to change its name, type or initial balance. Enter saves, Esc cancels. An account that transactions, monthly payments or income use cannot be deleted. Use Account types to add, rename or delete the types.",
   blockDeleteWhenUsed: true,
   balanceField: true,
   typeField: true,
@@ -105,8 +102,10 @@ function ListEditor({
   const [error, setError] = useState("");
   const [newName, setNewName] = useState("");
   const [newBalance, setNewBalance] = useState("");
-  const [newType, setNewType] = useState<AccountType>("debit");
-  const [draftType, setDraftType] = useState<AccountType>("debit");
+  const [types, setTypes] = useState<AccountType[]>([]);
+  const [newType, setNewType] = useState<number | null>(null);
+  const [draftType, setDraftType] = useState<number | null>(null);
+  const [typesOpen, setTypesOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState("");
   const [draftBalance, setDraftBalance] = useState("");
@@ -121,6 +120,22 @@ function ListEditor({
   useEffect(() => {
     load();
   }, [load]);
+  // The account types to choose from (bank accounts). The new-account type defaults to Debit, else the first one.
+  const loadTypes = useCallback(async () => {
+    if (!config.typeField) return;
+    const res = await fetch("/api/account-types");
+    if (!res.ok) return;
+    const list: AccountType[] = await res.json();
+    setTypes(list);
+    setNewType((cur) =>
+      cur !== null && list.some((t) => t.id === cur)
+        ? cur
+        : (list.find((t) => t.name.toLowerCase() === "debit") ?? list[0])?.id ?? null
+    );
+  }, [config.typeField]);
+  useEffect(() => {
+    loadTypes();
+  }, [loadTypes]);
 
   const failure = async (res: Response, fallback: string) => {
     if (res.status === 409) return `That ${singular} already exists.`;
@@ -139,7 +154,7 @@ function ListEditor({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(
         config.balanceField
-          ? { name, initial_balance_cents: balance, ...(config.typeField ? { type: newType } : {}) }
+          ? { name, initial_balance_cents: balance, ...(config.typeField && newType !== null ? { type_id: newType } : {}) }
           : { name }
       ),
     });
@@ -147,7 +162,6 @@ function ListEditor({
     setError("");
     setNewName("");
     setNewBalance("");
-    setNewType("debit");
     await load();
     onChanged();
   };
@@ -156,7 +170,7 @@ function ListEditor({
     setEditingId(r.id);
     setDraft(r.name);
     setDraftBalance(fmt(r.initial_balance_cents ?? 0));
-    setDraftType(r.type ?? "debit");
+    setDraftType(r.type_id ?? null);
     setError("");
   };
 
@@ -171,14 +185,14 @@ function ListEditor({
     const name = draft.trim();
     if (!name) return setError(`Enter a ${singular} name.`);
     // Send only what changed.
-    const changes: { name?: string; initial_balance_cents?: number; type?: AccountType } = {};
+    const changes: { name?: string; initial_balance_cents?: number; type_id?: number | null } = {};
     if (name !== row.name) changes.name = name;
     if (config.balanceField) {
       const balance = toCents(draftBalance);
       if (balance === null) return setError("Enter a valid initial balance.");
       if (balance !== (row.initial_balance_cents ?? 0)) changes.initial_balance_cents = balance;
     }
-    if (config.typeField && draftType !== (row.type ?? "debit")) changes.type = draftType;
+    if (config.typeField && draftType !== (row.type_id ?? null)) changes.type_id = draftType;
     if (Object.keys(changes).length === 0) return cancelEdit();
     const res = await fetch(`${endpoint}/${row.id}`, {
       method: "PATCH",
@@ -231,11 +245,13 @@ function ListEditor({
         {config.typeField && (
           <select
             aria-label="Account type"
-            value={newType}
-            onChange={(e) => setNewType(e.target.value as AccountType)}
+            value={newType ?? ""}
+            disabled={types.length === 0}
+            onChange={(e) => setNewType(e.target.value ? Number(e.target.value) : null)}
           >
-            {ACCOUNT_TYPES.map((t) => (
-              <option key={t.value} value={t.value}>{t.label}</option>
+            {types.length === 0 && <option value="">No types yet</option>}
+            {types.map((t) => (
+              <option key={t.id} value={t.id}>{t.name}</option>
             ))}
           </select>
         )}
@@ -288,11 +304,12 @@ function ListEditor({
                       <td>
                         <select
                           aria-label="Account type"
-                          value={draftType}
-                          onChange={(e) => setDraftType(e.target.value as AccountType)}
+                          value={draftType ?? ""}
+                          onChange={(e) => setDraftType(e.target.value ? Number(e.target.value) : null)}
                         >
-                          {ACCOUNT_TYPES.map((t) => (
-                            <option key={t.value} value={t.value}>{t.label}</option>
+                          {draftType === null && <option value="">No type</option>}
+                          {types.map((t) => (
+                            <option key={t.id} value={t.id}>{t.name}</option>
                           ))}
                         </select>
                       </td>
@@ -335,7 +352,7 @@ function ListEditor({
                   >
                     <td style={{ padding: "4px 0" }}>{r.name}</td>
                     {config.typeField && (
-                      <td>{ACCOUNT_TYPES.find((t) => t.value === (r.type ?? "debit"))?.label}</td>
+                      <td>{r.type ?? ""}</td>
                     )}
                     {config.balanceField && (
                       <td style={{ textAlign: "right", color: (r.initial_balance_cents ?? 0) < 0 ? "#b00020" : undefined }}>
@@ -382,9 +399,21 @@ function ListEditor({
         </div>
       )}
       <p style={{ fontSize: 13, color: "#555", margin: "10px 0 0" }}>{config.hint}</p>
-      <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
+      <div style={{ display: "flex", justifyContent: config.typeField ? "space-between" : "flex-end", marginTop: 12 }}>
+        {config.typeField && <button onClick={() => setTypesOpen(true)}>Account types</button>}
         <button onClick={onClose}>Close</button>
       </div>
+      {config.typeField && (
+        <AccountTypesDialog
+          open={typesOpen}
+          onClose={() => setTypesOpen(false)}
+          onChanged={() => {
+            loadTypes();
+            load();
+            onChanged();
+          }}
+        />
+      )}
       {config.subcategories && (
         <SubcategoriesDialog
           category={subOf}
