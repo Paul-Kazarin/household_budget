@@ -389,7 +389,7 @@ export function App() {
     return projectedMonths.has(detail.month) || items.length > 0 ? items : null;
   })();
   const detailTitle = detail?.accountId !== undefined
-    ? `${accounts.find((a) => a.id === detail.accountId)?.name ?? "Account"} · last ${detail.limit} transactions`
+    ? (accounts.find((a) => a.id === detail.accountId)?.name ?? "Account")
     : detail
     ? `${projectedMonths.has(detail.month) ? "Forecast · " : ""}${detail.kind === "expense" ? "Expenses" : "Income"} · ${detail.category ?? "All categories"} · ${monthLabel(detail.month, unit)}`
     : "";

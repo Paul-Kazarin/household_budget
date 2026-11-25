@@ -97,6 +97,15 @@ export function TransactionsDialog({
   const [notice, setNotice] = useState("");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  // Bank accounts dialog only: a chosen period. Empty means the default, the newest transactions through today.
+  // It belongs to the `detail` it was chosen for, so opening another account always starts from the default.
+  const [range, setRange] = useState<{ for: Detail | null; from: string; to: string }>({ for: null, from: "", to: "" });
+  const rangeFrom = range.for === detail ? range.from : "";
+  const rangeTo = range.for === detail ? range.to : "";
+  const setRangeFrom = (from: string) => setRange({ for: detail, from, to: rangeTo });
+  const setRangeTo = (to: string) => setRange({ for: detail, from: rangeFrom, to });
+  const rangeActive = detail?.accountId !== undefined && (rangeFrom !== "" || rangeTo !== "");
+  const rangeBackwards = rangeFrom !== "" && rangeTo !== "" && rangeFrom > rangeTo;
 
   const load = useCallback(async () => {
     if (!detail) return;
@@ -104,8 +113,18 @@ export function TransactionsDialog({
     const q = new URLSearchParams();
     if (detail.accountId !== undefined) {
       q.set("account_id", String(detail.accountId));
-      if (detail.to) q.set("to", detail.to);
-      if (detail.limit) q.set("limit", String(detail.limit));
+      if (rangeFrom || rangeTo) {
+        // A chosen period: every transaction in it (the server returns at most 500).
+        if (rangeBackwards) {
+          setTxs([]);
+          return null;
+        }
+        if (rangeFrom) q.set("from", rangeFrom);
+        if (rangeTo) q.set("to", rangeTo);
+      } else {
+        if (detail.to) q.set("to", detail.to);
+        if (detail.limit) q.set("limit", String(detail.limit));
+      }
     } else {
       if (detail.kind) q.set("kind", detail.kind);
       if (unit === "month") q.set("month", detail.month);
@@ -124,7 +143,7 @@ export function TransactionsDialog({
     const list: Tx[] = await res.json();
     setTxs(list);
     return list;
-  }, [detail]);
+  }, [detail, rangeFrom, rangeTo, rangeBackwards]);
 
   useEffect(() => {
     setTxs(null);
@@ -206,7 +225,9 @@ export function TransactionsDialog({
       const list = await load();
       setNotice(
         list && !list.some((t) => t.id === original.id)
-          ? "Saved. It is no longer listed here (another account, dated after today, or not among the newest)."
+          ? rangeActive
+            ? "Saved. It is no longer listed here (another account or outside the chosen period)."
+            : "Saved. It is no longer listed here (another account, dated after today, or not among the newest)."
           : ""
       );
       onChanged();
@@ -268,7 +289,30 @@ export function TransactionsDialog({
   const hasReal = actual.length > 0;
 
   return (
-    <Dialog open={detail !== null} onClose={onClose} title={title} width={900}>
+    <Dialog
+      open={detail !== null}
+      onClose={onClose}
+      title={detail?.accountId !== undefined ? `${title} · ${rangeActive ? "transactions" : `last ${detail.limit} transactions`}` : title}
+      width={900}
+    >
+      {detail?.accountId !== undefined && (
+        <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", margin: "0 0 10px" }}>
+          <label>
+            From <input type="date" aria-label="From date" value={rangeFrom} max={rangeTo || undefined} onChange={(e) => setRangeFrom(e.target.value)} />
+          </label>
+          <label>
+            To <input type="date" aria-label="To date" value={rangeTo} min={rangeFrom || undefined} onChange={(e) => setRangeTo(e.target.value)} />
+          </label>
+          {rangeActive && (
+            <button
+              onClick={() => setRange({ for: detail, from: "", to: "" })}
+            >
+              Show last {detail.limit}
+            </button>
+          )}
+          {rangeBackwards && <span style={{ color: "crimson" }}>The start date is after the end date.</span>}
+        </div>
+      )}
       {error && <p style={{ color: "crimson", margin: "0 0 8px" }}>{error}</p>}
       {notice && <p style={{ background: "#eef7ee", padding: 8, margin: "0 0 8px" }}>{notice}</p>}
       {forecast && (
@@ -419,6 +463,12 @@ export function TransactionsDialog({
             )}
           </table>
         </div>
+      )}
+      {rangeActive && txs !== null && !rangeBackwards && (
+        <p style={{ fontSize: 13, color: "#555", margin: "8px 0 0" }}>
+          {txs.length} transaction{txs.length === 1 ? "" : "s"} in the chosen period, net {fmt(txs.reduce((sum, t) => sum + t.amount_cents, 0))}.
+          {txs.length >= 500 ? " Only the newest 500 are listed: narrow the period to see the rest." : ""}
+        </p>
       )}
       {hasReal && (
         <p style={{ fontSize: 13, color: "#555", margin: "8px 0 0" }}>
