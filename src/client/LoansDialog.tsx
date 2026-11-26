@@ -1,0 +1,293 @@
+import { useCallback, useEffect, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
+import { Dialog } from "./Dialog";
+import { bpToText, loanTotals, paidOffCents, paidOffPercent, rateToBp, type Loan } from "./loans";
+import { toCents } from "./money";
+import { fmt } from "./tableStyles";
+
+const th: CSSProperties = { textAlign: "left", padding: "6px 8px", borderBottom: "1px solid #999", whiteSpace: "nowrap", fontSize: 13 };
+const td: CSSProperties = { padding: "4px 8px", borderBottom: "1px solid #eee", verticalAlign: "middle" };
+const num: CSSProperties = { textAlign: "right", whiteSpace: "nowrap" };
+const pct = (n: number) => `${n.toFixed(2)}%`;
+const money = (cents: number) => (
+  <span style={{ color: cents < 0 ? "#b00020" : undefined }}>{fmt(cents)}</span>
+);
+
+type Draft = {
+  loan_type: string;
+  lender: string;
+  rate: string;
+  initial: string;
+  current: string;
+  start: string;
+  end: string;
+};
+const EMPTY: Draft = { loan_type: "", lender: "", rate: "", initial: "", current: "", start: "", end: "" };
+const toDraft = (l: Loan): Draft => ({
+  loan_type: l.loan_type,
+  lender: l.lender,
+  rate: bpToText(l.interest_rate_bp),
+  initial: fmt(l.initial_amount_cents),
+  current: fmt(l.current_balance_cents),
+  start: l.start_date,
+  end: l.end_date ?? "",
+});
+
+/** The user's loans: add, edit and delete them. Paid off and the totals are calculated. */
+export function LoansDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return (
+    <Dialog open={open} onClose={onClose} title="Loans info" width={1100}>
+      {open && <Editor onClose={onClose} />}
+    </Dialog>
+  );
+}
+
+// Rendered only while the dialog is open, so its state resets each time.
+function Editor({ onClose }: { onClose: () => void }) {
+  const [loans, setLoans] = useState<Loan[] | null>(null);
+  const [error, setError] = useState("");
+  const [draftNew, setDraftNew] = useState<Draft>(EMPTY);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [draft, setDraft] = useState<Draft>(EMPTY);
+
+  const load = useCallback(async () => {
+    const res = await fetch("/api/loans");
+    if (!res.ok) return setError("Failed to load the loans.");
+    setLoans(await res.json());
+  }, []);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // The request body for a draft, or a message saying what to fix.
+  const body = (d: Draft): { ok: true; json: Record<string, unknown> } | { ok: false; message: string } => {
+    const loan_type = d.loan_type.trim();
+    const lender = d.lender.trim();
+    const rate = rateToBp(d.rate);
+    const initial = toCents(d.initial);
+    const current = toCents(d.current);
+    if (!loan_type) return { ok: false, message: "Enter the type of loan." };
+    if (!lender) return { ok: false, message: "Enter the lender." };
+    if (rate === null) return { ok: false, message: "Enter an interest rate from 0 to 100." };
+    if (initial === null || initial <= 0) return { ok: false, message: "Enter an initial amount above zero." };
+    if (current === null || current < 0) return { ok: false, message: "Enter the current balance (zero or more)." };
+    if (!d.start) return { ok: false, message: "Choose the start date." };
+    if (d.end && d.end < d.start) return { ok: false, message: "The end date is before the start date." };
+    return {
+      ok: true,
+      json: {
+        loan_type,
+        lender,
+        interest_rate_bp: rate,
+        initial_amount_cents: initial,
+        current_balance_cents: current,
+        start_date: d.start,
+        end_date: d.end || null,
+      },
+    };
+  };
+  const failure = async (res: Response, fallback: string) => {
+    const b = (await res.json().catch(() => null)) as { error?: string } | null;
+    return b?.error ? `${b.error}.` : fallback;
+  };
+
+  const add = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const b = body(draftNew);
+    if (!b.ok) return setError(b.message);
+    const res = await fetch("/api/loans", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(b.json),
+    });
+    if (!res.ok) return setError(await failure(res, "Could not add the loan."));
+    setError("");
+    setDraftNew(EMPTY);
+    await load();
+  };
+  const startEdit = (l: Loan) => {
+    setEditingId(l.id);
+    setDraft(toDraft(l));
+    setError("");
+  };
+  const cancelEdit = () => {
+    setEditingId(null);
+    setError("");
+  };
+  const saveEdit = async () => {
+    if (editingId === null) return;
+    const b = body(draft);
+    if (!b.ok) return setError(b.message);
+    const res = await fetch(`/api/loans/${editingId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(b.json),
+    });
+    if (!res.ok) return setError(await failure(res, "Could not save the loan."));
+    setError("");
+    setEditingId(null);
+    await load();
+  };
+  const remove = async (l: Loan) => {
+    if (!window.confirm(`Delete the ${l.loan_type} from ${l.lender}?`)) return;
+    const res = await fetch(`/api/loans/${l.id}`, { method: "DELETE" });
+    if (!res.ok) return setError(await failure(res, "Could not delete the loan."));
+    setError("");
+    if (editingId === l.id) setEditingId(null);
+    await load();
+  };
+  // Enter saves and Escape cancels the edit. Escape is kept from closing the whole dialog.
+  const onEditKeyDown = (e: KeyboardEvent<HTMLTableRowElement>) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      cancelEdit();
+    } else if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") {
+      e.preventDefault();
+      saveEdit();
+    }
+  };
+
+  const totals = loans ? loanTotals(loans) : null;
+  const field = (d: Draft, set: (d: Draft) => void, key: keyof Draft, label: string, extra: Partial<React.InputHTMLAttributes<HTMLInputElement>> = {}) => (
+    <input
+      aria-label={label}
+      value={d[key]}
+      onChange={(e) => set({ ...d, [key]: e.target.value })}
+      {...extra}
+    />
+  );
+
+  return (
+    <>
+      {error && <p style={{ color: "crimson", margin: "0 0 8px" }}>{error}</p>}
+      {loans === null ? (
+        <p>Loading…</p>
+      ) : (
+        <div style={{ overflowX: "auto", maxHeight: "55vh", overflowY: "auto" }}>
+          <table style={{ borderCollapse: "collapse", width: "100%" }}>
+            <thead>
+              <tr style={{ position: "sticky", top: 0, background: "white" }}>
+                <th style={th}>Type of loan</th>
+                <th style={th}>Lender</th>
+                <th style={{ ...th, ...num }}>Interest rate</th>
+                <th style={{ ...th, ...num }}>Initial amount</th>
+                <th style={{ ...th, ...num }}>Current balance</th>
+                <th style={{ ...th, ...num }}>Paid off, $</th>
+                <th style={{ ...th, ...num }}>Paid off, %</th>
+                <th style={th}>Start date</th>
+                <th style={th}>End date</th>
+                <th style={th} />
+              </tr>
+            </thead>
+            <tbody>
+              {loans.length === 0 && (
+                <tr>
+                  <td style={td} colSpan={10}>No loans yet. Add one below.</td>
+                </tr>
+              )}
+              {loans.map((l) =>
+                editingId === l.id ? (
+                  <tr key={l.id} style={{ background: "#eef4ff" }} onKeyDown={onEditKeyDown}>
+                    <td style={td}>{field(draft, setDraft, "loan_type", "Type of loan", { maxLength: 100, style: { width: 110 }, autoFocus: true, list: "loan-types" })}</td>
+                    <td style={td}>{field(draft, setDraft, "lender", "Lender", { maxLength: 200, style: { width: 120 } })}</td>
+                    <td style={{ ...td, ...num }}>{field(draft, setDraft, "rate", "Interest rate, %", { type: "number", step: "0.01", min: 0, max: 100, style: { width: 70, textAlign: "right" } })}</td>
+                    <td style={{ ...td, ...num }}>{field(draft, setDraft, "initial", "Initial amount", { type: "number", step: "0.01", min: 0.01, style: { width: 110, textAlign: "right" } })}</td>
+                    <td style={{ ...td, ...num }}>{field(draft, setDraft, "current", "Current balance", { type: "number", step: "0.01", min: 0, style: { width: 110, textAlign: "right" } })}</td>
+                    <td style={{ ...td, ...num, color: "#777" }} colSpan={2}>calculated</td>
+                    <td style={td}>{field(draft, setDraft, "start", "Start date", { type: "date" })}</td>
+                    <td style={td}>{field(draft, setDraft, "end", "End date", { type: "date", min: draft.start || undefined })}</td>
+                    <td style={{ ...td, whiteSpace: "nowrap" }}>
+                      <button onClick={saveEdit}>Save</button> <button onClick={cancelEdit}>Cancel</button>
+                    </td>
+                  </tr>
+                ) : (
+                  <tr
+                    key={l.id}
+                    title={editingId === null ? "Click to edit" : undefined}
+                    tabIndex={0}
+                    style={{ cursor: editingId === null ? "pointer" : "default" }}
+                    onClick={() => {
+                      if (editingId === null) startEdit(l);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && e.target === e.currentTarget && editingId === null) startEdit(l);
+                    }}
+                  >
+                    <td style={td}>{l.loan_type}</td>
+                    <td style={td}>{l.lender}</td>
+                    <td style={{ ...td, ...num }}>{pct(l.interest_rate_bp / 100)}</td>
+                    <td style={{ ...td, ...num }}>{fmt(l.initial_amount_cents)}</td>
+                    <td style={{ ...td, ...num }}>{fmt(l.current_balance_cents)}</td>
+                    <td style={{ ...td, ...num }}>{money(paidOffCents(l))}</td>
+                    <td style={{ ...td, ...num }}>{pct(paidOffPercent(l))}</td>
+                    <td style={{ ...td, whiteSpace: "nowrap" }}>{l.start_date}</td>
+                    <td style={{ ...td, whiteSpace: "nowrap" }}>{l.end_date ?? ""}</td>
+                    <td style={{ ...td, textAlign: "right" }}>
+                      <button
+                        aria-label={`Delete ${l.loan_type} ${l.lender}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          remove(l);
+                        }}
+                      >
+                        ×
+                      </button>
+                    </td>
+                  </tr>
+                )
+              )}
+            </tbody>
+            {loans.length > 0 && totals && (
+              <tfoot>
+                <tr style={{ fontWeight: "bold" }}>
+                  <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={2}>Total</td>
+                  <td
+                    style={{ ...td, ...num, borderTop: "2px solid #333" }}
+                    title="Average interest rate, weighted by what is still owed on each loan"
+                  >
+                    {totals.weighted_rate_bp === null ? "" : pct(totals.weighted_rate_bp / 100)}
+                  </td>
+                  <td style={{ ...td, ...num, borderTop: "2px solid #333" }}>{fmt(totals.initial_amount_cents)}</td>
+                  <td style={{ ...td, ...num, borderTop: "2px solid #333" }}>{fmt(totals.current_balance_cents)}</td>
+                  <td style={{ ...td, ...num, borderTop: "2px solid #333" }}>{money(totals.paid_off_cents)}</td>
+                  <td style={{ ...td, ...num, borderTop: "2px solid #333" }} title="Of the combined initial amount">
+                    {pct(totals.paid_off_percent)}
+                  </td>
+                  <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={3} />
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
+      )}
+      <datalist id="loan-types">
+        {["Mortgage", "Auto loan", "Student loan", "Personal loan", "HELOC", "Credit card"].map((t) => (
+          <option key={t} value={t} />
+        ))}
+      </datalist>
+      <h3 style={{ margin: "16px 0 6px" }}>Add a loan</h3>
+      <form onSubmit={add} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        {field(draftNew, setDraftNew, "loan_type", "New loan type", { placeholder: "Type of loan", maxLength: 100, list: "loan-types", style: { width: 120 } })}
+        {field(draftNew, setDraftNew, "lender", "New loan lender", { placeholder: "Lender", maxLength: 200, style: { width: 130 } })}
+        {field(draftNew, setDraftNew, "rate", "New loan interest rate", { type: "number", step: "0.01", min: 0, max: 100, placeholder: "Rate, %", style: { width: 80 } })}
+        {field(draftNew, setDraftNew, "initial", "New loan initial amount", { type: "number", step: "0.01", min: 0.01, placeholder: "Initial amount", style: { width: 120 } })}
+        {field(draftNew, setDraftNew, "current", "New loan current balance", { type: "number", step: "0.01", min: 0, placeholder: "Current balance", style: { width: 120 } })}
+        <label>
+          Start {field(draftNew, setDraftNew, "start", "New loan start date", { type: "date" })}
+        </label>
+        <label>
+          End {field(draftNew, setDraftNew, "end", "New loan end date", { type: "date", min: draftNew.start || undefined })}
+        </label>
+        <button>Add</button>
+      </form>
+      <p style={{ fontSize: 13, color: "#555", margin: "10px 0 0" }}>
+        Paid off is the initial amount minus the current balance, and as a percentage of the initial amount. The Total row
+        adds the amounts up, its percentage is of the combined initial amount, and its interest rate is the average weighted
+        by what is still owed. Click a loan to edit it (Enter saves, Esc cancels). The end date is optional.
+      </p>
+      <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
+        <button onClick={onClose}>Close</button>
+      </div>
+    </>
+  );
+}

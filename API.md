@@ -98,6 +98,17 @@ Subcategory object: `{ "id": number, "category_id": number, "name": string }`. `
 - `PATCH /api/subcategories/:id`: request `{ "name": "Fresh fruit" }`. `204`, `400`, `404`, or `409` if the category already has that name.
 - `DELETE /api/subcategories/:id`: `204`, also when it does not exist. Deleting a category deletes its subcategories.
 
+## Loans
+
+Loan object: `{ "id": number, "loan_type": string, "lender": string, "interest_rate_bp": number, "initial_amount_cents": number, "current_balance_cents": number, "start_date": "YYYY-MM-DD", "end_date": "YYYY-MM-DD" | null }`.
+
+`interest_rate_bp` is the annual rate in hundredths of a percent (`625` is 6.25%), 0 to 10000. Amounts are integer cents: `initial_amount_cents` must be above zero and `current_balance_cents` zero or more. `loan_type` is 1 to 100 characters and `lender` 1 to 200. What is paid off is not stored: it is `initial_amount_cents - current_balance_cents`.
+
+- `GET /api/loans`: the user's loans sorted by type, then lender.
+- `POST /api/loans`: all fields are required except `end_date`. `201` with the loan, or `400` `{ "error": "Invalid loan" }` or `{ "error": "The end date is before the start date" }`.
+- `PATCH /api/loans/:id`: send only the fields to change (`end_date: null` clears it). `204`, `400` as above, `404` if the loan is not yours or does not exist.
+- `DELETE /api/loans/:id`: `204`, also when it does not exist.
+
 ## Account types
 
 Account type object: `{ "id": number, "name": string }`. `GET` also returns `uses` (how many bank accounts have the type). Every user starts with `Debit` and `Credit`. Names are trimmed, 1 to 100 characters, and unique per user.

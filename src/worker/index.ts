@@ -630,6 +630,81 @@ app.get("/api/category-flow", async (c) => {
     .all();
   return c.json(results);
 });
+// Loans: the user's own list (mortgage, car loan, ...). What is paid off is calculated by the page.
+const LOAN_COLUMNS = "id, loan_type, lender, interest_rate_bp, initial_amount_cents, current_balance_cents, start_date, end_date";
+const loanText = (max: number) => (v: unknown) =>
+  typeof v === "string" && v.trim() !== "" && v.trim().length <= max ? v.trim() : undefined;
+const LOAN_FIELDS: Record<string, (v: unknown) => string | number | null | undefined> = {
+  loan_type: loanText(100),
+  lender: loanText(200),
+  interest_rate_bp: (v) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 10000 ? (v as number) : undefined),
+  initial_amount_cents: (v) => (Number.isSafeInteger(v) && (v as number) > 0 ? (v as number) : undefined),
+  current_balance_cents: (v) => (Number.isSafeInteger(v) && (v as number) >= 0 ? (v as number) : undefined),
+  start_date: (v) => (isDate(v) ? v : undefined),
+  end_date: (v) => (v === null || isDate(v) ? (v as string | null) : undefined),
+};
+const OPTIONAL_LOAN_FIELDS = new Set(["end_date"]);
+// The validated fields, or null if invalid. With requireAll=false only the sent fields are checked.
+function parseLoan(b: any, requireAll: boolean): Record<string, string | number | null> | null {
+  if (!b || typeof b !== "object") return null;
+  const out: Record<string, string | number | null> = {};
+  for (const [key, validate] of Object.entries(LOAN_FIELDS)) {
+    if (!(key in b)) {
+      if (requireAll && !OPTIONAL_LOAN_FIELDS.has(key)) return null;
+      continue;
+    }
+    const v = validate(b[key]);
+    if (v === undefined) return null;
+    out[key] = v;
+  }
+  return Object.keys(out).length ? out : null;
+}
+app.get("/api/loans", async (c) => {
+  const { results } = await c.env.DB.prepare(
+    `SELECT ${LOAN_COLUMNS} FROM loans WHERE user_id = ? ORDER BY loan_type COLLATE NOCASE, lender COLLATE NOCASE, id`
+  )
+    .bind(c.get("userId"))
+    .all();
+  return c.json(results);
+});
+app.post("/api/loans", async (c) => {
+  const f = parseLoan(await c.req.json().catch(() => null), true);
+  if (!f) return c.json({ error: "Invalid loan" }, 400);
+  if (f.end_date != null && (f.end_date as string) < (f.start_date as string)) {
+    return c.json({ error: "The end date is before the start date" }, 400);
+  }
+  const row = await c.env.DB.prepare(
+    `INSERT INTO loans (user_id, loan_type, lender, interest_rate_bp, initial_amount_cents, current_balance_cents, start_date, end_date)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING ${LOAN_COLUMNS}`
+  )
+    .bind(c.get("userId"), f.loan_type, f.lender, f.interest_rate_bp, f.initial_amount_cents, f.current_balance_cents, f.start_date, f.end_date ?? null)
+    .first();
+  return c.json(row, 201);
+});
+// Partial update: send only the fields to change.
+app.patch("/api/loans/:id", async (c) => {
+  const f = parseLoan(await c.req.json().catch(() => null), false);
+  if (!f) return c.json({ error: "Invalid loan" }, 400);
+  const id = Number(c.req.param("id"));
+  const existing = await c.env.DB.prepare("SELECT start_date, end_date FROM loans WHERE id = ? AND user_id = ?")
+    .bind(id, c.get("userId"))
+    .first<{ start_date: string; end_date: string | null }>();
+  if (!existing) return c.json({ error: "Not found" }, 404);
+  const start = (f.start_date as string | undefined) ?? existing.start_date;
+  const end = "end_date" in f ? (f.end_date as string | null) : existing.end_date;
+  if (end !== null && end < start) return c.json({ error: "The end date is before the start date" }, 400);
+  const keys = Object.keys(f); // fixed whitelist from LOAN_FIELDS, safe to interpolate
+  await c.env.DB.prepare(`UPDATE loans SET ${keys.map((k) => `${k} = ?`).join(", ")} WHERE id = ? AND user_id = ?`)
+    .bind(...keys.map((k) => f[k]), id, c.get("userId"))
+    .run();
+  return c.body(null, 204);
+});
+app.delete("/api/loans/:id", async (c) => {
+  await c.env.DB.prepare("DELETE FROM loans WHERE id = ? AND user_id = ?")
+    .bind(Number(c.req.param("id")), c.get("userId"))
+    .run();
+  return c.body(null, 204);
+});
 // A transfer between two of the user's own bank accounts is saved as two transactions in one batch: money
 // leaves the "from" account (negative) and arrives in the "to" account (positive). Both are in the Transfer
 // category, which the Expenses and Income tables leave out. The two rows are independent afterwards.

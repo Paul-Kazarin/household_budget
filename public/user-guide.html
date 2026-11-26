@@ -56,6 +56,7 @@
           <li><a href="#payments">Monthly payments</a></li>
           <li><a href="#income">Income</a></li>
           <li><a href="#cashflow">Cashflow and Account flow</a></li>
+          <li><a href="#loans">Loans info</a></li>
           <li><a href="#colors">Colours and symbols</a></li>
           <li><a href="#faq">Questions and answers</a></li>
         </ol>
@@ -118,7 +119,7 @@
           <tr>
             <td>
               <ol style="margin:0">
-                <li>Header: the title and the buttons <span class="btn">Edit categories</span> <span class="btn">Edit bank accounts</span> <span class="btn">User guide</span></li>
+                <li>Header: the title and the buttons <span class="btn">Edit categories</span> <span class="btn">Edit bank accounts</span> <span class="btn">Loans info</span> <span class="btn">User guide</span></li>
                 <li><em>Cash accounts</em> and <em>Savings</em> (balances)</li>
                 <li><em>Add transactions</em></li>
                 <li><em>Expenses</em> table</li>
@@ -390,7 +391,32 @@
           Forecast adjustments (the numbers you type into the forecasted column) apply to the Balance row only, because they are made for all accounts together.
         </div>
 
-        <h2 id="colors">13. Colours and symbols</h2>
+        <h2 id="loans">13. Loans info</h2>
+        <p>
+          The <span class="btn">Loans info</span> button in the page header opens a table of your loans: a mortgage, a car loan, a student loan and so on.
+          It is a record for you. It does not change any balance, table or forecast.
+        </p>
+        <table>
+          <tr><th>Column</th><th>Meaning</th></tr>
+          <tr><td>Type of loan</td><td>Free text, for example Mortgage or Student loan. The list offers a few suggestions.</td></tr>
+          <tr><td>Lender</td><td>Who you owe the money to.</td></tr>
+          <tr><td>Interest rate</td><td>The yearly rate, as a percentage from 0 to 100 (for example 6.25).</td></tr>
+          <tr><td>Initial amount</td><td>How much you borrowed. It must be more than zero.</td></tr>
+          <tr><td>Current balance</td><td>How much you still owe. You type it in and update it yourself.</td></tr>
+          <tr><td>Paid off, $</td><td><em>Calculated:</em> initial amount minus current balance.</td></tr>
+          <tr><td>Paid off, %</td><td><em>Calculated:</em> the paid-off amount as a percentage of the initial amount.</td></tr>
+          <tr><td>Start date, End date</td><td>When the loan began and when it ends. The end date is optional (a credit line may have none).</td></tr>
+        </table>
+        <ul>
+          <li>Fill in the form under the table and click <strong>Add</strong>. Click a loan to edit it: <kbd>Enter</kbd> saves, <kbd>Esc</kbd> cancels. Delete it with ×.</li>
+          <li>
+            The <strong>Total</strong> row at the bottom adds up the initial amounts, the current balances and what is paid off. Its percentage is of the
+            <em>combined</em> initial amount. Its interest rate is the average of your loans' rates, counting each loan by how much is still owed on it.
+          </li>
+          <li>If the balance is higher than the initial amount (interest was added), the paid-off amount shows as a negative number.</li>
+        </ul>
+
+        <h2 id="colors">14. Colours and symbols</h2>
         <table>
           <tr><th>What you see</th><th>What it means</th></tr>
           <tr><td><span class="blue">Blue</span> months and numbers</td><td>The future: a forecast, not something that has happened.</td></tr>
@@ -404,7 +430,7 @@
           <tr><td>Pink row / green row in Monthly payments</td><td>Payment day still ahead this month / already passed.</td></tr>
         </table>
 
-        <h2 id="faq">14. Questions and answers</h2>
+        <h2 id="faq">15. Questions and answers</h2>
         <h3>My balance does not include a transaction I just added.</h3>
         <p>
           The Cash accounts and Savings balances count only transactions dated from the first of this month up to <em>today</em>. A transaction dated in the future is counted in

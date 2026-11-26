@@ -20,6 +20,7 @@ import {
 } from "./forecast";
 import { cardStyle, panelStyle } from "./cardStyle";
 import { headerButtonStyle } from "./buttonStyle";
+import { LoansDialog } from "./LoansDialog";
 import { TransactionsDialog, type Detail, type Kind } from "./TransactionsDialog";
 import { SummaryTable, monthLabel, type SummaryRow } from "./SummaryTable";
 import { CashflowTable } from "./CashflowTable";
@@ -97,6 +98,7 @@ export function App() {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [accountsOpen, setAccountsOpen] = useState(false);
+  const [loansOpen, setLoansOpen] = useState(false);
   // Number of months to forecast: the text is what is typed, the number is the valid value in use.
   const [forecastMonths, setForecastMonths] = useState(DEFAULT_FORECAST_MONTHS);
   const [forecastText, setForecastText] = useState(String(DEFAULT_FORECAST_MONTHS));
@@ -456,13 +458,16 @@ export function App() {
       )}
       {/* minWidth 0 lets wide tables scroll inside the half instead of stretching it */}
       <div style={{ ...panelStyle, borderRight: "1px solid #d0d4da" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-        <h1 style={{ margin: "0 8px 0 0" }}>Household Budget</h1>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <h1 style={{ margin: "0 6px 0 0", fontSize: 28 }}>Household Budget</h1>
         <button onClick={() => setCategoriesOpen(true)} style={headerButtonStyle}>
           Edit categories
         </button>
         <button onClick={() => setAccountsOpen(true)} style={headerButtonStyle}>
           Edit bank accounts
+        </button>
+        <button onClick={() => setLoansOpen(true)} style={headerButtonStyle}>
+          Loans info
         </button>
         {/* The user guide opens in a new browser tab. */}
         <a href="/user-guide.html" target="_blank" rel="noopener" title="Open the user guide in a new tab" style={headerButtonStyle}>
@@ -594,6 +599,7 @@ export function App() {
         />
       </div>
 
+      <LoansDialog open={loansOpen} onClose={() => setLoansOpen(false)} />
       <EditListDialog
         open={categoriesOpen}
         config={CATEGORIES}
