@@ -91,6 +91,31 @@ export function BankAccountsTable({
 }) {
   return (
     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, alignItems: "start" }}>
+      {/* The User guide opens in a new browser tab. It sits above the Savings card (right column). */}
+      <div />
+      <div style={{ textAlign: "right", marginBottom: -8 }}>
+        <a
+          href="/user-guide.html"
+          target="_blank"
+          rel="noopener"
+          title="Open the user guide in a new tab"
+          style={{
+            // Looks like the page's other (native) buttons.
+            display: "inline-block",
+            padding: "1px 8px",
+            border: "1px solid #767676",
+            borderRadius: 3,
+            background: "#efefef",
+            font: "inherit",
+            fontSize: 13.3333,
+            color: "#000",
+            textDecoration: "none",
+            cursor: "default",
+          }}
+        >
+          User guide
+        </a>
+      </div>
       <BalancesCard
         title="Cash accounts"
         empty='No cash accounts yet. Add one with "Edit bank accounts".'
