@@ -23,6 +23,7 @@ import { TransactionsDialog, type Detail, type Kind } from "./TransactionsDialog
 import { SummaryTable, monthLabel, type SummaryRow } from "./SummaryTable";
 import { CashflowTable } from "./CashflowTable";
 import { CashChart } from "./CashChart";
+import { ForecastMonthsField } from "./ForecastMonthsField";
 import { BankAccountsTable, LAST_TRANSACTIONS, type AccountBalance } from "./BankAccountsTable";
 import { BANK_ACCOUNTS, CATEGORIES, EditListDialog } from "./EditListDialog";
 import { runningCash } from "./cashflow";
@@ -210,6 +211,18 @@ export function App() {
     load();
   };
 
+  // Typing in either "Number of months" box: more than the maximum snaps to it, a valid whole number is used
+  // straight away, anything else (empty, half-typed) waits and the last valid number stays in use.
+  const changeForecastText = (text: string) => {
+    const n = Number(text);
+    if (text !== "" && Number.isInteger(n) && n > MAX_FORECAST_MONTHS) {
+      setForecastText(String(MAX_FORECAST_MONTHS));
+      setForecastMonths(MAX_FORECAST_MONTHS);
+      return;
+    }
+    setForecastText(text);
+    if (text !== "" && Number.isInteger(n) && n >= 1) setForecastMonths(n);
+  };
   const closeImport = () => {
     setStage("closed");
     setRows([]);
@@ -471,30 +484,7 @@ export function App() {
       </section>
       <section aria-label="Forecast settings" style={cardStyle}>
         <div style={{ display: "flex", alignItems: "center", columnGap: 32, rowGap: 8, flexWrap: "wrap" }}>
-        <label style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <strong>Number of months for forecast</strong>
-          <input
-            type="number"
-            min={1}
-            max={MAX_FORECAST_MONTHS}
-            step={1}
-            value={forecastText}
-            style={{ width: 70 }}
-            onChange={(e) => {
-              const text = e.target.value;
-              const n = Number(text);
-              if (text !== "" && Number.isInteger(n) && n > MAX_FORECAST_MONTHS) {
-                setForecastText(String(MAX_FORECAST_MONTHS));
-                setForecastMonths(MAX_FORECAST_MONTHS);
-                return;
-              }
-              setForecastText(text);
-              if (text !== "" && Number.isInteger(n) && n >= 1) setForecastMonths(n);
-            }}
-            onBlur={() => setForecastText(String(forecastMonths))}
-          />
-          <span style={{ color: "#555", fontSize: 13 }}>1 to {MAX_FORECAST_MONTHS}, default {DEFAULT_FORECAST_MONTHS}</span>
-        </label>
+        <ForecastMonthsField text={forecastText} onTextChange={changeForecastText} onBlur={() => setForecastText(String(forecastMonths))} />
         <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <strong>Show by</strong>
           <select value={unit} onChange={(e) => setUnit(e.target.value as Unit)}>
@@ -553,7 +543,11 @@ export function App() {
         currentMonth={currentKey}
         unit={unit}
       />
-      <CashChart months={months} cash={flowCash ?? cash} accountName={flowAccount?.name ?? "All accounts"} currentMonth={currentKey} unit={unit} onUnitChange={setUnit} />
+      <CashChart months={months} cash={flowCash ?? cash} accountName={flowAccount?.name ?? "All accounts"} currentMonth={currentKey} unit={unit} onUnitChange={setUnit}
+        forecastText={forecastText}
+        onForecastTextChange={changeForecastText}
+        onForecastBlur={() => setForecastText(String(forecastMonths))}
+      />
 
       </div>
       <div style={panelStyle}>
