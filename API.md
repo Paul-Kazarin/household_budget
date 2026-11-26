@@ -307,9 +307,7 @@ Deletes a transaction.
 Response: `204` with no body. Returns `204` even if the id does not exist.
 
 ## Monthly payments
-
 Monthly payment object:
-
 | Field | Type | Notes |
 |---|---|---|
 | `id` | integer | |
@@ -319,28 +317,25 @@ Monthly payment object:
 | `what_for` | string | Up to 200 characters, may be empty |
 | `category_id` | integer or null | Optional. An existing category. |
 | `category` | string or null | Category name (returned by `GET` only) |
+| `subcategory_id` | integer or null | Optional. A subcategory of the category. |
+| `subcategory` | string or null | Subcategory name (returned by `GET` only) |
 | `amount_cents` | integer | Greater than 0 |
-| `day_of_month` | integer | 1 to 31 |
-| `last_payment_date` | string or null | `YYYY-MM-DD`, must be a real date |
+| `frequency` | string | `weekly`, `biweekly`, `semimonthly`, `monthly`, `quarterly` or `yearly` |
+| `start_date` | string | `YYYY-MM-DD`, must be a real date. The first payment; every later one follows from it. |
+| `end_date` | string or null | `YYYY-MM-DD`, not before `start_date`. The last possible payment; `null` means no end. |
 
+The schedule works as for income sources: weekly and every 2 weeks step 7 and 14 days from `start_date`, twice a month uses the start day and the day 15 days away, monthly, quarterly and yearly repeat the start day (shortened in short months). Earlier versions had `day_of_month` and `last_payment_date` instead; they no longer exist.
 ### `GET /api/monthly-payments`
-Returns all monthly payments ordered by `day_of_month`, then id.
-
+Returns all monthly payments ordered by `start_date`, then id.
 ### `POST /api/monthly-payments`
-Creates a monthly payment. `what_for` and `last_payment_date` are optional.
-
-Responses: `201` with the created payment, `400` `{ "error": "Invalid monthly payment" }`, `{ "error": "Unknown account" }` or `{ "error": "Unknown category" }`.
-
+Creates a monthly payment. `account_id`, `where_to`, `amount_cents`, `frequency` and `start_date` are required. `what_for`, `end_date`, `category_id` and `subcategory_id` are optional.
+Responses: `201` with the created payment, `400` `{ "error": "Invalid monthly payment" }`, `{ "error": "The end date is before the start date" }`, `{ "error": "Unknown account" }`, `{ "error": "Unknown category" }` or `{ "error": "Unknown subcategory" }`.
 ### `PATCH /api/monthly-payments/:id`
-Partial update. Send only the fields to change, using the same rules as `POST`. `last_payment_date` may be `null` to clear it.
-
-Request example: `{ "last_payment_date": "2026-11-15" }`
-
-Responses: `204`, `400` for an invalid field or no fields (`{ "error": "Invalid monthly payment" }`) an unknown `account_id` (`{ "error": "Unknown account" }`) or an unknown `category_id` (`{ "error": "Unknown category" }`), `404` if the id does not exist. Send `"category_id": null` to clear the category.
-
+Partial update. Send only the fields to change, using the same rules as `POST`. `end_date` may be `null` to clear it. The two dates are compared only when one of them is in the request.
+Request example: `{ "end_date": "2026-11-15" }`
+Responses: `204`, `400` for an invalid field or no fields (`{ "error": "Invalid monthly payment" }`), an end date before the start date, an unknown `account_id` (`{ "error": "Unknown account" }`) or an unknown `category_id` (`{ "error": "Unknown category" }`), `404` if the id does not exist. Send `"category_id": null` to clear the category.
 ### `DELETE /api/monthly-payments/:id`
 Response: `204` with no body. Returns `204` even if the id does not exist.
-
 ## Income sources
 
 Expected income, shown in the "Income" table on the right of the page. This is separate from income transactions.

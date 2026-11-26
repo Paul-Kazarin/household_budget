@@ -1,11 +1,26 @@
-export type Timing = "ahead" | "behind";
+import { paymentDates } from "./forecast";
+
+export type Timing = "ahead" | "behind" | "none";
 
 /**
- * Compares a payment's day of the month with today's date.
- * "ahead": the day is today or later this month. "behind": the day has already passed.
- * The day is capped to the month's length, so day 31 counts as the 28th in a 28-day February.
+ * Where a payment stands this month, for the row colour. Looks at the dates the payment falls on in the month
+ * of `today` (its schedule from the start date, up to the end date):
+ * - "ahead": at least one of them is today or later;
+ * - "behind": all of them have already passed;
+ * - "none": it does not fall in this month at all (not started yet, ended, or a quarterly or yearly payment
+ *   in another month).
  */
-export function dayTiming(dayOfMonth: number, today: Date): Timing {
-  const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
-  return today.getDate() <= Math.min(dayOfMonth, daysInMonth) ? "ahead" : "behind";
+export function paymentTiming(
+  p: { frequency: string; start_date: string | null; end_date: string | null },
+  today: Date
+): Timing {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const y = today.getFullYear();
+  const m = today.getMonth();
+  const first = `${y}-${pad(m + 1)}-01`;
+  const last = `${y}-${pad(m + 1)}-${pad(new Date(y, m + 1, 0).getDate())}`;
+  const todayIso = `${y}-${pad(m + 1)}-${pad(today.getDate())}`;
+  const dates = paymentDates(p as Parameters<typeof paymentDates>[0], first, last);
+  if (dates.length === 0) return "none";
+  return dates.some((d) => d >= todayIso) ? "ahead" : "behind";
 }

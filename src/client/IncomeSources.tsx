@@ -1,5 +1,6 @@
 import { estimatedMonthlyTotalCents, monthlyEquivalentCents } from "./income";
 import { isTransfer } from "./transfer";
+import { FrequencySelect, frequencyLabel } from "./frequency";
 import { CategorySelect } from "./CategorySelect";
 import { SubcategorySelect, type Subcategory } from "./SubcategorySelect";
 import { cardStyle } from "./cardStyle";
@@ -38,16 +39,6 @@ type Draft = {
   account_id: number | null;
 };
 
-const FREQUENCIES: { value: string; label: string }[] = [
-  { value: "weekly", label: "Weekly" },
-  { value: "biweekly", label: "Every 2 weeks" },
-  { value: "semimonthly", label: "Twice a month" },
-  { value: "monthly", label: "Monthly" },
-  { value: "quarterly", label: "Quarterly" },
-  { value: "yearly", label: "Yearly" },
-];
-const frequencyLabel = (v: string) => FREQUENCIES.find((f) => f.value === v)?.label ?? v;
-
 const fmt = (cents: number) => (cents / 100).toFixed(2);
 const th: CSSProperties = {
   textAlign: "left",
@@ -57,30 +48,6 @@ const th: CSSProperties = {
 };
 const td: CSSProperties = { padding: "4px 4px", borderBottom: "1px solid #eee", verticalAlign: "top" };
 const tdNoWrap: CSSProperties = { ...td, whiteSpace: "nowrap" };
-
-function FrequencySelect({
-  value,
-  onChange,
-  name,
-}: {
-  value?: string;
-  onChange?: (v: string) => void;
-  name?: string;
-}) {
-  return (
-    <select
-      aria-label="Frequency"
-      name={name}
-      value={value}
-      defaultValue={value === undefined ? "monthly" : undefined}
-      onChange={onChange ? (e) => onChange(e.target.value) : undefined}
-    >
-      {FREQUENCIES.map((f) => (
-        <option key={f.value} value={f.value}>{f.label}</option>
-      ))}
-    </select>
-  );
-}
 
 export function IncomeSources({
   categories,

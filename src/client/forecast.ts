@@ -23,8 +23,9 @@ type PaymentLike = {
   where_to: string;
   what_for: string;
   amount_cents: number;
-  day_of_month: number;
-  last_payment_date: string | null; // final payment: nothing is forecast after this date
+  frequency: string; // weekly, biweekly, semimonthly, monthly, quarterly or yearly
+  start_date: string | null; // first payment; every later payment follows from it
+  end_date: string | null; // last possible payment: nothing is forecast after this date
   category: string | null;
   subcategory?: string | null;
   account: string | null;
@@ -77,7 +78,7 @@ export function futureMonths(today: Date, count = MAX_FORECAST_MONTHS): string[]
  * the current month, to compare the whole month's expected income with what really arrived.
  */
 export function paydays(
-  source: SourceLike,
+  source: { frequency: string; start_date: string | null },
   rangeStart: string,
   rangeEnd: string,
   opts: { extendBackwards?: boolean } = {}
@@ -123,9 +124,12 @@ export function paydays(
   return out;
 }
 
-function expenseItem(p: PaymentLike, y: number, m0: number): ForecastItem | null {
-  const date = ymd(y, m0, Math.min(p.day_of_month, daysInMonth(y, m0)));
-  if (p.last_payment_date && date > p.last_payment_date) return null;
+/** The dates a payment falls on between rangeStart and rangeEnd (inclusive): its schedule, up to its end date. */
+export function paymentDates(p: PaymentLike, rangeStart: string, rangeEnd: string): string[] {
+  const last = p.end_date && p.end_date < rangeEnd ? p.end_date : rangeEnd;
+  return last < rangeStart ? [] : paydays(p, rangeStart, last);
+}
+function expenseItem(p: PaymentLike, date: string): ForecastItem {
   return {
     date,
     amount_cents: -p.amount_cents,
@@ -161,12 +165,13 @@ export function currentMonthForecast(args: {
   const y = args.today.getFullYear();
   const m0 = args.today.getMonth();
   const items: ForecastItem[] = [];
-  for (const p of args.payments) {
-    const item = expenseItem(p, y, m0);
-    if (item) items.push(item);
-  }
   const first = ymd(y, m0, 1);
   const last = ymd(y, m0, daysInMonth(y, m0));
+  // A payment is expected in the current month only from its start date on (unlike income, its schedule is not
+  // continued backwards: a payment that has not started yet is not expected this month) and up to its end date.
+  for (const p of args.payments) {
+    for (const date of paymentDates(p, first, last)) items.push(expenseItem(p, date));
+  }
   for (const s of args.sources) {
     // Continue the schedule backwards, so a source whose starting date is later still shows what is
     // expected this month.
@@ -271,7 +276,7 @@ export function forecastedValue(
  * Builds the forecast: one item per expected payment and payday, for the `count` months after the
  * current one (at most 60). Real transactions dated in those months are not part of the forecast;
  * the page adds them on top.
- * Expenses come from Monthly payments (their day of month, up to the last payment date).
+ * Expenses come from Monthly payments (from their start date at their frequency, up to their end date).
  * Income comes from the Income table (from its starting date). Sources without a starting date
  * cannot be scheduled and are counted in `unscheduledSources`.
  */
@@ -285,18 +290,12 @@ export function generateForecast(args: {
   const months = all;
   const items: ForecastItem[] = [];
 
-  for (const month of months) {
-    const y = Number(month.slice(0, 4));
-    const m0 = Number(month.slice(5, 7)) - 1;
-    for (const p of args.payments) {
-      const item = expenseItem(p, y, m0);
-      if (item) items.push(item);
-    }
-  }
-
   const rangeStart = `${all[0]}-01`;
   const [ly, lm] = all[all.length - 1].split("-").map(Number);
   const rangeEnd = ymd(ly, lm - 1, daysInMonth(ly, lm - 1));
+  for (const p of args.payments) {
+    for (const date of paymentDates(p, rangeStart, rangeEnd)) items.push(expenseItem(p, date));
+  }
   let unscheduledSources = 0;
   for (const s of args.sources) {
     if (!s.start_date) {

@@ -990,13 +990,13 @@ app.get("/api/monthly-payments", async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT p.id, p.account_id, a.name AS account, p.where_to, p.what_for,
             p.category_id, c.name AS category, p.subcategory_id, sc.name AS subcategory,
-            p.amount_cents, p.day_of_month, p.last_payment_date
+            p.amount_cents, p.frequency, p.start_date, p.end_date
      FROM monthly_payments p
        JOIN bank_accounts a ON a.id = p.account_id
        LEFT JOIN categories c ON c.id = p.category_id
        LEFT JOIN subcategories sc ON sc.id = p.subcategory_id
      WHERE p.user_id = ?
-     ORDER BY p.day_of_month, p.id`
+     ORDER BY p.start_date, p.id`
   )
     .bind(c.get("userId"))
     .all();
@@ -1016,14 +1016,17 @@ app.post("/api/monthly-payments", async (c) => {
     !Number.isInteger(b.account_id) ||
     !Number.isInteger(b.amount_cents) ||
     b.amount_cents <= 0 ||
-    !Number.isInteger(b.day_of_month) ||
-    b.day_of_month < 1 ||
-    b.day_of_month > 31 ||
-    (b.last_payment_date != null && !isDate(b.last_payment_date)) ||
+    typeof b.frequency !== "string" ||
+    !FREQUENCIES.includes(b.frequency) ||
+    !isDate(b.start_date) ||
+    (b.end_date != null && !isDate(b.end_date)) ||
     (b.category_id != null && !Number.isInteger(b.category_id)) ||
     (b.subcategory_id != null && !Number.isInteger(b.subcategory_id))
   ) {
     return c.json({ error: "Invalid monthly payment" }, 400);
+  }
+  if (b.end_date != null && b.end_date < b.start_date) {
+    return c.json({ error: "The end date is before the start date" }, 400);
   }
   if (!(await accountExists(c.env.DB, b.account_id, c.get("userId")))) {
     return c.json({ error: "Unknown account" }, 400);
@@ -1035,10 +1038,10 @@ app.post("/api/monthly-payments", async (c) => {
   if (subcategoryId === undefined) return c.json({ error: "Unknown subcategory" }, 400);
   const row = await c.env.DB.prepare(
     `INSERT INTO monthly_payments
-       (user_id, account_id, where_to, what_for, amount_cents, day_of_month, last_payment_date, category_id, subcategory_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-     RETURNING id, account_id, where_to, what_for, category_id, subcategory_id, amount_cents, day_of_month,
-               last_payment_date`
+       (user_id, account_id, where_to, what_for, amount_cents, frequency, start_date, end_date, category_id, subcategory_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     RETURNING id, account_id, where_to, what_for, category_id, subcategory_id, amount_cents, frequency, start_date,
+               end_date`
   )
     .bind(
       c.get("userId"),
@@ -1046,8 +1049,9 @@ app.post("/api/monthly-payments", async (c) => {
       whereTo,
       whatFor.trim(),
       b.amount_cents,
-      b.day_of_month,
-      b.last_payment_date ?? null,
+      b.frequency,
+      b.start_date,
+      b.end_date ?? null,
       b.category_id ?? null,
       subcategoryId
     )
@@ -1093,15 +1097,31 @@ app.patch("/api/monthly-payments/:id", async (c) => {
     sets.push("amount_cents = ?");
     vals.push(b.amount_cents);
   }
-  if ("day_of_month" in b) {
-    if (!Number.isInteger(b.day_of_month) || b.day_of_month < 1 || b.day_of_month > 31) return invalid();
-    sets.push("day_of_month = ?");
-    vals.push(b.day_of_month);
+  if ("frequency" in b) {
+    if (typeof b.frequency !== "string" || !FREQUENCIES.includes(b.frequency)) return invalid();
+    sets.push("frequency = ?");
+    vals.push(b.frequency);
   }
-  if ("last_payment_date" in b) {
-    if (b.last_payment_date !== null && !isDate(b.last_payment_date)) return invalid();
-    sets.push("last_payment_date = ?");
-    vals.push(b.last_payment_date);
+  if ("start_date" in b) {
+    if (!isDate(b.start_date)) return invalid();
+    sets.push("start_date = ?");
+    vals.push(b.start_date);
+  }
+  if ("end_date" in b) {
+    if (b.end_date !== null && !isDate(b.end_date)) return invalid();
+    sets.push("end_date = ?");
+    vals.push(b.end_date);
+  }
+  // The two dates are only compared when one of them is being changed, so other edits of a payment whose
+  // dates were already inconsistent (an end before its start) still go through.
+  if ("start_date" in b || "end_date" in b) {
+    const existing = await c.env.DB.prepare("SELECT start_date, end_date FROM monthly_payments WHERE id = ? AND user_id = ?")
+      .bind(Number(c.req.param("id")), c.get("userId"))
+      .first<{ start_date: string | null; end_date: string | null }>();
+    if (!existing) return c.json({ error: "Not found" }, 404);
+    const start = "start_date" in b ? (b.start_date as string) : existing.start_date;
+    const end = "end_date" in b ? (b.end_date as string | null) : existing.end_date;
+    if (start && end && end < start) return c.json({ error: "The end date is before the start date" }, 400);
   }
   const sub = await updatedSubcategory(c.env.DB, c.get("userId"), "monthly_payments", Number(c.req.param("id")), b);
   if ("error" in sub) return c.json({ error: sub.error }, 400);

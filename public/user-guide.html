@@ -328,24 +328,29 @@
 
         <h2 id="payments">10. Monthly payments</h2>
         <p>
-          This table (top of the right half) holds everything you pay regularly. The forecast uses it for every future month.
+          This table (top of the right half) holds everything you pay regularly, weekly, monthly, yearly or in between. The forecast uses it for every future month.
         </p>
         <table>
           <tr><th>Column</th><th>Meaning</th></tr>
           <tr><td>Where from</td><td>The bank account the money leaves.</td></tr>
           <tr><td>Where to, What for</td><td>Who you pay and why.</td></tr>
           <tr><td>Category, Subcategory</td><td>Where it appears in the Expenses table.</td></tr>
-          <tr><td>Amount</td><td>A positive amount; the app treats it as an expense.</td></tr>
-          <tr><td>Day of month</td><td>1 to 31. In shorter months it is paid on the last day.</td></tr>
-          <tr><td>Last payment date</td><td>Optional. The final payment: nothing is forecast after this date.</td></tr>
+          <tr><td>Frequency</td><td>Weekly, every 2 weeks, twice a month, monthly, quarterly or yearly.</td></tr>
+          <tr><td>Start date</td><td>The first payment. Every later payment follows from it, at the frequency. Required.</td></tr>
+          <tr><td>End date</td><td>Optional. The last possible payment: nothing is forecast after this date. You can change it right in the table row.</td></tr>
+          <tr><td>Amount, Per month</td><td>The amount per payment, and its monthly equivalent (a weekly amount × 52 ÷ 12, and so on).</td></tr>
         </table>
         <ul>
           <li>Fill in the form under the table and click <strong>Add</strong>. Click a row to edit it, <kbd>Enter</kbd> saves. Delete with ×.</li>
           <li>
-            Rows are <span style="background:#ffc0cb;padding:0 6px">pink</span> while the payment day is today or still to come this month, and
-            <span style="background:#c8f0c8;padding:0 6px">green</span> once the day has passed.
+            Rows are <span style="background:#ffc0cb;padding:0 6px">pink</span> while a payment this month is today or still to come, and
+            <span style="background:#c8f0c8;padding:0 6px">green</span> once this month's payments have all passed. A row with no colour has nothing due this
+            month (it has not started yet, it has ended, or it is a quarterly or yearly payment that falls in another month).
           </li>
-          <li><strong>Total per month</strong> adds up the payments (Transfer payments are not counted).</li>
+          <li><strong>Total per month</strong> adds up the “Per month” column (Transfer payments are not counted).</li>
+          <li>
+            A payment that has not started yet is not in this month's forecast: it first appears on its start date. A payment stops after its end date.
+          </li>
         </ul>
 
         <h2 id="income">11. Income</h2>
@@ -428,7 +433,7 @@
           <tr><td>Thick <span class="red">red border</span> on “Real + forecasted”</td><td>Expected expenses are higher than expected income this month.</td></tr>
           <tr><td><code>*</code> next to a forecasted number</td><td>You adjusted it by hand.</td></tr>
           <tr><td>⚠ before a payee</td><td>The transaction was flagged as suspicious when imported.</td></tr>
-          <tr><td>Pink row / green row in Monthly payments</td><td>Payment day still ahead this month / already passed.</td></tr>
+          <tr><td>Pink row / green row in Monthly payments</td><td>A payment is still due this month / this month's payments have all passed.</td></tr>
         </table>
 
         <h2 id="faq">15. Questions and answers</h2>
