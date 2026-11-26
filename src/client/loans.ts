@@ -2,6 +2,8 @@ export type Loan = {
   id: number;
   loan_type: string;
   lender: string;
+  /** A free-text note; empty when there is none. */
+  description: string;
   /** Annual interest rate in hundredths of a percent: 6.25% is 625. */
   interest_rate_bp: number;
   initial_amount_cents: number;
