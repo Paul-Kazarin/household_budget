@@ -57,7 +57,7 @@ npm run deploy
 
 ## Forecast
 
-The Expenses and Income tables on the left continue past the current month, in blue. They are built in the browser from the Monthly payments and Income tables. Each cell lists the individual expected payments when you click it. The "Number of months for forecast" box above the tables sets how far ahead they go: 24 by default, from 1 to 60 (5 years). A second copy of the box sits in the Account flow chart's heading, next to its Show by dropdown. Both edit the same value, so they always show the same number.
+The Expenses and Income tables on the left continue past the current month, in blue. They are built in the browser from the Monthly payments and Income tables. Each cell lists the individual expected payments when you click it. The **Number of months for forecast** box sets how far ahead they go: 24 by default, from 1 to 60 (5 years). It sits in the heading of the Expenses, Income, Cashflow and Account flow sections, next to **Show by**. Every copy edits the same value, so they always show the same number.
 
 - **Expenses** come from Monthly payments. A payment is expected on its day of month every month (the last day of shorter months), up to and including its **last payment date**, the final payment. Without a last payment date it runs for the whole forecast.
 - **Income** comes from the Income table. Each source's bank account is shown in the details. Paydays start on the **starting date** and repeat at the frequency: weekly every 7 days, every 2 weeks every 14 days, twice a month on the start day and the day 15 days away, monthly, quarterly and yearly on the start day (shortened in short months). Income without a starting date is not forecast. The one exception is the current month: there the schedule is also continued backwards from the starting date, so a source that starts next month still has its expected paydays in this month's **forecasted** column (for example a biweekly source starting Dec 11 is expected on Nov 13 and Nov 27).
@@ -67,7 +67,7 @@ In the Expenses and Income tables the **current month is split in two columns**.
 
 ### Show by days, weeks or months
 
-The **Show by** box under "Number of months for forecast" (a second copy sits in the Account flow chart's heading and works the same: both always show the same choice) switches the Expenses, Income and Cashflow tables and the Account flow chart between **Days**, **Weeks** (Monday to Sunday, labelled by their dates) and **Months** (the default).
+The **Show by** dropdown (in the heading of the Expenses, Income, Cashflow and Account flow sections; every copy edits the same choice) switches the Expenses, Income and Cashflow tables and the Account flow chart between **Days**, **Weeks** (Monday to Sunday, labelled by their dates) and **Months** (the default).
 
 - Past columns start at the first real transaction, at most one year back for days and two years for weeks. Future columns follow the forecast box, but days stop 90 days from today and weeks 52 weeks from today.
 - Real transactions are grouped by their date. The forecast lists the expected payments and paydays dated after today (the rest of this month, then the following months). The current day or week has a grey background.

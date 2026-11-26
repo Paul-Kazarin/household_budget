@@ -23,15 +23,12 @@ import { TransactionsDialog, type Detail, type Kind } from "./TransactionsDialog
 import { SummaryTable, monthLabel, type SummaryRow } from "./SummaryTable";
 import { CashflowTable } from "./CashflowTable";
 import { CashChart } from "./CashChart";
-import { ForecastMonthsField } from "./ForecastMonthsField";
+import { ForecastControls } from "./ForecastControls";
 import { BankAccountsTable, LAST_TRANSACTIONS, type AccountBalance } from "./BankAccountsTable";
 import { BANK_ACCOUNTS, CATEGORIES, EditListDialog } from "./EditListDialog";
 import { runningCash } from "./cashflow";
 import { isTransfer } from "./transfer";
 import {
-  UNITS,
-  MAX_FORECAST_DAYS,
-  MAX_FORECAST_WEEKS,
   firstDayOf,
   horizonEnd,
   keyOf,
@@ -250,6 +247,17 @@ export function App() {
   };
   // The Transfer category turns the form into a transfer between two accounts: the "To" dropdown appears.
   const isTransferForm = isTransfer(categories.find((c) => c.id === manualCategoryId)?.name);
+  // The same two settings are shown in the heading of Expenses, Income, Cashflow and Account flow.
+  const forecastControls = (where: string) => (
+    <ForecastControls
+      where={where}
+      text={forecastText}
+      onTextChange={changeForecastText}
+      onBlur={() => setForecastText(String(forecastMonths))}
+      unit={unit}
+      onUnitChange={setUnit}
+    />
+  );
   const closeImport = () => {
     setStage("closed");
     setRows([]);
@@ -523,29 +531,9 @@ export function App() {
         <button>Add</button>
       </form>
       </section>
-      <section aria-label="Forecast settings" style={cardStyle}>
-        <div style={{ display: "flex", alignItems: "center", columnGap: 32, rowGap: 8, flexWrap: "wrap" }}>
-        <ForecastMonthsField text={forecastText} onTextChange={changeForecastText} onBlur={() => setForecastText(String(forecastMonths))} />
-        <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <strong>Show by</strong>
-          <select value={unit} onChange={(e) => setUnit(e.target.value as Unit)}>
-            {UNITS.map((u) => (
-              <option key={u.value} value={u.value}>
-                {u.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        </div>
-        {unit !== "month" && (
-          <p style={{ color: "#555", fontSize: 13, margin: "8px 0 0" }}>
-            Forecast shown: up to {unit === "day" ? `${MAX_FORECAST_DAYS} days` : `${MAX_FORECAST_WEEKS} weeks`} from today
-            (or the months above, if fewer). Adjusting the current month's forecast is available by months.
-          </p>
-        )}
-      </section>
       <SummaryTable
         title="Expenses"
+        controls={forecastControls("Expenses")}
         expectedExceedsIncome={unit === "month" && expensesExceedIncome(expectedOf("expense"), expectedOf("income"))}
         kind="expense"
         rows={allRows.filter((r) => r.kind === "expense" && !isTransfer(r.category))}
@@ -561,6 +549,7 @@ export function App() {
       />
       <SummaryTable
         title="Income"
+        controls={forecastControls("Income")}
         kind="income"
         rows={allRows.filter((r) => r.kind === "income" && !isTransfer(r.category))}
         months={months}
@@ -574,6 +563,7 @@ export function App() {
         onSelect={select("income")}
       />
       <CashflowTable
+        controls={forecastControls("Cashflow")}
         months={months}
         balance={cash}
         accountFlow={flowCash}
@@ -584,11 +574,7 @@ export function App() {
         currentMonth={currentKey}
         unit={unit}
       />
-      <CashChart months={months} cash={flowCash ?? cash} accountName={flowAccount?.name ?? "All accounts"} currentMonth={currentKey} unit={unit} onUnitChange={setUnit}
-        forecastText={forecastText}
-        onForecastTextChange={changeForecastText}
-        onForecastBlur={() => setForecastText(String(forecastMonths))}
-      />
+      <CashChart months={months} cash={flowCash ?? cash} accountName={flowAccount?.name ?? "All accounts"} currentMonth={currentKey} unit={unit} controls={forecastControls("Account flow")} />
 
       </div>
       <div style={panelStyle}>

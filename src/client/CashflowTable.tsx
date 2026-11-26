@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { cardStyle } from "./cardStyle";
 import { rangeText, type Unit } from "./period";
 import {
@@ -21,6 +22,7 @@ export function CashflowTable({
   projectedMonths,
   currentMonth,
   unit = "month",
+  controls,
 }: {
   months: string[];
   /** Balance: all bank accounts. */
@@ -33,12 +35,17 @@ export function CashflowTable({
   projectedMonths: Set<string>;
   currentMonth: string;
   unit?: Unit;
+  /** "Number of months for forecast" and "Show by", shown in the heading. */
+  controls?: ReactNode;
 }) {
   const scrollRef = useCenterOnMonth(currentMonth, months.length > 0, months.join(","));
 
   return (
     <section aria-label="Cashflow" style={cardStyle}>
-      <h2 style={{ marginTop: 0 }}>Cashflow</h2>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap", marginBottom: 8 }}>
+        <h2 style={{ margin: 0 }}>Cashflow</h2>
+        {controls}
+      </div>
       {months.length === 0 ? (
         <p>No data yet.</p>
       ) : (

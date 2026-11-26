@@ -1,8 +1,8 @@
-import { useState, type CSSProperties } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { UNCATEGORIZED, forecastFromRemaining, forecastedTotal, forecastedValue, monthExpectedTotal } from "./forecast";
 import { toCents } from "./money";
 import { cardStyle } from "./cardStyle";
-import { rangeText, type Unit } from "./period";
+import { MAX_FORECAST_DAYS, MAX_FORECAST_WEEKS, rangeText, type Unit } from "./period";
 import {
   NEGATIVE_FUTURE_VALUE,
   PROJECTED_LABEL,
@@ -57,6 +57,7 @@ export function SummaryTable({
   onEditForecast,
   projectionSource,
   onSelect,
+  controls,
 }: {
   title: string;
   /** Expenses show their forecasted values as negative amounts, income as positive ones. */
@@ -77,6 +78,8 @@ export function SummaryTable({
   onEditForecast: (category: string, forecastCents: number | null) => Promise<void> | void;
   projectionSource: string;
   onSelect: (category: string | null, month: string) => void;
+  /** "Number of months for forecast" and "Show by", shown in the heading. */
+  controls?: ReactNode;
 }) {
   const names = [...new Set([...rows.map((r) => r.category), ...currentForecast.keys()])].sort((a, b) =>
     a === UNCATEGORIZED ? 1 : b === UNCATEGORIZED ? -1 : a.localeCompare(b)
@@ -156,7 +159,10 @@ export function SummaryTable({
 
   return (
     <section aria-label={title} style={cardStyle}>
-      <h2 style={{ marginTop: 0 }}>{title}</h2>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap", marginBottom: 8 }}>
+        <h2 style={{ margin: 0 }}>{title}</h2>
+        {controls}
+      </div>
       {!hasRows ? (
         <p>No {title.toLowerCase()} yet.</p>
       ) : (
@@ -359,6 +365,12 @@ export function SummaryTable({
             </tfoot>
           </table>
         </div>
+      )}
+      {hasRows && unit !== "month" && (
+        <p style={{ fontSize: 13, margin: "6px 0 0", color: PROJECTED_LABEL }}>
+          By {unit}: the forecast covers up to {unit === "day" ? `${MAX_FORECAST_DAYS} days` : `${MAX_FORECAST_WEEKS} weeks`} from
+          today (or the months chosen, if fewer). Adjusting the current month's forecast is available by months.
+        </p>
       )}
       {hasRows && projectedMonths.size > 0 && (
         <p style={{ fontSize: 13, margin: "6px 0 0", color: PROJECTED_LABEL }}>

@@ -1,8 +1,7 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { cardStyle } from "./cardStyle";
 import { buildChart, type ChartLayout } from "./chart";
-import { UNITS, type Unit } from "./period";
-import { ForecastMonthsField } from "./ForecastMonthsField";
+import { type Unit } from "./period";
 import { NEGATIVE_FUTURE_VALUE, PROJECTED_LABEL, PROJECTED_VALUE, fmt, monthLabel } from "./tableStyles";
 
 const LAYOUT: ChartLayout = { width: 720, height: 300, left: 72, right: 30, top: 14, bottom: 40 };
@@ -21,10 +20,7 @@ export function CashChart({
   currentMonth,
   accountName,
   unit = "month",
-  onUnitChange,
-  forecastText,
-  onForecastTextChange,
-  onForecastBlur,
+  controls,
 }: {
   months: string[];
   cash: Map<string, number>;
@@ -32,28 +28,9 @@ export function CashChart({
   unit?: Unit;
   /** The account the line shows (or all accounts). */
   accountName: string;
-  /** The same "Show by" choice as in the forecast settings: changing it here changes it for the whole page. */
-  onUnitChange: (unit: Unit) => void;
-  /** The same "Number of months for forecast" value as in the forecast settings. */
-  forecastText: string;
-  onForecastTextChange: (text: string) => void;
-  onForecastBlur: () => void;
+  /** "Number of months for forecast" and "Show by", shown in the heading. */
+  controls: ReactNode;
 }) {
-  const showBy = (
-    <div style={{ display: "flex", alignItems: "center", columnGap: 24, rowGap: 6, flexWrap: "wrap" }}>
-    <ForecastMonthsField text={forecastText} onTextChange={onForecastTextChange} onBlur={onForecastBlur} compact />
-    <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
-      <strong>Show by</strong>
-      <select aria-label="Show by (chart)" value={unit} onChange={(e) => onUnitChange(e.target.value as Unit)}>
-        {UNITS.map((u) => (
-          <option key={u.value} value={u.value}>
-            {u.label}
-          </option>
-        ))}
-      </select>
-    </label>
-    </div>
-  );
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   // Some past periods, the current one, then every future one.
   const past = months.filter((m) => m < currentMonth).slice(-PAST[unit]);
@@ -68,7 +45,7 @@ export function CashChart({
         <h2 style={{ margin: 0 }}>
           Account flow <span style={{ fontSize: 16, fontWeight: "normal", color: "#555" }}>· {accountName}</span>
         </h2>
-        {showBy}
+        {controls}
       </div>
         <p>Nothing to chart yet. Add Monthly payments or Income, and set the number of forecast months.</p>
       </section>
@@ -91,7 +68,7 @@ export function CashChart({
         <h2 style={{ margin: 0 }}>
           Account flow <span style={{ fontSize: 16, fontWeight: "normal", color: "#555" }}>· {accountName}</span>
         </h2>
-        {showBy}
+        {controls}
       </div>
       <svg
         viewBox={`0 0 ${width} ${height}`}
