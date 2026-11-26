@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { cardStyle } from "./cardStyle";
 import { buildChart, type ChartLayout } from "./chart";
-import { type Unit } from "./period";
+import { UNITS, type Unit } from "./period";
 import { NEGATIVE_FUTURE_VALUE, PROJECTED_LABEL, PROJECTED_VALUE, fmt, monthLabel } from "./tableStyles";
 
 const LAYOUT: ChartLayout = { width: 720, height: 300, left: 72, right: 30, top: 14, bottom: 40 };
@@ -20,6 +20,7 @@ export function CashChart({
   currentMonth,
   accountName,
   unit = "month",
+  onUnitChange,
 }: {
   months: string[];
   cash: Map<string, number>;
@@ -27,7 +28,21 @@ export function CashChart({
   unit?: Unit;
   /** The account the line shows (or all accounts). */
   accountName: string;
+  /** The same "Show by" choice as in the forecast settings: changing it here changes it for the whole page. */
+  onUnitChange: (unit: Unit) => void;
 }) {
+  const showBy = (
+    <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+      <strong>Show by</strong>
+      <select aria-label="Show by (chart)" value={unit} onChange={(e) => onUnitChange(e.target.value as Unit)}>
+        {UNITS.map((u) => (
+          <option key={u.value} value={u.value}>
+            {u.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   // Some past periods, the current one, then every future one.
   const past = months.filter((m) => m < currentMonth).slice(-PAST[unit]);
@@ -38,9 +53,15 @@ export function CashChart({
   if (future.length === 0) {
     return (
       <section aria-label="Account flow" style={cardStyle}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
         <h2 style={{ marginTop: 0 }}>
           Account flow <span style={{ fontSize: 16, fontWeight: "normal", color: "#555" }}>· {accountName}</span>
         </h2>
+        {showBy}
+      </div>
+          {showBy}
+        </div>
         <p>Nothing to chart yet. Add Monthly payments or Income, and set the number of forecast months.</p>
       </section>
     );
@@ -58,9 +79,15 @@ export function CashChart({
 
   return (
     <section aria-label="Account flow" style={cardStyle}>
-      <h2 style={{ marginTop: 0 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
+        <h2 style={{ marginTop: 0 }}>
           Account flow <span style={{ fontSize: 16, fontWeight: "normal", color: "#555" }}>· {accountName}</span>
         </h2>
+        {showBy}
+      </div>
+          {showBy}
+        </div>
       <svg
         viewBox={`0 0 ${width} ${height}`}
         style={{ width: "100%", height: "auto", display: "block" }}

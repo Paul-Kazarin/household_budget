@@ -553,7 +553,7 @@ export function App() {
         currentMonth={currentKey}
         unit={unit}
       />
-      <CashChart months={months} cash={flowCash ?? cash} accountName={flowAccount?.name ?? "All accounts"} currentMonth={currentKey} unit={unit} />
+      <CashChart months={months} cash={flowCash ?? cash} accountName={flowAccount?.name ?? "All accounts"} currentMonth={currentKey} unit={unit} onUnitChange={setUnit} />
 
       </div>
       <div style={panelStyle}>

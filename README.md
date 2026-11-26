@@ -67,7 +67,7 @@ In the Expenses and Income tables the **current month is split in two columns**.
 
 ### Show by days, weeks or months
 
-The **Show by** box under "Number of months for forecast" switches the Expenses, Income and Cashflow tables and the Account flow chart between **Days**, **Weeks** (Monday to Sunday, labelled by their dates) and **Months** (the default).
+The **Show by** box under "Number of months for forecast" (a second copy sits in the Account flow chart's heading and works the same: both always show the same choice) switches the Expenses, Income and Cashflow tables and the Account flow chart between **Days**, **Weeks** (Monday to Sunday, labelled by their dates) and **Months** (the default).
 
 - Past columns start at the first real transaction, at most one year back for days and two years for weeks. Future columns follow the forecast box, but days stop 90 days from today and weeks 52 weeks from today.
 - Real transactions are grouped by their date. The forecast lists the expected payments and paydays dated after today (the rest of this month, then the following months). The current day or week has a grey background.
