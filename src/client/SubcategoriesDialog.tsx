@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Dialog } from "./Dialog";
+import { CategoryFlowDialog, type FlowTarget } from "./CategoryFlowDialog";
 
 type Sub = { id: number; category_id: number; name: string };
 
@@ -36,6 +37,7 @@ function Editor({
   const [newName, setNewName] = useState("");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState("");
+  const [detailsOf, setDetailsOf] = useState<FlowTarget | null>(null);
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/categories/${category.id}/subcategories`);
@@ -167,7 +169,21 @@ function Editor({
                     }}
                   >
                     <td style={{ padding: "4px 0" }}>{s.name}</td>
-                    <td style={{ textAlign: "right" }}>
+                    <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                      <button
+                        aria-label={`Details ${s.name}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDetailsOf({
+                            categoryId: category.id,
+                            categoryName: category.name,
+                            subcategoryId: s.id,
+                            subcategoryName: s.name,
+                          });
+                        }}
+                      >
+                        Details
+                      </button>{" "}
                       <button
                         aria-label={`Delete ${s.name}`}
                         onClick={(e) => {
@@ -191,6 +207,7 @@ function Editor({
       <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
         <button onClick={onClose}>Close</button>
       </div>
+      <CategoryFlowDialog target={detailsOf} onClose={() => setDetailsOf(null)} />
     </>
   );
 }

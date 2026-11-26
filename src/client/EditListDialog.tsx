@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent, type KeyboardEvent } 
 import { Dialog } from "./Dialog";
 import { SubcategoriesDialog } from "./SubcategoriesDialog";
 import { AccountTypesDialog, type AccountType } from "./AccountTypesDialog";
+import { CategoryFlowDialog, type FlowTarget } from "./CategoryFlowDialog";
 import { fmt } from "./tableStyles";
 
 
@@ -110,6 +111,7 @@ function ListEditor({
   const [draft, setDraft] = useState("");
   const [draftBalance, setDraftBalance] = useState("");
   const [subOf, setSubOf] = useState<Row | null>(null);
+  const [detailsOf, setDetailsOf] = useState<FlowTarget | null>(null);
 
   const load = useCallback(async () => {
     const res = await fetch(endpoint);
@@ -365,6 +367,15 @@ function ListEditor({
                       {config.subcategories && (
                         <>
                           <button
+                            aria-label={`Details ${r.name}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDetailsOf({ categoryId: r.id, categoryName: r.name });
+                            }}
+                          >
+                            Details
+                          </button>{" "}
+                          <button
                             aria-label={`Rename ${r.name}`}
                             onClick={(e) => {
                               e.stopPropagation();
@@ -414,6 +425,7 @@ function ListEditor({
           }}
         />
       )}
+      {config.subcategories && <CategoryFlowDialog target={detailsOf} onClose={() => setDetailsOf(null)} />}
       {config.subcategories && (
         <SubcategoriesDialog
           category={subOf}

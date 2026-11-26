@@ -74,6 +74,20 @@ Deletes a category. Transactions, monthly payments and income sources that used 
 
 Response: `204` with no body. Returns `204` even if the id does not exist.
 
+### `GET /api/category-flow`
+Net amount of a category, or one of its subcategories, per month or day, for the Details charts. Expenses are negative, income positive. Only periods that have transactions are returned, ordered oldest first.
+
+Query parameters: `category_id` (required), `subcategory_id` (optional, narrows it to that subcategory), `period` (`month`, the default, or `day`), `from` and `to` (`YYYY-MM-DD`, inclusive, both optional).
+
+Response `200`:
+```json
+[
+  { "period": "2026-10", "total_cents": -10000, "transactions": 1 },
+  { "period": "2026-11", "total_cents": -50000, "transactions": 2 }
+]
+```
+`period` is `YYYY-MM`, or `YYYY-MM-DD` with `period=day`. Errors: `400` for a malformed id, period or date, `404` if the category (or the subcategory of that category) is not yours or does not exist.
+
 ### Subcategories
 - `GET /api/subcategories`: every subcategory of the user (`id`, `category_id`, `name`), sorted by name, for dropdowns.
 - Transactions, monthly payments and income sources take an optional `subcategory_id` (integer or `null`) on `POST` and `PATCH`, and return `subcategory_id` and `subcategory` (its name). It must belong to the item's category, otherwise `400` `{ "error": "Unknown subcategory" }`. On `PATCH`, changing `category_id` without sending `subcategory_id` clears the old subcategory. `POST /api/transactions/import` rows accept `subcategory_id` too. Deleting a subcategory sets it to `null` on its items.

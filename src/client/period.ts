@@ -37,6 +37,10 @@ export function lastDayOf(key: string, unit: Unit): string {
 export function nextKey(key: string, unit: Unit): string {
   return keyOf(addDays(lastDayOf(key, unit), 1), unit);
 }
+/** The key of the period before `key`. */
+export function prevKey(key: string, unit: Unit): string {
+  return keyOf(addDays(firstDayOf(key, unit), -1), unit);
+}
 /** Every key from `from` to `to`, both included. */
 export function keysBetween(from: string, to: string, unit: Unit): string[] {
   const out: string[] = [];

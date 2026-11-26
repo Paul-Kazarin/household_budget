@@ -596,6 +596,40 @@ app.post("/api/transactions", async (c) => {
   return c.json(row, 201);
 });
 
+// How much a category (or one of its subcategories) took in or paid out in each month or day, for the
+// "Details" charts. Amounts are net (expenses negative, income positive). Only periods that have
+// transactions are returned; the page fills in the empty ones.
+// ?category_id=<id> (required) [&subcategory_id=<id>] [&period=month|day] [&from=YYYY-MM-DD] [&to=YYYY-MM-DD]
+app.get("/api/category-flow", async (c) => {
+  const userId = c.get("userId");
+  const categoryId = Number(c.req.query("category_id"));
+  const subRaw = c.req.query("subcategory_id") ?? null;
+  const subcategoryId = subRaw === null ? null : Number(subRaw);
+  const period = c.req.query("period") ?? "month";
+  const from = c.req.query("from") ?? null;
+  const to = c.req.query("to") ?? null;
+  if (!Number.isInteger(categoryId) || (subcategoryId !== null && !Number.isInteger(subcategoryId))) {
+    return c.json({ error: "Invalid category" }, 400);
+  }
+  if (period !== "month" && period !== "day") return c.json({ error: "Invalid period" }, 400);
+  if ((from !== null && !isDate(from)) || (to !== null && !isDate(to))) return c.json({ error: "Invalid date range" }, 400);
+  if (!(await categoryExists(c.env.DB, categoryId, userId))) return c.json({ error: "Not found" }, 404);
+  if (subcategoryId !== null && !(await subcategoryMatches(c.env.DB, userId, subcategoryId, categoryId))) {
+    return c.json({ error: "Not found" }, 404);
+  }
+  const { results } = await c.env.DB.prepare(
+    `SELECT substr(date, 1, ?1) AS period, SUM(amount_cents) AS total_cents, COUNT(*) AS transactions
+     FROM transactions
+     WHERE user_id = ?2 AND category_id = ?3
+       AND (?4 IS NULL OR subcategory_id = ?4)
+       AND (?5 IS NULL OR date >= ?5)
+       AND (?6 IS NULL OR date <= ?6)
+     GROUP BY period ORDER BY period`
+  )
+    .bind(period === "day" ? 10 : 7, userId, categoryId, subcategoryId, from, to)
+    .all();
+  return c.json(results);
+});
 // A transfer between two of the user's own bank accounts is saved as two transactions in one batch: money
 // leaves the "from" account (negative) and arrives in the "to" account (positive). Both are in the Transfer
 // category, which the Expenses and Income tables leave out. The two rows are independent afterwards.
