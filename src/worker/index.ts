@@ -596,6 +596,48 @@ app.post("/api/transactions", async (c) => {
   return c.json(row, 201);
 });
 
+// A transfer between two of the user's own bank accounts is saved as two transactions in one batch: money
+// leaves the "from" account (negative) and arrives in the "to" account (positive). Both are in the Transfer
+// category, which the Expenses and Income tables leave out. The two rows are independent afterwards.
+app.post("/api/transfers", async (c) => {
+  const b = await c.req.json().catch(() => null);
+  if (
+    !b ||
+    !isDate(b.date) ||
+    !Number.isSafeInteger(b.amount_cents) ||
+    b.amount_cents <= 0 ||
+    !Number.isInteger(b.from_account_id) ||
+    !Number.isInteger(b.to_account_id) ||
+    !Number.isInteger(b.category_id) ||
+    (b.description != null && typeof b.description !== "string") ||
+    (b.subcategory_id != null && !Number.isInteger(b.subcategory_id))
+  ) {
+    return c.json({ error: "Invalid transfer" }, 400);
+  }
+  if (b.from_account_id === b.to_account_id) return c.json({ error: "Choose two different accounts" }, 400);
+  const userId = c.get("userId");
+  if (!(await accountExists(c.env.DB, b.from_account_id, userId)) || !(await accountExists(c.env.DB, b.to_account_id, userId))) {
+    return c.json({ error: "Unknown account" }, 400);
+  }
+  const category = await c.env.DB.prepare("SELECT name FROM categories WHERE id = ? AND user_id = ?")
+    .bind(b.category_id, userId)
+    .first<{ name: string }>();
+  if (!category) return c.json({ error: "Unknown category" }, 400);
+  if (category.name.trim().toLowerCase() !== "transfer") return c.json({ error: "A transfer needs the Transfer category" }, 400);
+  const subcategoryId = await newSubcategory(c.env.DB, userId, b.subcategory_id, b.category_id);
+  if (subcategoryId === undefined) return c.json({ error: "Unknown subcategory" }, 400);
+  const description = (b.description ?? "").trim().slice(0, 500);
+  const insert = c.env.DB.prepare(
+    `INSERT INTO transactions (user_id, date, amount_cents, description, category_id, account_id, subcategory_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     RETURNING id, date, amount_cents, description, category_id, subcategory_id, account_id`
+  );
+  const [out, into] = await c.env.DB.batch([
+    insert.bind(userId, b.date, -b.amount_cents, description, b.category_id, b.from_account_id, subcategoryId),
+    insert.bind(userId, b.date, b.amount_cents, description, b.category_id, b.to_account_id, subcategoryId),
+  ]);
+  return c.json({ from: out.results[0], to: into.results[0] }, 201);
+});
 // Totals per category, month and kind: expense (negative) or income (zero or positive).
 // ?account_id=<id> limits it to one bank account. With ?period=day the "month" field holds the day (YYYY-MM-DD) instead of YYYY-MM.
 app.get("/api/summary", async (c) => {

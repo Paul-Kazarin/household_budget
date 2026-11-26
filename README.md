@@ -103,7 +103,9 @@ Two cards sit side by side at the top of the left half of the page, above "Add t
 
 ## Adding a transaction by hand
 
-The "Add transactions" card takes a bank account, date, amount and an optional **Payee** and category. The payee is the same field imports fill from the bank's Payee or Description column, and it is what the transaction pop-ups show. Leave it empty if you do not need it.
+The "Add transactions" card takes a bank account (labelled **From**), date, amount and an optional **Payee** and category. The payee is the same field imports fill from the bank's Payee or Description column, and it is what the transaction pop-ups show. Leave it empty if you do not need it.
+
+**Transfers between your accounts:** choose the **Transfer** category and a **To** account dropdown appears next to From (it is hidden for every other category, and the From account cannot be chosen in it). Adding it saves **two transactions** with the same date, payee and category: the amount is subtracted from the From account and added to the To account. The sign you type does not matter, and the amount must not be zero. The two transactions are independent afterwards: editing or deleting one does not change the other. Transfers stay out of the Expenses and Income tables (see Transfers) but move the balances of both accounts.
 
 ## Editing transactions
 

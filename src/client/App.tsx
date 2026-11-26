@@ -98,6 +98,7 @@ export function App() {
   const [manualAccountId, setManualAccountId] = useState<number | null>(null);
   const [manualCategoryId, setManualCategoryId] = useState<number | null>(null);
   const [manualSubcategoryId, setManualSubcategoryId] = useState<number | null>(null);
+  const [manualToAccountId, setManualToAccountId] = useState<number | null>(null);
   const [subcategories, setSubcategories] = useState<Subcategory[]>([]);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -191,23 +192,47 @@ export function App() {
     const form = e.currentTarget;
     if (manualAccountId === null) return setError("Choose a bank account.");
     const f = new FormData(form);
-    const res = await fetch("/api/transactions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        date: f.get("date"),
-        amount_cents: Math.round(Number(f.get("amount")) * 100),
-        description: String(f.get("payee") ?? "").trim(),
-        category_id: manualCategoryId,
-        subcategory_id: manualSubcategoryId,
-        account_id: manualAccountId,
-      }),
-    });
-    if (!res.ok) return setError("Failed to add transaction");
+    const cents = Math.round(Number(f.get("amount")) * 100);
+    let res: Response;
+    if (isTransferForm) {
+      // Two transactions: the amount leaves the "From" account and arrives in the "To" account. The sign
+      // typed does not matter.
+      if (manualToAccountId === null) return setError("Choose the account the money goes to.");
+      if (manualToAccountId === manualAccountId) return setError("Choose two different accounts.");
+      if (!cents) return setError("Enter an amount.");
+      res = await fetch("/api/transfers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          date: f.get("date"),
+          amount_cents: Math.abs(cents),
+          description: String(f.get("payee") ?? "").trim(),
+          category_id: manualCategoryId,
+          subcategory_id: manualSubcategoryId,
+          from_account_id: manualAccountId,
+          to_account_id: manualToAccountId,
+        }),
+      });
+    } else {
+      res = await fetch("/api/transactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          date: f.get("date"),
+          amount_cents: cents,
+          description: String(f.get("payee") ?? "").trim(),
+          category_id: manualCategoryId,
+          subcategory_id: manualSubcategoryId,
+          account_id: manualAccountId,
+        }),
+      });
+    }
+    if (!res.ok) return setError(isTransferForm ? "Failed to add the transfer" : "Failed to add transaction");
     setError("");
     form.reset();
     setManualCategoryId(null);
     setManualSubcategoryId(null);
+    setManualToAccountId(null);
     load();
   };
 
@@ -223,6 +248,8 @@ export function App() {
     setForecastText(text);
     if (text !== "" && Number.isInteger(n) && n >= 1) setForecastMonths(n);
   };
+  // The Transfer category turns the form into a transfer between two accounts: the "To" dropdown appears.
+  const isTransferForm = isTransfer(categories.find((c) => c.id === manualCategoryId)?.name);
   const closeImport = () => {
     setStage("closed");
     setRows([]);
@@ -460,7 +487,20 @@ export function App() {
           value={manualAccountId}
           onChange={setManualAccountId}
           onCreated={loadAccounts}
+          label="From"
+          excludeId={isTransferForm ? manualToAccountId : null}
         />
+        {isTransferForm && (
+          <AccountSelect
+            accounts={accounts}
+            value={manualToAccountId}
+            onChange={setManualToAccountId}
+            onCreated={loadAccounts}
+            label="To"
+            ariaLabel="To bank account"
+            excludeId={manualAccountId}
+          />
+        )}
         <input name="date" type="date" required defaultValue={balanceWindow().to} />
         <input name="amount" type="number" step="0.01" required placeholder="-12.50" />
         <input name="payee" aria-label="Payee" placeholder="Payee (optional)" maxLength={500} style={{ flex: 1, minWidth: 140 }} />
@@ -470,6 +510,7 @@ export function App() {
           onChange={(id) => {
             setManualCategoryId(id);
             setManualSubcategoryId(null);
+            setManualToAccountId(null);
           }}
           onCreated={loadCategories}
         />

@@ -10,11 +10,19 @@ export function AccountSelect({
   value,
   onChange,
   onCreated,
+  label,
+  ariaLabel = "Bank account",
+  excludeId = null,
 }: {
   accounts: Account[];
   value: number | null;
   onChange: (id: number | null) => void;
   onCreated: () => Promise<void> | void;
+  /** Visible name in front of the dropdown, for example "From" or "To". */
+  label?: string;
+  ariaLabel?: string;
+  /** An account that cannot be chosen here (the other end of a transfer). */
+  excludeId?: number | null;
 }) {
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
@@ -40,8 +48,9 @@ export function AccountSelect({
 
   return (
     <span style={{ display: "inline-flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+      {label && <strong>{label}</strong>}
       <select
-        aria-label="Bank account"
+        aria-label={ariaLabel}
         required
         value={adding ? ADD_NEW : (value ?? "")}
         onChange={(e) => {
@@ -57,7 +66,7 @@ export function AccountSelect({
       >
         <option value="">Select bank account</option>
         {accounts.map((a) => (
-          <option key={a.id} value={a.id}>{a.name}</option>
+          <option key={a.id} value={a.id} disabled={a.id === excludeId}>{a.name}</option>
         ))}
         <option value={ADD_NEW}>Add new account…</option>
       </select>

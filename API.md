@@ -214,6 +214,27 @@ Response `200`:
 ]
 ```
 
+### `POST /api/transfers`
+Moves money between two of your bank accounts by saving two transactions in one step: a negative one on the `from` account and a positive one on the `to` account, with the same date, payee, category and subcategory. If anything is invalid, neither is saved.
+
+Request:
+```json
+{
+  "date": "2026-11-17",
+  "amount_cents": 12500,
+  "from_account_id": 3,
+  "to_account_id": 5,
+  "category_id": 9,
+  "subcategory_id": null,
+  "description": "To savings"
+}
+```
+`amount_cents` must be a positive integer (the amount moved). `category_id` must be your category named `Transfer` (any letter case). `subcategory_id` is optional and must belong to that category. `description` is optional.
+
+Responses:
+- `201`: `{ "from": <transaction>, "to": <transaction> }`, each with `id`, `date`, `amount_cents`, `description`, `category_id`, `subcategory_id` and `account_id`.
+- `400`: `{ "error": "Invalid transfer" }`, `{ "error": "Choose two different accounts" }`, `{ "error": "Unknown account" }`, `{ "error": "Unknown category" }`, `{ "error": "A transfer needs the Transfer category" }` or `{ "error": "Unknown subcategory" }`.
+
 ### `POST /api/transactions/import`
 Saves up to 500 reviewed transactions in one call. Rows whose `reference` already exists in the database are skipped, so importing the same file twice is safe. Transactions flagged `suspicious` that were newly saved are emailed to `SUSPICIOUS_EMAIL_TO`. The transactions are saved before the email is attempted, so an email failure does not lose data.
 
