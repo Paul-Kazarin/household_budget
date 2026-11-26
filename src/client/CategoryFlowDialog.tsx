@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { Dialog } from "./Dialog";
 import { buildChart, type ChartLayout } from "./chart";
 import { DEFAULT_PAST_PERIODS, MAX_PAST_PERIODS, flowSeries, flowWindow, type FlowRow } from "./categoryFlow";
@@ -14,14 +14,14 @@ export type FlowTarget = {
 };
 
 const LAYOUT: ChartLayout = { width: 720, height: 280, left: 72, right: 30, top: 14, bottom: 40 };
-const MAX_DOTS = 40; // beyond this the dots are hidden (hover targets stay)
-const LINE = "#333"; // zero or more: money in, or nothing
-const NEGATIVE = "#b00020"; // below zero: money out (the same red as negative amounts in the tables)
+const POSITIVE = "#333"; // money in
+const NEGATIVE = "#b00020"; // money out (the same red as negative amounts in the tables)
+const NOW_BAND = "#eef0f2"; // the current period gets the light grey the tables use
 const axisLabel = (cents: number, step: number) =>
   step >= 100 ? (cents / 100).toLocaleString("en-US", { maximumFractionDigits: 0 }) : (cents / 100).toFixed(2);
 
 /**
- * Chart of one category's (or subcategory's) net amount in each month, week or day, over the last few
+ * Column chart of one category's (or subcategory's) net amount in each month, week or day, over the last few
  * periods and the current one. Expenses are negative, income positive, like in the tables.
  */
 export function CategoryFlowDialog({ target, onClose }: { target: FlowTarget | null; onClose: () => void }) {
@@ -39,7 +39,6 @@ export function CategoryFlowDialog({ target, onClose }: { target: FlowTarget | n
 
 // Rendered only while the dialog is open, so its settings start from the defaults each time.
 function Details({ target, onClose }: { target: FlowTarget; onClose: () => void }) {
-  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const [unit, setUnit] = useState<Unit>("month");
   // What is typed may be empty or half-typed; `count` is the last valid number, which is the one in use.
   const [countText, setCountText] = useState(String(DEFAULT_PAST_PERIODS));
@@ -93,8 +92,10 @@ function Details({ target, onClose }: { target: FlowTarget; onClose: () => void 
   const total = data.reduce((sum, d) => sum + d.value, 0);
   const lowest = data.length ? data.reduce((a, b) => (b.value < a.value ? b : a)) : null;
   const highest = data.length ? data.reduce((a, b) => (b.value > a.value ? b : a)) : null;
-  const aboveId = `${uid}above`;
-  const belowId = `${uid}below`;
+  // One slot per period; a column is centred in its slot and reaches from the zero line to the value.
+  const slot = chart ? (chart.plot.x1 - chart.plot.x0) / data.length : 0;
+  const barWidth = Math.max(1, Math.min(48, slot * 0.7));
+  const slotX = (i: number) => (chart ? chart.plot.x0 + slot * (i + 0.5) : 0);
   const { width, height } = LAYOUT;
   const name = target.subcategoryName ?? target.categoryName;
   const noun = unit === "month" ? "month" : unit;
@@ -137,14 +138,7 @@ function Details({ target, onClose }: { target: FlowTarget; onClose: () => void 
             role="img"
             aria-label={`${name} per ${noun}, ${data.length} ${noun}s up to the current one. Total ${fmt(total)}.`}
           >
-            <defs>
-              <clipPath id={aboveId}>
-                <rect x={0} y={0} width={width} height={chart.zeroY} />
-              </clipPath>
-              <clipPath id={belowId}>
-                <rect x={0} y={chart.zeroY} width={width} height={height - chart.zeroY} />
-              </clipPath>
-            </defs>
+            <rect data-now x={chart.plot.x0 + slot * nowIndex} y={chart.plot.y0} width={slot} height={chart.plot.y1 - chart.plot.y0} fill={NOW_BAND} />
             {chart.ticks.map((t, i) => (
               <g key={t}>
                 <line x1={chart.plot.x0} x2={chart.plot.x1} y1={chart.tickYs[i]} y2={chart.tickYs[i]} stroke="#e5e7eb" />
@@ -153,39 +147,41 @@ function Details({ target, onClose }: { target: FlowTarget; onClose: () => void 
                 </text>
               </g>
             ))}
-            <path d={chart.area} fill={LINE} fillOpacity={0.08} clipPath={`url(#${aboveId})`} />
-            <path d={chart.area} fill={NEGATIVE} fillOpacity={0.12} clipPath={`url(#${belowId})`} />
             <line x1={chart.plot.x0} x2={chart.plot.x1} y1={chart.zeroY} y2={chart.zeroY} stroke="#333" strokeWidth={1} />
-            <path d={chart.line} fill="none" stroke={LINE} strokeWidth={2} clipPath={`url(#${aboveId})`} />
-            <path d={chart.line} fill="none" stroke={NEGATIVE} strokeWidth={2} clipPath={`url(#${belowId})`} />
             {chart.xLabelIndexes.map((i) => (
-              <text key={chart.points[i].month} x={chart.points[i].x} y={chart.plot.y1 + 18} textAnchor="middle" fontSize={11} fill="#000">
+              <text key={chart.points[i].month} x={slotX(i)} y={chart.plot.y1 + 18} textAnchor="middle" fontSize={11} fill="#000">
                 {labelOf(chart.points[i].month, unit)}
               </text>
             ))}
-            {chart.points.map((p, i) => (
-              <g key={p.month} data-period={p.month}>
-                {chart.points.length <= MAX_DOTS && (
-                  <circle
-                    cx={p.x}
-                    cy={p.y}
-                    r={i === nowIndex ? 4.5 : 3.5}
-                    fill={i === nowIndex ? "#000" : p.value < 0 ? NEGATIVE : LINE}
-                    stroke="#fff"
-                    strokeWidth={1.5}
-                  />
-                )}
-                <circle cx={p.x} cy={p.y} r={8} fill="transparent">
-                  <title>{`${rangeText(p.month, unit)}: ${fmt(p.value)}${i === nowIndex ? ` (current ${noun})` : ""}`}</title>
-                </circle>
-              </g>
-            ))}
+            {chart.points.map((pt, i) => {
+              const top = Math.min(pt.y, chart.zeroY);
+              const h = Math.abs(pt.y - chart.zeroY);
+              return (
+                <g key={pt.month} data-period={pt.month}>
+                  {pt.value !== 0 && (
+                    <rect
+                      data-bar
+                      x={slotX(i) - barWidth / 2}
+                      y={top}
+                      width={barWidth}
+                      height={Math.max(1, h)}
+                      fill={pt.value < 0 ? NEGATIVE : POSITIVE}
+                      stroke={i === nowIndex ? "#000" : "none"}
+                      strokeWidth={1.5}
+                    />
+                  )}
+                  <rect x={chart.plot.x0 + slot * i} y={chart.plot.y0} width={slot} height={chart.plot.y1 - chart.plot.y0} fill="transparent">
+                    <title>{`${rangeText(pt.month, unit)}: ${fmt(pt.value)}${i === nowIndex ? ` (current ${noun})` : ""}`}</title>
+                  </rect>
+                </g>
+              );
+            })}
           </svg>
           <p style={{ fontSize: 13, margin: "6px 0 0", color: "#0b2a6f" }}>
             {name}: {fmt(total)} in total over {data.length} {noun}s (average {fmt(Math.round(total / data.length))} per {noun}).
             Lowest {fmt(lowest!.value)} in {labelOf(lowest!.month, unit)}, highest {fmt(highest!.value)} in{" "}
-            {labelOf(highest!.month, unit)}. Real transactions only, expenses negative. The black dot is the current {noun}. Hover a
-            point for its value.
+            {labelOf(highest!.month, unit)}. Real transactions only, expenses negative. The grey band is the current {noun}. Hover a
+            column for its value.
           </p>
         </>
       )}
