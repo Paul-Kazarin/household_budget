@@ -317,7 +317,7 @@ export function TransactionsDialog({
       {notice && <p style={{ background: "#eef7ee", padding: 8, margin: "0 0 8px" }}>{notice}</p>}
       {forecast && (
         <p style={{ margin: "0 0 8px", color: "#0b2a6f", fontSize: 13 }}>
-          Blue rows are forecast, not actual transactions. Change Monthly payments or Income to change them.
+          Blue rows are forecast, not actual transactions. Change Payments (Expenses) or Income (Net) to change them.
           Black rows are real transactions dated in this period.
         </p>
       )}

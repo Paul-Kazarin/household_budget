@@ -1146,7 +1146,7 @@ app.delete("/api/monthly-payments/:id", async (c) => {
 });
 
 // Expected income (who gets paid, by whom, how often)
-const FREQUENCIES = ["weekly", "biweekly", "semimonthly", "monthly", "quarterly", "yearly"];
+const FREQUENCIES = ["weekly", "biweekly", "semimonthly", "monthly", "quarterly", "semiannual", "yearly", "biennial", "triennial"];
 
 const text = (max: number) => (v: unknown) =>
   typeof v === "string" && v.trim() !== "" && v.trim().length <= max ? v.trim() : undefined;

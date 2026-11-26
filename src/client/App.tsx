@@ -544,7 +544,7 @@ export function App() {
         currentForecast={unit === "month" ? withoutTransfers(currentForecastBy("expense")) : NO_FORECAST}
         calculatedForecast={unit === "month" ? withoutTransfers(calculatedForecastBy("expense")) : NO_FORECAST}
         onEditForecast={editForecast("expense")}
-        projectionSource="Monthly payments"
+        projectionSource="Payments (Expenses)"
         onSelect={select("expense")}
       />
       <SummaryTable
@@ -559,7 +559,7 @@ export function App() {
         currentForecast={unit === "month" ? withoutTransfers(currentForecastBy("income")) : NO_FORECAST}
         calculatedForecast={unit === "month" ? withoutTransfers(calculatedForecastBy("income")) : NO_FORECAST}
         onEditForecast={editForecast("income")}
-        projectionSource="the Income table (paydays from each starting date)"
+        projectionSource="the Income (Net) table (paydays from each starting date)"
         onSelect={select("income")}
       />
       <CashflowTable

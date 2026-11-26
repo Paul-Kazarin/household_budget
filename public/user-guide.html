@@ -53,8 +53,8 @@
           <li><a href="#categories">Categories and subcategories</a></li>
           <li><a href="#tables">Expenses and Income tables</a></li>
           <li><a href="#settings">Forecast length and Show by</a></li>
-          <li><a href="#payments">Monthly payments</a></li>
-          <li><a href="#income">Income</a></li>
+          <li><a href="#payments">Payments (Expenses)</a></li>
+          <li><a href="#income">Income (Net)</a></li>
           <li><a href="#cashflow">Cashflow and Account flow</a></li>
           <li><a href="#loans">Loans info</a></li>
           <li><a href="#colors">Colours and symbols</a></li>
@@ -74,7 +74,7 @@
         <ul>
           <li>the <strong>balance of each account</strong> today;</li>
           <li>what you <strong>spent and earned</strong> in each category, month by month (or week by week, or day by day);</li>
-          <li>a <strong>forecast</strong> for the months ahead, built from your Monthly payments and Income;</li>
+          <li>a <strong>forecast</strong> for the months ahead, built from your Payments (Expenses) and Income;</li>
           <li>how your <strong>cash balance</strong> will develop, as a table and a chart.</li>
         </ul>
         <p>
@@ -98,7 +98,7 @@
             subcategories.
           </li>
           <li>
-            <strong>Add your recurring payments</strong> (rent, subscriptions, loans) in <a href="#payments">Monthly payments</a>.
+            <strong>Add your recurring payments</strong> (rent, subscriptions, loans) in <a href="#payments">Payments (Expenses)</a>.
           </li>
           <li>
             <strong>Add your expected income</strong> (salary and so on) in <a href="#income">Income</a>.
@@ -130,8 +130,8 @@
             </td>
             <td>
               <ol style="margin:0">
-                <li><em>Monthly payments</em> (with an add form below it)</li>
-                <li><em>Income</em> sources (with an add form below it)</li>
+                <li><em>Payments (Expenses)</em> (with an add form below it)</li>
+                <li><em>Income (Net)</em> sources (with an add form below it)</li>
               </ol>
             </td>
           </tr>
@@ -265,7 +265,7 @@
         <ul>
           <li><strong>Past months</strong> show what really happened: your transactions.</li>
           <li>
-            <strong>Future months</strong> are <span class="blue">blue</span>: a forecast built from your Monthly payments and Income, plus any
+            <strong>Future months</strong> are <span class="blue">blue</span>: a forecast built from your Payments (Expenses) and Income, plus any
             transaction you already dated in that month.
           </li>
           <li>
@@ -298,7 +298,7 @@
         <h3>Looking behind a number</h3>
         <p>
           Click any amount to see the transactions behind it. In a blue (future) month the list shows the individual expected payments and any real
-          transactions already dated there. Forecast rows cannot be edited in that list. Change <em>Monthly payments</em> or <em>Income</em> instead.
+          transactions already dated there. Forecast rows cannot be edited in that list. Change <em>Payments (Expenses)</em> or <em>Income</em> instead.
         </p>
         <h3>What is left out</h3>
         <p>
@@ -326,7 +326,7 @@
           available in the <strong>Months</strong> view only. In the Weeks and Days views the current week or day has a grey background.
         </div>
 
-        <h2 id="payments">10. Monthly payments</h2>
+        <h2 id="payments">10. Payments (Expenses)</h2>
         <p>
           This table (top of the right half) holds everything you pay regularly, weekly, monthly, yearly or in between. The forecast uses it for every future month.
         </p>
@@ -335,17 +335,17 @@
           <tr><td>Where from</td><td>The bank account the money leaves.</td></tr>
           <tr><td>Where to, What for</td><td>Who you pay and why.</td></tr>
           <tr><td>Category, Subcategory</td><td>Where it appears in the Expenses table.</td></tr>
-          <tr><td>Frequency</td><td>Weekly, every 2 weeks, twice a month, monthly, quarterly or yearly.</td></tr>
+          <tr><td>Frequency</td><td>Weekly, every 2 weeks, twice a month, monthly, quarterly, twice a year, yearly, every 2 years or every 3 years.</td></tr>
           <tr><td>Start date</td><td>The first payment. Every later payment follows from it, at the frequency. Required.</td></tr>
           <tr><td>End date</td><td>Optional. The last possible payment: nothing is forecast after this date. You can change it right in the table row.</td></tr>
-          <tr><td>Amount, Per month</td><td>The amount per payment, and its monthly equivalent (a weekly amount × 52 ÷ 12, and so on).</td></tr>
+          <tr><td>Amount, Per month</td><td>The amount per payment, and its monthly equivalent (a weekly amount × 52 ÷ 12, a yearly one ÷ 12, an every-3-years one ÷ 36, and so on).</td></tr>
         </table>
         <ul>
           <li>Fill in the form under the table and click <strong>Add</strong>. Click a row to edit it, <kbd>Enter</kbd> saves. Delete with ×.</li>
           <li>
             Rows are <span style="background:#ffc0cb;padding:0 6px">pink</span> while a payment this month is today or still to come, and
             <span style="background:#c8f0c8;padding:0 6px">green</span> once this month's payments have all passed. A row with no colour has nothing due this
-            month (it has not started yet, it has ended, or it is a quarterly or yearly payment that falls in another month).
+            month (it has not started yet, it has ended, or it is a quarterly, yearly or similar payment that falls in another month).
           </li>
           <li><strong>Total per month</strong> adds up the “Per month” column (Transfer payments are not counted).</li>
           <li>
@@ -353,19 +353,22 @@
           </li>
         </ul>
 
-        <h2 id="income">11. Income</h2>
-        <p>The income table, under Monthly payments, lists the money you expect to receive.</p>
+        <h2 id="income">11. Income (Net)</h2>
+        <p>
+          The <strong>Income (Net)</strong> table, under Payments (Expenses), lists the money you expect to receive. Enter the amounts you actually get, after tax.
+          It is not the same as the <em>Income</em> table on the left, which shows what really arrived and what is forecast, by category.
+        </p>
         <table>
           <tr><th>Column</th><th>Meaning</th></tr>
           <tr><td>Who, Where from</td><td>Who gets paid, and by whom.</td></tr>
           <tr><td>Category, Subcategory</td><td>Where it appears in the Income table.</td></tr>
           <tr><td>Bank account</td><td>The account that receives it.</td></tr>
-          <tr><td>Frequency</td><td>Weekly, every 2 weeks, twice a month, monthly, quarterly or yearly.</td></tr>
+          <tr><td>Frequency</td><td>Weekly, every 2 weeks, twice a month, monthly, quarterly, twice a year, yearly, every 2 years or every 3 years.</td></tr>
           <tr><td>Starting date</td><td>The first payday. Every later payday follows from it. Income without a starting date cannot be forecast.</td></tr>
-          <tr><td>Amount, Per month</td><td>The amount per payday, and its monthly equivalent (a weekly amount × 52 ÷ 12, and so on).</td></tr>
+          <tr><td>Amount, Per month</td><td>The amount per payday, and its monthly equivalent (a weekly amount × 52 ÷ 12, a yearly one ÷ 12, an every-3-years one ÷ 36, and so on).</td></tr>
         </table>
         <p>
-          Add, edit and delete work as in Monthly payments. <strong>Estimated monthly total</strong> adds up the “Per month” column.
+          Add, edit and delete work as in Payments (Expenses). <strong>Estimated monthly total</strong> adds up the “Per month” column.
         </p>
         <div class="tip">
           For the current month the schedule is also continued backwards from the starting date, so a source that starts next month still shows its
@@ -433,7 +436,7 @@
           <tr><td>Thick <span class="red">red border</span> on “Real + forecasted”</td><td>Expected expenses are higher than expected income this month.</td></tr>
           <tr><td><code>*</code> next to a forecasted number</td><td>You adjusted it by hand.</td></tr>
           <tr><td>⚠ before a payee</td><td>The transaction was flagged as suspicious when imported.</td></tr>
-          <tr><td>Pink row / green row in Monthly payments</td><td>A payment is still due this month / this month's payments have all passed.</td></tr>
+          <tr><td>Pink row / green row in Payments (Expenses)</td><td>A payment is still due this month / this month's payments have all passed.</td></tr>
         </table>
 
         <h2 id="faq">15. Questions and answers</h2>
@@ -453,7 +456,7 @@
         </p>
         <h3>I changed my mind about a payment's amount.</h3>
         <p>
-          Click its row in <em>Monthly payments</em> and change the amount. All future months follow. Past months are not changed, because they hold real
+          Click its row in <em>Payments (Expenses)</em> and change the amount. All future months follow. Past months are not changed, because they hold real
           transactions.
         </p>
         <h3>I went over my budget in a category. Why does the total look smaller than the pink numbers?</h3>

@@ -70,8 +70,8 @@ export function futureMonths(today: Date, count = MAX_FORECAST_MONTHS): string[]
 /**
  * Paydays of an income source between rangeStart and rangeEnd (inclusive), none before its start date.
  * Weekly and every-2-weeks step in days from the start date. Twice a month uses the start day and the
- * day 15 days away (e.g. 5th and 20th). Monthly, quarterly and yearly repeat the start day, shortened
- * to the last day of shorter months.
+ * day 15 days away (e.g. 5th and 20th). Monthly, quarterly, twice a year (every 6 months), yearly, every 2
+ * years and every 3 years repeat the start day, shortened to the last day of shorter months.
  *
  * With `extendBackwards` the schedule also continues before the start date, so the paydays that fall
  * in the range are found even when the range lies before the start date. The page uses it only for
@@ -100,7 +100,15 @@ export function paydays(
     return out;
   }
 
-  const monthStep = { semimonthly: 1, monthly: 1, quarterly: 3, yearly: 12 }[source.frequency];
+  const monthStep = {
+    semimonthly: 1,
+    monthly: 1,
+    quarterly: 3,
+    semiannual: 6,
+    yearly: 12,
+    biennial: 24,
+    triennial: 36,
+  }[source.frequency];
   if (!monthStep) return [];
   const s = parse(start);
   // Backwards: begin at the first period whose month is not before the range's first month.
@@ -276,8 +284,8 @@ export function forecastedValue(
  * Builds the forecast: one item per expected payment and payday, for the `count` months after the
  * current one (at most 60). Real transactions dated in those months are not part of the forecast;
  * the page adds them on top.
- * Expenses come from Monthly payments (from their start date at their frequency, up to their end date).
- * Income comes from the Income table (from its starting date). Sources without a starting date
+ * Expenses come from Payments (Expenses) (from their start date at their frequency, up to their end date).
+ * Income comes from the Income (Net) table (from its starting date). Sources without a starting date
  * cannot be scheduled and are counted in `unscheduledSources`.
  */
 export function generateForecast(args: {

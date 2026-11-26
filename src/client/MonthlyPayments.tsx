@@ -215,10 +215,10 @@ export function MonthlyPayments({
 
   return (
     <section
-      aria-label="Monthly payments"
+      aria-label="Payments (Expenses)"
       style={cardStyle}
     >
-      <h2 style={{ marginTop: 0 }}>Monthly payments</h2>
+      <h2 style={{ marginTop: 0 }}>Payments (Expenses)</h2>
       {error && <p style={{ color: "crimson" }}>{error}</p>}
       <div style={{ overflowX: "auto" }}>
         <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 14 }}>
@@ -404,7 +404,8 @@ export function MonthlyPayments({
         <p style={{ fontSize: 13, margin: "8px 0 0", color: "#555" }}>
           Click a row to edit it. Enter saves, Esc cancels. The forecast starts on the start date, repeats at the
           frequency, and stops after the end date (change it right in the row). Per month is the monthly equivalent:
-          weekly × 52 ÷ 12, every 2 weeks × 26 ÷ 12, twice a month × 2, quarterly ÷ 3, yearly ÷ 12.
+          weekly × 52 ÷ 12, every 2 weeks × 26 ÷ 12, twice a month × 2, quarterly ÷ 3, twice a year ÷ 6, yearly ÷ 12,
+          every 2 years ÷ 24, every 3 years ÷ 36.
         </p>
       )}
       {payments.length > 0 && (

@@ -307,6 +307,7 @@ Deletes a transaction.
 Response: `204` with no body. Returns `204` even if the id does not exist.
 
 ## Monthly payments
+Shown as **Payments (Expenses)** on the page. The endpoint keeps its original name.
 Monthly payment object:
 | Field | Type | Notes |
 |---|---|---|
@@ -320,11 +321,11 @@ Monthly payment object:
 | `subcategory_id` | integer or null | Optional. A subcategory of the category. |
 | `subcategory` | string or null | Subcategory name (returned by `GET` only) |
 | `amount_cents` | integer | Greater than 0 |
-| `frequency` | string | `weekly`, `biweekly`, `semimonthly`, `monthly`, `quarterly` or `yearly` |
+| `frequency` | string | `weekly`, `biweekly`, `semimonthly`, `monthly`, `quarterly`, `semiannual` (twice a year, every 6 months), `yearly`, `biennial` (every 2 years) or `triennial` (every 3 years) |
 | `start_date` | string | `YYYY-MM-DD`, must be a real date. The first payment; every later one follows from it. |
 | `end_date` | string or null | `YYYY-MM-DD`, not before `start_date`. The last possible payment; `null` means no end. |
 
-The schedule works as for income sources: weekly and every 2 weeks step 7 and 14 days from `start_date`, twice a month uses the start day and the day 15 days away, monthly, quarterly and yearly repeat the start day (shortened in short months). Earlier versions had `day_of_month` and `last_payment_date` instead; they no longer exist.
+The schedule works as for income sources: weekly and every 2 weeks step 7 and 14 days from `start_date`, twice a month uses the start day and the day 15 days away, monthly, quarterly, semiannual, yearly, biennial and triennial repeat the start day every 1, 3, 6, 12, 24 and 36 months (shortened in short months). Earlier versions had `day_of_month` and `last_payment_date` instead; they no longer exist.
 ### `GET /api/monthly-payments`
 Returns all monthly payments ordered by `start_date`, then id.
 ### `POST /api/monthly-payments`
@@ -337,6 +338,7 @@ Responses: `204`, `400` for an invalid field or no fields (`{ "error": "Invalid 
 ### `DELETE /api/monthly-payments/:id`
 Response: `204` with no body. Returns `204` even if the id does not exist.
 ## Income sources
+Shown as **Income (Net)** on the page.
 
 Expected income, shown in the "Income" table on the right of the page. This is separate from income transactions.
 
@@ -350,7 +352,7 @@ Expected income, shown in the "Income" table on the right of the page. This is s
 | `start_date` | string or null | `YYYY-MM-DD`, optional. The first payday. The forecast needs it. |
 | `account_id` | integer or null | Optional. The bank account that receives the income. |
 | `account` | string or null | Bank account name (returned by `GET` only) |
-| `frequency` | string | `weekly`, `biweekly`, `semimonthly`, `monthly`, `quarterly` or `yearly` |
+| `frequency` | string | `weekly`, `biweekly`, `semimonthly`, `monthly`, `quarterly`, `semiannual` (twice a year, every 6 months), `yearly`, `biennial` (every 2 years) or `triennial` (every 3 years) |
 | `amount_cents` | integer | Greater than 0 |
 
 ### `GET /api/income-sources`

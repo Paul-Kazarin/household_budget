@@ -168,10 +168,10 @@ export function IncomeSources({
 
   return (
     <section
-      aria-label="Income"
+      aria-label="Income (Net)"
       style={cardStyle}
     >
-      <h2 style={{ marginTop: 0 }}>Income</h2>
+      <h2 style={{ marginTop: 0 }}>Income (Net)</h2>
       {error && <p style={{ color: "crimson" }}>{error}</p>}
       <div style={{ overflowX: "auto" }}>
         <table style={{ borderCollapse: "collapse", width: "100%" }}>
@@ -180,7 +180,7 @@ export function IncomeSources({
               <th style={th}>Who</th>
               <th style={th}>Where from</th>
               <th style={th}>Category</th>
-              <th style={th}>Subcategory</th>
+              <th style={th}>Sub&shy;category</th>
               <th style={th}>Bank account</th>
               <th style={th}>Frequency</th>
               <th style={th}>Starting date</th>
@@ -286,7 +286,7 @@ export function IncomeSources({
                   <td style={td}>{s.category ?? ""}</td>
                   <td style={td}>{s.subcategory ?? ""}</td>
                   <td style={td}>{s.account ?? ""}</td>
-                  <td style={tdNoWrap}>{frequencyLabel(s.frequency)}</td>
+                  <td style={td}>{frequencyLabel(s.frequency)}</td>
                   <td style={tdNoWrap}>{s.start_date ?? ""}</td>
                   <td style={{ ...tdNoWrap, textAlign: "right" }}>{fmt(s.amount_cents)}</td>
                   <td style={{ ...tdNoWrap, textAlign: "right" }}>
@@ -336,7 +336,7 @@ export function IncomeSources({
       {sources.length > 0 && (
         <p style={{ fontSize: 13, margin: "8px 0 0" }}>
           Monthly equivalents: weekly × 52 ÷ 12, every 2 weeks × 26 ÷ 12, twice a month × 2,
-          quarterly ÷ 3, yearly ÷ 12.
+          quarterly ÷ 3, twice a year ÷ 6, yearly ÷ 12, every 2 years ÷ 24, every 3 years ÷ 36.
         </p>
       )}
 

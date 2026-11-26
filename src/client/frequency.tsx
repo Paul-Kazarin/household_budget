@@ -4,11 +4,14 @@ export const FREQUENCIES: { value: string; label: string }[] = [
   { value: "semimonthly", label: "Twice a month" },
   { value: "monthly", label: "Monthly" },
   { value: "quarterly", label: "Quarterly" },
+  { value: "semiannual", label: "Twice a year" },
   { value: "yearly", label: "Yearly" },
+  { value: "biennial", label: "Every 2 years" },
+  { value: "triennial", label: "Every 3 years" },
 ];
 export const frequencyLabel = (v: string) => FREQUENCIES.find((f) => f.value === v)?.label ?? v;
 
-/** Frequency dropdown for Income and Monthly payments: controlled with `value`, or uncontrolled (monthly) with `name`. */
+/** Frequency dropdown for Income (Net) and Payments (Expenses): controlled with `value`, or uncontrolled (monthly) with `name`. */
 export function FrequencySelect({
   value,
   onChange,
