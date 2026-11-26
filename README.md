@@ -99,7 +99,7 @@ The "Edit bank accounts" link next to it works the same way for bank accounts: a
 
 ## User guide
 
-The **User guide** button above the Savings card opens `user-guide.html` in a new browser tab. It is a plain HTML page for the people who use the app (no setup or developer details): getting started, every section of the page, transfers, importing, the forecast, the Details charts, the colours and symbols, and a short Q&A. It lives in `public/user-guide.html`, which Vite copies to `dist/` on build, so it is deployed with the app and behind the same login. Edit that file to change the guide. When a feature changes, update the guide too.
+The **User guide** button in the page header, next to Edit categories and Edit bank accounts, opens `user-guide.html` in a new browser tab. It is a plain HTML page for the people who use the app (no setup or developer details): getting started, every section of the page, transfers, importing, the forecast, the Details charts, the colours and symbols, and a short Q&A. It lives in `public/user-guide.html`, which Vite copies to `dist/` on build, so it is deployed with the app and behind the same login. Edit that file to change the guide. When a feature changes, update the guide too.
 
 ## Bank accounts tables
 

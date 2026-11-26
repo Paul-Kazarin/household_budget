@@ -19,6 +19,7 @@ import {
   expensesExceedIncome,
 } from "./forecast";
 import { cardStyle, panelStyle } from "./cardStyle";
+import { headerButtonStyle } from "./buttonStyle";
 import { TransactionsDialog, type Detail, type Kind } from "./TransactionsDialog";
 import { SummaryTable, monthLabel, type SummaryRow } from "./SummaryTable";
 import { CashflowTable } from "./CashflowTable";
@@ -40,16 +41,6 @@ import {
 } from "./period";
 import { ReviewDialog, UploadDialog, type Category, type ImportResult } from "./ImportDialogs";
 
-const linkButtonStyle: React.CSSProperties = {
-  background: "none",
-  border: "none",
-  padding: 0,
-  font: "inherit",
-  fontSize: 15,
-  color: "#0b57d0",
-  textDecoration: "underline",
-  cursor: "pointer",
-};
 
 type ForecastOverride = {
   kind: "expense" | "income";
@@ -465,14 +456,18 @@ export function App() {
       )}
       {/* minWidth 0 lets wide tables scroll inside the half instead of stretching it */}
       <div style={{ ...panelStyle, borderRight: "1px solid #d0d4da" }}>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 16, flexWrap: "wrap" }}>
-        <h1 style={{ margin: 0 }}>Household Budget</h1>
-        <button onClick={() => setCategoriesOpen(true)} style={linkButtonStyle}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+        <h1 style={{ margin: "0 8px 0 0" }}>Household Budget</h1>
+        <button onClick={() => setCategoriesOpen(true)} style={headerButtonStyle}>
           Edit categories
         </button>
-        <button onClick={() => setAccountsOpen(true)} style={linkButtonStyle}>
+        <button onClick={() => setAccountsOpen(true)} style={headerButtonStyle}>
           Edit bank accounts
         </button>
+        {/* The user guide opens in a new browser tab. */}
+        <a href="/user-guide.html" target="_blank" rel="noopener" title="Open the user guide in a new tab" style={headerButtonStyle}>
+          User guide
+        </a>
       </div>
       {notice && <p style={{ background: "#eef7ee", padding: 8, margin: 0 }}>{notice}</p>}
       {error && <p style={{ color: "crimson", margin: 0 }}>{error}</p>}
