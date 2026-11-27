@@ -15,17 +15,26 @@ export const LAST_TRANSACTIONS = 10;
  */
 export const SAVINGS_TYPES = ["cryptocurrency", "retirement", "saving", "stock"];
 export const isSavingsAccount = (b: { type: string | null }) => SAVINGS_TYPES.includes((b.type ?? "").trim().toLowerCase());
+/** Accounts with a balance of exactly 0.00 are not listed. */
+export const hasBalance = (b: { balance_cents: number }) => b.balance_cents !== 0;
 function BalancesCard({
   title,
   empty,
-  balances,
+  allZero,
+  accounts,
   onSelect,
 }: {
   title: string;
+  /** Shown when the card has no accounts at all. */
   empty: string;
-  balances: AccountBalance[];
+  /** Shown when it has accounts, but every one has a zero balance and is hidden. */
+  allZero: string;
+  /** All the accounts that belong in this card; the zero-balance ones are left out of the list. */
+  accounts: AccountBalance[];
   onSelect: (account: AccountBalance) => void;
 }) {
+  const balances = accounts.filter(hasBalance);
+  // The zero-balance accounts add nothing, so the total is the same with or without them.
   const total = balances.reduce((sum, b) => sum + b.balance_cents, 0);
   const cell = (cents: number, bold = false) => ({
     ...td("right", cents),
@@ -34,8 +43,10 @@ function BalancesCard({
   return (
     <section aria-label={title} style={{ ...cardStyle, minWidth: 0 }}>
       <h2 style={{ marginTop: 0 }}>{title}</h2>
-      {balances.length === 0 ? (
+      {accounts.length === 0 ? (
         <p>{empty}</p>
+      ) : balances.length === 0 ? (
+        <p>{allZero}</p>
       ) : (
         <table style={{ borderCollapse: "collapse", width: "100%" }}>
           <thead>
@@ -89,25 +100,29 @@ export function BankAccountsTable({
   /** Opens the account's newest transactions (editable). */
   onSelect: (account: AccountBalance) => void;
 }) {
+  const hidden = balances.filter((b) => !hasBalance(b)).length;
   return (
     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, alignItems: "start" }}>
       <BalancesCard
         title="Cash accounts"
         empty='No cash accounts yet. Add one with "Edit bank accounts".'
-        balances={balances.filter((b) => !isSavingsAccount(b))}
+        allZero="All cash accounts have a zero balance."
+        accounts={balances.filter((b) => !isSavingsAccount(b))}
         onSelect={onSelect}
       />
       <BalancesCard
         title="Savings"
         empty="No savings accounts yet. Give an account the type Saving, Stock, Retirement or Cryptocurrency."
-        balances={balances.filter(isSavingsAccount)}
+        allZero="All savings accounts have a zero balance."
+        accounts={balances.filter(isSavingsAccount)}
         onSelect={onSelect}
       />
       <p style={{ gridColumn: "1 / -1", fontSize: 13, margin: 0, color: PROJECTED_LABEL }}>
         Current balance is the account's initial balance plus its real transactions dated from {from} through
         today ({to}). Earlier months and transactions dated after today are not counted. Change an initial
         balance in "Edit bank accounts". Accounts of type Saving, Stock, Retirement and Cryptocurrency are listed
-        under Savings, all others under Cash accounts. Click a balance to see the last transactions.
+        under Savings, all others under Cash accounts. Click a balance to see the last transactions. Accounts with a
+        zero balance are not listed{hidden > 0 ? ` (${hidden} hidden right now)` : ""}.
       </p>
     </div>
   );

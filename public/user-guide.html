@@ -173,6 +173,10 @@
         <ul>
           <li><strong>Savings</strong> lists accounts whose type is <em>Saving</em>, <em>Stock</em>, <em>Retirement</em> or <em>Cryptocurrency</em>.</li>
           <li><strong>Cash accounts</strong> lists all the others (Checking, Credit, Rewards, Cash and so on).</li>
+          <li>
+            An account whose balance is exactly <strong>0.00</strong> is not listed in either card. A note under the cards says how many are hidden. They are not deleted: you
+            still see them in <em>Edit bank accounts</em> and in the account lists, and they appear again as soon as their balance is not zero. The totals are not affected.
+          </li>
         </ul>
         <div class="note">
           Transactions dated after today are planned ones and are not counted in the current balance yet.
@@ -445,6 +449,11 @@
         <p>
           The Cash accounts and Savings balances count only transactions dated from the first of this month up to <em>today</em>. A transaction dated in the future is counted in
           the tables and in Cashflow, not yet in the current balance.
+        </p>
+        <h3>An account is missing from Cash accounts or Savings.</h3>
+        <p>
+          Accounts with a balance of exactly 0.00 are hidden there. Check it in <em>Edit bank accounts</em>. Note that the balance counts only transactions up to today, so an account whose only
+          transactions are dated in the future shows 0.00 (or just its initial balance) until then.
         </p>
         <h3>The Expenses table is missing a transaction.</h3>
         <p>
