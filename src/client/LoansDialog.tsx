@@ -19,10 +19,11 @@ type Draft = {
   rate: string;
   initial: string;
   current: string;
+  monthly: string;
   start: string;
   end: string;
 };
-const EMPTY: Draft = { loan_type: "", lender: "", description: "", rate: "", initial: "", current: "", start: "", end: "" };
+const EMPTY: Draft = { loan_type: "", lender: "", description: "", rate: "", initial: "", current: "", monthly: "", start: "", end: "" };
 const toDraft = (l: Loan): Draft => ({
   loan_type: l.loan_type,
   lender: l.lender,
@@ -30,6 +31,7 @@ const toDraft = (l: Loan): Draft => ({
   rate: bpToText(l.interest_rate_bp),
   initial: fmt(l.initial_amount_cents),
   current: fmt(l.current_balance_cents),
+  monthly: l.monthly_payment_cents ? fmt(l.monthly_payment_cents) : "",
   start: l.start_date,
   end: l.end_date ?? "",
 });
@@ -67,12 +69,14 @@ function Editor({ onClose }: { onClose: () => void }) {
     const rate = rateToBp(d.rate);
     const initial = toCents(d.initial);
     const current = toCents(d.current);
+    const monthly = d.monthly.trim() === "" ? 0 : toCents(d.monthly); // empty means not entered
     if (!loan_type) return { ok: false, message: "Enter the type of loan." };
     if (!lender) return { ok: false, message: "Enter the lender." };
     if (d.description.trim().length > 500) return { ok: false, message: "The description is longer than 500 characters." };
     if (rate === null) return { ok: false, message: "Enter an interest rate from 0 to 100." };
     if (initial === null || initial <= 0) return { ok: false, message: "Enter an initial amount above zero." };
     if (current === null || current < 0) return { ok: false, message: "Enter the current balance (zero or more)." };
+    if (monthly === null || monthly < 0) return { ok: false, message: "Enter the monthly payment (zero or more), or leave it empty." };
     if (!d.start) return { ok: false, message: "Choose the start date." };
     if (d.end && d.end < d.start) return { ok: false, message: "The end date is before the start date." };
     return {
@@ -84,6 +88,7 @@ function Editor({ onClose }: { onClose: () => void }) {
         interest_rate_bp: rate,
         initial_amount_cents: initial,
         current_balance_cents: current,
+        monthly_payment_cents: monthly,
         start_date: d.start,
         end_date: d.end || null,
       },
@@ -177,6 +182,7 @@ function Editor({ onClose }: { onClose: () => void }) {
                 <th style={{ ...th, ...num }}>Interest rate</th>
                 <th style={{ ...th, ...num }}>Initial amount</th>
                 <th style={{ ...th, ...num }}>Current balance</th>
+                <th style={{ ...th, ...num }}>Monthly payment</th>
                 <th style={{ ...th, ...num }}>Paid off, $</th>
                 <th style={{ ...th, ...num }}>Paid off, %</th>
                 <th style={th}>Start date</th>
@@ -187,7 +193,7 @@ function Editor({ onClose }: { onClose: () => void }) {
             <tbody>
               {loans.length === 0 && (
                 <tr>
-                  <td style={td} colSpan={11}>No loans yet. Add one below.</td>
+                  <td style={td} colSpan={12}>No loans yet. Add one below.</td>
                 </tr>
               )}
               {loans.map((l) =>
@@ -199,6 +205,7 @@ function Editor({ onClose }: { onClose: () => void }) {
                     <td style={{ ...td, ...num }}>{field(draft, setDraft, "rate", "Interest rate, %", { type: "number", step: "0.01", min: 0, max: 100, style: { width: 70, textAlign: "right" } })}</td>
                     <td style={{ ...td, ...num }}>{field(draft, setDraft, "initial", "Initial amount", { type: "number", step: "0.01", min: 0.01, style: { width: 110, textAlign: "right" } })}</td>
                     <td style={{ ...td, ...num }}>{field(draft, setDraft, "current", "Current balance", { type: "number", step: "0.01", min: 0, style: { width: 110, textAlign: "right" } })}</td>
+                    <td style={{ ...td, ...num }}>{field(draft, setDraft, "monthly", "Monthly payment", { type: "number", step: "0.01", min: 0, style: { width: 90, textAlign: "right" } })}</td>
                     <td style={{ ...td, ...num, color: "#777" }} colSpan={2}>calculated</td>
                     <td style={td}>{field(draft, setDraft, "start", "Start date", { type: "date" })}</td>
                     <td style={td}>{field(draft, setDraft, "end", "End date", { type: "date", min: draft.start || undefined })}</td>
@@ -225,6 +232,7 @@ function Editor({ onClose }: { onClose: () => void }) {
                     <td style={{ ...td, ...num }}>{pct(l.interest_rate_bp / 100)}</td>
                     <td style={{ ...td, ...num }}>{fmt(l.initial_amount_cents)}</td>
                     <td style={{ ...td, ...num }}>{fmt(l.current_balance_cents)}</td>
+                    <td style={{ ...td, ...num }}>{l.monthly_payment_cents ? fmt(l.monthly_payment_cents) : ""}</td>
                     <td style={{ ...td, ...num }}>{money(paidOffCents(l))}</td>
                     <td style={{ ...td, ...num }}>{pct(paidOffPercent(l))}</td>
                     <td style={{ ...td, whiteSpace: "nowrap" }}>{l.start_date}</td>
@@ -256,6 +264,9 @@ function Editor({ onClose }: { onClose: () => void }) {
                   </td>
                   <td style={{ ...td, ...num, borderTop: "2px solid #333" }}>{fmt(totals.initial_amount_cents)}</td>
                   <td style={{ ...td, ...num, borderTop: "2px solid #333" }}>{fmt(totals.current_balance_cents)}</td>
+                  <td style={{ ...td, ...num, borderTop: "2px solid #333" }} title="Everything paid on the loans each month">
+                    {fmt(totals.monthly_payment_cents)}
+                  </td>
                   <td style={{ ...td, ...num, borderTop: "2px solid #333" }}>{money(totals.paid_off_cents)}</td>
                   <td style={{ ...td, ...num, borderTop: "2px solid #333" }} title="Of the combined initial amount">
                     {pct(totals.paid_off_percent)}
@@ -280,6 +291,7 @@ function Editor({ onClose }: { onClose: () => void }) {
         {field(draftNew, setDraftNew, "rate", "New loan interest rate", { type: "number", step: "0.01", min: 0, max: 100, placeholder: "Rate, %", style: { width: 80 } })}
         {field(draftNew, setDraftNew, "initial", "New loan initial amount", { type: "number", step: "0.01", min: 0.01, placeholder: "Initial amount", style: { width: 120 } })}
         {field(draftNew, setDraftNew, "current", "New loan current balance", { type: "number", step: "0.01", min: 0, placeholder: "Current balance", style: { width: 120 } })}
+        {field(draftNew, setDraftNew, "monthly", "New loan monthly payment", { type: "number", step: "0.01", min: 0, placeholder: "Monthly payment", style: { width: 130 } })}
         <label>
           Start {field(draftNew, setDraftNew, "start", "New loan start date", { type: "date" })}
         </label>
@@ -291,7 +303,7 @@ function Editor({ onClose }: { onClose: () => void }) {
       <p style={{ fontSize: 13, color: "#555", margin: "10px 0 0" }}>
         Paid off is the initial amount minus the current balance, and as a percentage of the initial amount. The Total row
         adds the amounts up, its percentage is of the combined initial amount, and its interest rate is the average weighted
-        by what is still owed. Click a loan to edit it (Enter saves, Esc cancels). The description and the end date are optional.
+        by what is still owed. Click a loan to edit it (Enter saves, Esc cancels). The monthly payment, the description and the end date are optional.
       </p>
       <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
         <button onClick={onClose}>Close</button>

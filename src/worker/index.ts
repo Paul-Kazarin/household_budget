@@ -631,7 +631,7 @@ app.get("/api/category-flow", async (c) => {
   return c.json(results);
 });
 // Loans: the user's own list (mortgage, car loan, ...). What is paid off is calculated by the page.
-const LOAN_COLUMNS = "id, loan_type, lender, description, interest_rate_bp, initial_amount_cents, current_balance_cents, start_date, end_date";
+const LOAN_COLUMNS = "id, loan_type, lender, description, interest_rate_bp, initial_amount_cents, current_balance_cents, monthly_payment_cents, start_date, end_date";
 const loanText = (max: number) => (v: unknown) =>
   typeof v === "string" && v.trim() !== "" && v.trim().length <= max ? v.trim() : undefined;
 const LOAN_FIELDS: Record<string, (v: unknown) => string | number | null | undefined> = {
@@ -641,10 +641,11 @@ const LOAN_FIELDS: Record<string, (v: unknown) => string | number | null | undef
   interest_rate_bp: (v) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 10000 ? (v as number) : undefined),
   initial_amount_cents: (v) => (Number.isSafeInteger(v) && (v as number) > 0 ? (v as number) : undefined),
   current_balance_cents: (v) => (Number.isSafeInteger(v) && (v as number) >= 0 ? (v as number) : undefined),
+  monthly_payment_cents: (v) => (Number.isSafeInteger(v) && (v as number) >= 0 ? (v as number) : undefined),
   start_date: (v) => (isDate(v) ? v : undefined),
   end_date: (v) => (v === null || isDate(v) ? (v as string | null) : undefined),
 };
-const OPTIONAL_LOAN_FIELDS = new Set(["end_date", "description"]);
+const OPTIONAL_LOAN_FIELDS = new Set(["end_date", "description", "monthly_payment_cents"]);
 // The validated fields, or null if invalid. With requireAll=false only the sent fields are checked.
 function parseLoan(b: any, requireAll: boolean): Record<string, string | number | null> | null {
   if (!b || typeof b !== "object") return null;
@@ -675,10 +676,10 @@ app.post("/api/loans", async (c) => {
     return c.json({ error: "The end date is before the start date" }, 400);
   }
   const row = await c.env.DB.prepare(
-    `INSERT INTO loans (user_id, loan_type, lender, description, interest_rate_bp, initial_amount_cents, current_balance_cents, start_date, end_date)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ${LOAN_COLUMNS}`
+    `INSERT INTO loans (user_id, loan_type, lender, description, interest_rate_bp, initial_amount_cents, current_balance_cents, monthly_payment_cents, start_date, end_date)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ${LOAN_COLUMNS}`
   )
-    .bind(c.get("userId"), f.loan_type, f.lender, f.description ?? "", f.interest_rate_bp, f.initial_amount_cents, f.current_balance_cents, f.start_date, f.end_date ?? null)
+    .bind(c.get("userId"), f.loan_type, f.lender, f.description ?? "", f.interest_rate_bp, f.initial_amount_cents, f.current_balance_cents, f.monthly_payment_cents ?? 0, f.start_date, f.end_date ?? null)
     .first();
   return c.json(row, 201);
 });

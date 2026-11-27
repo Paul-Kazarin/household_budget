@@ -8,6 +8,8 @@ export type Loan = {
   interest_rate_bp: number;
   initial_amount_cents: number;
   current_balance_cents: number;
+  /** What is paid on the loan each month, in cents; 0 when not entered. */
+  monthly_payment_cents: number;
   start_date: string; // YYYY-MM-DD
   end_date: string | null; // YYYY-MM-DD; none for a loan without a planned end
 };
@@ -33,6 +35,7 @@ export const bpToText = (bp: number) => (bp / 100).toFixed(2);
 export type LoanTotals = {
   initial_amount_cents: number;
   current_balance_cents: number;
+  monthly_payment_cents: number;
   paid_off_cents: number;
   paid_off_percent: number;
   /** Interest rate averaged over the loans, weighted by what is still owed; null when nothing is owed. */
@@ -43,10 +46,12 @@ export type LoanTotals = {
 export function loanTotals(loans: Loan[]): LoanTotals {
   const initial = loans.reduce((sum, l) => sum + l.initial_amount_cents, 0);
   const current = loans.reduce((sum, l) => sum + l.current_balance_cents, 0);
+  const monthly = loans.reduce((sum, l) => sum + l.monthly_payment_cents, 0);
   const owedWeighted = loans.reduce((sum, l) => sum + l.interest_rate_bp * l.current_balance_cents, 0);
   return {
     initial_amount_cents: initial,
     current_balance_cents: current,
+    monthly_payment_cents: monthly,
     paid_off_cents: initial - current,
     paid_off_percent: initial > 0 ? ((initial - current) / initial) * 100 : 0,
     weighted_rate_bp: current > 0 ? Math.round(owedWeighted / current) : null,

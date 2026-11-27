@@ -100,12 +100,12 @@ Subcategory object: `{ "id": number, "category_id": number, "name": string }`. `
 
 ## Loans
 
-Loan object: `{ "id": number, "loan_type": string, "lender": string, "description": string, "interest_rate_bp": number, "initial_amount_cents": number, "current_balance_cents": number, "start_date": "YYYY-MM-DD", "end_date": "YYYY-MM-DD" | null }`.
+Loan object: `{ "id": number, "loan_type": string, "lender": string, "description": string, "interest_rate_bp": number, "initial_amount_cents": number, "current_balance_cents": number, "monthly_payment_cents": number, "start_date": "YYYY-MM-DD", "end_date": "YYYY-MM-DD" | null }`.
 
-`interest_rate_bp` is the annual rate in hundredths of a percent (`625` is 6.25%), 0 to 10000. Amounts are integer cents: `initial_amount_cents` must be above zero and `current_balance_cents` zero or more. `loan_type` is 1 to 100 characters and `lender` 1 to 200. `description` is optional text of up to 500 characters (trimmed, empty by default; send `""` to clear it). What is paid off is not stored: it is `initial_amount_cents - current_balance_cents`.
+`interest_rate_bp` is the annual rate in hundredths of a percent (`625` is 6.25%), 0 to 10000. Amounts are integer cents: `initial_amount_cents` must be above zero. `current_balance_cents` and `monthly_payment_cents` (what is paid each month) are zero or more; `monthly_payment_cents` is optional and defaults to `0`, meaning not entered. `loan_type` is 1 to 100 characters and `lender` 1 to 200. `description` is optional text of up to 500 characters (trimmed, empty by default; send `""` to clear it). What is paid off is not stored: it is `initial_amount_cents - current_balance_cents`.
 
 - `GET /api/loans`: the user's loans sorted by type, then lender.
-- `POST /api/loans`: all fields are required except `end_date` and `description`. `201` with the loan, or `400` `{ "error": "Invalid loan" }` or `{ "error": "The end date is before the start date" }`.
+- `POST /api/loans`: all fields are required except `end_date`, `description` and `monthly_payment_cents`. `201` with the loan, or `400` `{ "error": "Invalid loan" }` or `{ "error": "The end date is before the start date" }`.
 - `PATCH /api/loans/:id`: send only the fields to change (`end_date: null` clears it). `204`, `400` as above, `404` if the loan is not yours or does not exist.
 - `DELETE /api/loans/:id`: `204`, also when it does not exist.
 
