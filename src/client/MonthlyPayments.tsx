@@ -215,10 +215,10 @@ export function MonthlyPayments({
 
   return (
     <section
-      aria-label="Recurring Payments"
+      aria-label="Spending - Recurring Payments"
       style={cardStyle}
     >
-      <h2 style={{ marginTop: 0 }}>Recurring Payments</h2>
+      <h2 style={{ marginTop: 0 }}>Spending - Recurring Payments</h2>
       {error && <p style={{ color: "crimson" }}>{error}</p>}
       <div style={{ overflowX: "auto" }}>
         <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 14 }}>

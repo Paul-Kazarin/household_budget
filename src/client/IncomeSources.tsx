@@ -168,10 +168,10 @@ export function IncomeSources({
 
   return (
     <section
-      aria-label="Income (Net)"
+      aria-label="Earnings - Income (Net)"
       style={cardStyle}
     >
-      <h2 style={{ marginTop: 0 }}>Income (Net)</h2>
+      <h2 style={{ marginTop: 0 }}>Earnings - Income (Net)</h2>
       {error && <p style={{ color: "crimson" }}>{error}</p>}
       <div style={{ overflowX: "auto" }}>
         <table style={{ borderCollapse: "collapse", width: "100%" }}>
@@ -340,7 +340,7 @@ export function IncomeSources({
         </p>
       )}
 
-      <h3>Add income</h3>
+      <h3>Add income source</h3>
       <form onSubmit={add} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <input name="who" placeholder="Who" required maxLength={100} />
         <input name="where_from" placeholder="Where from" required maxLength={200} />
