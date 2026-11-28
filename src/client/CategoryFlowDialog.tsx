@@ -85,14 +85,16 @@ function Details({ target, onClose }: { target: FlowTarget; onClose: () => void 
 
   const ready = rows !== null && loaded === request;
   const series = ready ? flowSeries(rows, win.keys, unit) : [];
+  // `data` keeps the real (signed) amounts. The chart draws their size, so every column rises from the bottom:
+  // money out (negative) and money in (positive) differ by colour, not by direction.
   const data = series.map((s) => ({ month: s.key, value: s.value }));
   const nowIndex = data.length - 1;
-  const chart = ready && data.length > 0 ? buildChart(data, LAYOUT) : null;
+  const chart = ready && data.length > 0 ? buildChart(data.map((d) => ({ month: d.month, value: Math.abs(d.value) })), LAYOUT) : null;
   const step = chart && chart.ticks.length > 1 ? chart.ticks[1] - chart.ticks[0] : 100;
   const total = data.reduce((sum, d) => sum + d.value, 0);
-  const lowest = data.length ? data.reduce((a, b) => (b.value < a.value ? b : a)) : null;
-  const highest = data.length ? data.reduce((a, b) => (b.value > a.value ? b : a)) : null;
-  // One slot per period; a column is centred in its slot and reaches from the zero line to the value.
+  // The period with the biggest amount, by size (a -300.00 beats a +200.00).
+  const largest = data.length ? data.reduce((a, b) => (Math.abs(b.value) > Math.abs(a.value) ? b : a)) : null;
+  // One slot per period; a column is centred in its slot and rises from the baseline to the size of the amount.
   const slot = chart ? (chart.plot.x1 - chart.plot.x0) / data.length : 0;
   const barWidth = Math.max(1, Math.min(48, slot * 0.7));
   const slotX = (i: number) => (chart ? chart.plot.x0 + slot * (i + 0.5) : 0);
@@ -136,7 +138,7 @@ function Details({ target, onClose }: { target: FlowTarget; onClose: () => void 
             viewBox={`0 0 ${width} ${height}`}
             style={{ width: "100%", height: "auto", display: "block" }}
             role="img"
-            aria-label={`${name} per ${noun}, ${data.length} ${noun}s up to the current one. Total ${fmt(total)}.`}
+            aria-label={`${name} per ${noun} by size, ${data.length} ${noun}s up to the current one. Total ${fmt(total)}.`}
           >
             <rect data-now x={chart.plot.x0 + slot * nowIndex} y={chart.plot.y0} width={slot} height={chart.plot.y1 - chart.plot.y0} fill={NOW_BAND} />
             {chart.ticks.map((t, i) => (
@@ -154,24 +156,24 @@ function Details({ target, onClose }: { target: FlowTarget; onClose: () => void 
               </text>
             ))}
             {chart.points.map((pt, i) => {
-              const top = Math.min(pt.y, chart.zeroY);
-              const h = Math.abs(pt.y - chart.zeroY);
+              const amount = data[i].value; // signed
+              const h = chart.zeroY - pt.y;
               return (
                 <g key={pt.month} data-period={pt.month}>
-                  {pt.value !== 0 && (
+                  {amount !== 0 && (
                     <rect
                       data-bar
                       x={slotX(i) - barWidth / 2}
-                      y={top}
+                      y={pt.y}
                       width={barWidth}
                       height={Math.max(1, h)}
-                      fill={pt.value < 0 ? NEGATIVE : POSITIVE}
+                      fill={amount < 0 ? NEGATIVE : POSITIVE}
                       stroke={i === nowIndex ? "#000" : "none"}
                       strokeWidth={1.5}
                     />
                   )}
                   <rect x={chart.plot.x0 + slot * i} y={chart.plot.y0} width={slot} height={chart.plot.y1 - chart.plot.y0} fill="transparent">
-                    <title>{`${rangeText(pt.month, unit)}: ${fmt(pt.value)}${i === nowIndex ? ` (current ${noun})` : ""}`}</title>
+                    <title>{`${rangeText(pt.month, unit)}: ${fmt(amount)}${i === nowIndex ? ` (current ${noun})` : ""}`}</title>
                   </rect>
                 </g>
               );
@@ -179,9 +181,9 @@ function Details({ target, onClose }: { target: FlowTarget; onClose: () => void 
           </svg>
           <p style={{ fontSize: 13, margin: "6px 0 0", color: "#0b2a6f" }}>
             {name}: {fmt(total)} in total over {data.length} {noun}s (average {fmt(Math.round(total / data.length))} per {noun}).
-            Lowest {fmt(lowest!.value)} in {labelOf(lowest!.month, unit)}, highest {fmt(highest!.value)} in{" "}
-            {labelOf(highest!.month, unit)}. Real transactions only, expenses negative. The grey band is the current {noun}. Hover a
-            column for its value.
+            Largest: {fmt(largest!.value)} in {labelOf(largest!.month, unit)}. Real transactions only. Columns show the size of
+            the amount: <span style={{ color: NEGATIVE, fontWeight: "bold" }}>red</span> is money out (expenses, which are negative),
+            dark is money in. The grey band is the current {noun}. Hover a column for the exact amount.
           </p>
         </>
       )}
