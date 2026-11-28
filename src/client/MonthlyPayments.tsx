@@ -416,7 +416,7 @@ export function MonthlyPayments({
         </p>
       )}
 
-      <h3>Add a monthly payment</h3>
+      <h3>Add a recurring payment</h3>
       <form onSubmit={add} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <AccountSelect
           accounts={accounts}
