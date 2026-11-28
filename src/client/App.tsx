@@ -495,7 +495,7 @@ export function App() {
           value={manualAccountId}
           onChange={setManualAccountId}
           onCreated={loadAccounts}
-          label="From"
+          label="From/To"
           excludeId={isTransferForm ? manualToAccountId : null}
         />
         {isTransferForm && (
