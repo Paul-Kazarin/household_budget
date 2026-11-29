@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cardStyle } from "./cardStyle";
+import { MonthColumns, monthTableWidth } from "./MonthColumns";
 import { rangeText, type Unit } from "./period";
 import {
   NEGATIVE_FUTURE_VALUE,
@@ -39,6 +40,8 @@ export function CashflowTable({
   controls?: ReactNode;
 }) {
   const scrollRef = useCenterOnMonth(currentMonth, months.length > 0, months.join(","));
+  // Same column layout as Expenses and Income: in the Months view the current month is double width here.
+  const splitMonth = unit === "month" ? currentMonth : null;
 
   return (
     <section aria-label="Cashflow" style={cardStyle}>
@@ -50,7 +53,8 @@ export function CashflowTable({
         <p>No data yet.</p>
       ) : (
         <div ref={scrollRef} style={{ overflowX: "auto" }}>
-          <table style={{ borderCollapse: "separate", borderSpacing: 0, width: "100%" }}>
+          <table style={{ borderCollapse: "separate", borderSpacing: 0, tableLayout: "fixed", width: monthTableWidth(months, splitMonth) }}>
+            <MonthColumns months={months} splitMonth={splitMonth} merged />
             <thead>
               <tr>
                 <th style={th("left", true)}>{unit === "month" ? "Month" : unit === "week" ? "Week" : "Day"}</th>

@@ -2,6 +2,7 @@ import { useState, type CSSProperties, type ReactNode } from "react";
 import { UNCATEGORIZED, forecastFromRemaining, forecastedTotal, forecastedValue, monthExpectedTotal } from "./forecast";
 import { toCents } from "./money";
 import { cardStyle } from "./cardStyle";
+import { MonthColumns, monthTableWidth } from "./MonthColumns";
 import { MAX_FORECAST_DAYS, MAX_FORECAST_WEEKS, rangeText, type Unit } from "./period";
 import {
   NEGATIVE_FUTURE_VALUE,
@@ -167,7 +168,8 @@ export function SummaryTable({
         <p>No {title.toLowerCase()} yet.</p>
       ) : (
         <div ref={scrollRef} style={{ overflowX: "auto" }}>
-          <table style={{ borderCollapse: "separate", borderSpacing: 0, width: "100%" }}>
+          <table style={{ borderCollapse: "separate", borderSpacing: 0, tableLayout: "fixed", width: monthTableWidth(months, splitKey) }}>
+            <MonthColumns months={months} splitMonth={splitKey} />
             <thead>
               <tr>
                 <th rowSpan={splitKey ? 2 : 1} style={th("left", true)}>Category</th>
@@ -208,7 +210,7 @@ export function SummaryTable({
             <tbody>
               {names.map((name) => (
                 <tr key={name}>
-                  <td style={td("left", undefined, true)}>{name}</td>
+                  <td style={td("left", undefined, true)} title={name}>{name}</td>
                   {months.map((m) => {
                     const v = cell.get(`${name}|${m}`);
                     const projected = projectedMonths.has(m);

@@ -39,13 +39,19 @@ export const nowCell = (
     : {}),
 });
 
-// The first column stays in place while the month columns scroll sideways.
+// Column widths of the Expenses, Income and Cashflow tables (see MonthColumns): the same in all three.
+export const FROZEN_W = 170;
+export const COL_W = 112;
+// The first column stays in place while the month columns scroll sideways. A long name is cut with an ellipsis.
 export const frozen: CSSProperties = {
   position: "sticky",
   left: 0,
   zIndex: 1,
   background: "white",
-  minWidth: 150,
+  width: FROZEN_W,
+  maxWidth: FROZEN_W,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
   borderRight: "1px solid #ccc",
 };
 export const th = (align: "left" | "right", first = false, projected = false): CSSProperties => ({
@@ -71,6 +77,34 @@ export const td = (
   ...(first ? frozen : {}),
 });
 
+// The Expenses, Income and Cashflow tables scroll together: because their columns line up (MonthColumns), one
+// scroll position shows the same months in all of them.
+const synced = new Set<HTMLElement>();
+// The scrollLeft we set ourselves on a table: the scroll event it causes is not the user's, so it is ignored.
+const echoes = new Map<HTMLElement, number>();
+function onSyncedScroll(e: Event) {
+  const src = e.currentTarget as HTMLElement;
+  if (echoes.get(src) === src.scrollLeft) {
+    echoes.delete(src);
+    return;
+  }
+  echoes.delete(src);
+  for (const other of synced) {
+    if (other === src || other.scrollLeft === src.scrollLeft) continue;
+    const before = other.scrollLeft;
+    other.scrollLeft = src.scrollLeft;
+    if (other.scrollLeft !== before) echoes.set(other, other.scrollLeft);
+  }
+}
+function registerSyncedScroller(el: HTMLElement) {
+  synced.add(el);
+  el.addEventListener("scroll", onSyncedScroll, { passive: true });
+  return () => {
+    synced.delete(el);
+    echoes.delete(el);
+    el.removeEventListener("scroll", onSyncedScroll);
+  };
+}
 /**
  * Scroll container ref that shows the current month by default, centered in the space right of
  * the frozen first column, with a few past and future months around it. It scrolls when the table
@@ -79,6 +113,12 @@ export const td = (
  */
 export function useCenterOnMonth(currentMonth: string, hasRows: boolean, monthsKey: string) {
   const ref = useRef<HTMLDivElement>(null);
+  // Scrolling this table scrolls the other month tables too, and the other way round.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    return registerSyncedScroller(el);
+  }, [hasRows]);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
