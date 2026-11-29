@@ -307,7 +307,7 @@ Deletes a transaction.
 Response: `204` with no body. Returns `204` even if the id does not exist.
 
 ## Monthly payments
-Shown as **Payments (Expenses)** on the page. The endpoint keeps its original name.
+Shown as **Spending - Recurring Payments** on the page. The endpoint keeps its original name.
 Monthly payment object:
 | Field | Type | Notes |
 |---|---|---|
@@ -338,7 +338,7 @@ Responses: `204`, `400` for an invalid field or no fields (`{ "error": "Invalid 
 ### `DELETE /api/monthly-payments/:id`
 Response: `204` with no body. Returns `204` even if the id does not exist.
 ## Income sources
-Shown as **Income (Net)** on the page.
+Shown as **Earnings - Income (Net)** on the page.
 
 Expected income, shown in the "Income" table on the right of the page. This is separate from income transactions.
 
