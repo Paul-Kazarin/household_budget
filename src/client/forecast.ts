@@ -227,7 +227,7 @@ export function forecastedTotal(
 }
 
 /**
- * Whether the Expenses cell "Real + forecasted" is greater than the Income one. Expenses are negative,
+ * Whether the Expenses cell "Fact + Plan" is greater than the Income one. Expenses are negative,
  * so their size is compared: -15502.67 is greater than 15264.00.
  */
 export function expensesExceedIncome(expenseExpectedCents: number, incomeExpectedCents: number): boolean {

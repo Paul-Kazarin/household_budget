@@ -311,7 +311,7 @@ export function App() {
   // Cash and balances still count it, because it does move money between accounts.
   const withoutTransfers = (m: Map<string, number>) => new Map([...m].filter(([category]) => !isTransfer(category)));
   // With the user's own adjustments applied.
-  // Current month's "Real + forecasted" for one table (same sum the table shows).
+  // Current month's "Fact + Plan" for one table (same sum the table shows).
   const expectedOf = (kind: "expense" | "income") => {
     const reals = new Map<string, number>();
     for (const r of allRows) {
@@ -369,7 +369,7 @@ export function App() {
     const mine = (i: { account: string | null }) => account === null || i.account === account;
     if (unit === "month") {
       const rows = mergeRows(realRows, summarizeForecast(forecast.items.filter(mine)));
-      // The current month's change is its Income plus Expenses "Real + forecasted" (expenses are negative),
+      // The current month's change is its Income plus Expenses "Fact + Plan" (expenses are negative),
       // so it follows real transactions and forecast adjustments automatically. For one account the
       // forecast is the calculated one: adjustments are made for all accounts together.
       const expected = (kind: "expense" | "income") => {

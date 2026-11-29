@@ -68,7 +68,7 @@ export function SummaryTable({
   projectedMonths: Set<string>;
   /** The current period's key (the month, the day or the week's Monday). */
   currentMonth: string;
-  /** Column unit. The current-month split (real / forecasted, adjustments, Real + forecasted) exists only for months. */
+  /** Column unit. The current-month split (real / forecasted, adjustments, Fact + Plan) exists only for months. */
   unit?: Unit;
   /** Forecast for the whole current month by category (signed sums, expenses negative). */
   currentForecast: Map<string, number>;
@@ -336,7 +336,7 @@ export function SummaryTable({
               {/* Under the current month's Total: real total plus forecasted total, in one cell. It closes the grey block. */}
               {splitKey && (
               <tr style={{ fontWeight: "bold" }}>
-                <td style={td("left", undefined, true)}>Real + forecasted</td>
+                <td style={td("left", undefined, true)}>Fact + Plan</td>
                 {months.map((m) => {
                   if (m !== splitKey) return <td key={m} style={td("right")} />;
                   const sum = monthExpectedTotal(forecastedSum, monthTotal(m));
@@ -346,7 +346,7 @@ export function SummaryTable({
                       key={m}
                       colSpan={2}
                       data-part="expected"
-                      title={`Real ${fmt(sum.real)} plus forecasted ${fmt(sum.forecasted)}${expectedExceedsIncome ? ", higher than income's Real + forecasted" : ""}`}
+                      title={`Real ${fmt(sum.real)} plus forecasted ${fmt(sum.forecasted)}${expectedExceedsIncome ? ", higher than income's Fact + Plan" : ""}`}
                       style={{
                         ...td("right", empty ? undefined : sum.cents),
                         background: NOW_BG,
@@ -385,7 +385,7 @@ export function SummaryTable({
           The current month is split: <strong>real</strong> is what was added or imported,{" "}
           <strong>forecasted</strong> is the month's forecast minus real{kind === "expense" ? " (shown negative, like the other expense amounts)" : ""}.{" "}
           <span style={{ color: NEGATIVE_FUTURE_VALUE }}>Pink</span> means real is already greater than the
-          forecast. The row under Total adds the real and forecasted totals{kind === "expense" ? "; a thick red border means it is higher than income's Real + forecasted" : ""}. Click a forecasted value to adjust what you still expect this month (<strong>*</strong> marks an
+          forecast. The row under Total adds the real and forecasted totals{kind === "expense" ? "; a thick red border means it is higher than income's Fact + Plan" : ""}. Click a forecasted value to adjust what you still expect this month (<strong>*</strong> marks an
           adjusted one; clear it to go back to the calculated forecast).
         </p>
       )}

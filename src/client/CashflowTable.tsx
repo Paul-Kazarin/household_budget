@@ -123,7 +123,7 @@ export function CashflowTable({
           </>
         )}
         Balance starts from the total of the accounts' initial balances (the cash at the start of the current
-        month) and adds this month's Income and Expenses "Real + forecasted" (so it updates as you add transactions or adjust forecasts). Each blue month then adds its income and subtracts
+        month) and adds this month's Income and Expenses "Fact + Plan" (so it updates as you add transactions or adjust forecasts). Each blue month then adds its income and subtracts
         its expenses (forecast plus real transactions dated in it). Earlier months are worked out backwards
         from the start. Pink means the forecast is below zero. Account flow is the same calculation for the account you choose in its dropdown (its initial balance, its transactions and the payments and income assigned to it; adjusted forecasts are not applied to it). Your last choice is remembered.
       </p>
