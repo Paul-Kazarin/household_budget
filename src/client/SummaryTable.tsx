@@ -3,6 +3,8 @@ import { UNCATEGORIZED, forecastFromRemaining, forecastedTotal, forecastedValue,
 import { toCents } from "./money";
 import { cardStyle } from "./cardStyle";
 import { MonthColumns, monthTableWidth } from "./MonthColumns";
+import { CategoryPieDialog, type PieAmount } from "./CategoryPieDialog";
+import { headerButtonStyle } from "./buttonStyle";
 import { MAX_FORECAST_DAYS, MAX_FORECAST_WEEKS, rangeText, type Unit } from "./period";
 import {
   NEGATIVE_FUTURE_VALUE,
@@ -98,6 +100,18 @@ export function SummaryTable({
   const nowBg = (m: string): CSSProperties => (unit !== "month" && m === currentMonth ? { background: NOW_BG } : {});
   const noun = unit === "month" ? "month" : unit;
   const hasRows = rows.length > 0 || currentForecast.size > 0;
+  const [pieOpen, setPieOpen] = useState(false);
+  // The pie chart: per category, what is real so far, and what is expected for the whole month (Fact + Plan: the
+  // larger of real and forecast, which adds up to the Fact + Plan row; a category over its forecast counts once).
+  const pieFact: PieAmount[] = [];
+  const piePlan: PieAmount[] = [];
+  for (const name of names) {
+    const real = cell.get(`${name}|${currentMonth}`) ?? 0;
+    const forecast = currentForecast.get(name) ?? 0;
+    const sign = kind === "expense" ? -1 : 1;
+    pieFact.push({ label: name, cents: real });
+    piePlan.push({ label: name, cents: sign * Math.max(Math.abs(real), Math.abs(forecast)) });
+  }
 
   // Adjusting the current month's forecast: click a "forecasted" cell, type what is still expected.
   const [editing, setEditing] = useState<{ category: string; text: string } | null>(null);
@@ -191,6 +205,18 @@ export function SummaryTable({
                         borderTopRightRadius: 6,
                       }}
                     >
+                      {/* Opens a pie chart of this month by category. */}
+                      <div style={{ marginBottom: 4 }}>
+                        <button
+                          type="button"
+                          data-pie-button
+                          title={`Pie chart of ${title.toLowerCase()} by category this month`}
+                          style={{ ...headerButtonStyle, padding: "0 7px", fontSize: 12, fontWeight: "normal" }}
+                          onClick={() => setPieOpen(true)}
+                        >
+                          Chart
+                        </button>
+                      </div>
                       {monthLabel(m, unit)}
                     </th>
                   ) : (
@@ -388,6 +414,16 @@ export function SummaryTable({
           forecast. The row under Total adds the real and forecasted totals{kind === "expense" ? "; a thick red border means it is higher than income's Fact + Plan" : ""}. Click a forecasted value to adjust what you still expect this month (<strong>*</strong> marks an
           adjusted one; clear it to go back to the calculated forecast).
         </p>
+      )}
+      {splitKey && (
+        <CategoryPieDialog
+          open={pieOpen}
+          onClose={() => setPieOpen(false)}
+          title={`${title} · ${monthLabel(splitKey, unit)}`}
+          kind={kind}
+          fact={pieFact}
+          plan={piePlan}
+        />
       )}
     </section>
   );
