@@ -47,7 +47,7 @@ export function CashChart({
         </h2>
         {controls}
       </div>
-        <p>Nothing to chart yet. Add Payments (Expenses) or Income (Net), and set the number of forecast months.</p>
+        <p>Nothing to chart yet. Add Spending - Recurring Payments or Earnings - Income (Net), and set the number of forecast months.</p>
       </section>
     );
   }

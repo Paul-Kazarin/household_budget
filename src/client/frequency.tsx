@@ -11,7 +11,7 @@ export const FREQUENCIES: { value: string; label: string }[] = [
 ];
 export const frequencyLabel = (v: string) => FREQUENCIES.find((f) => f.value === v)?.label ?? v;
 
-/** Frequency dropdown for Income (Net) and Payments (Expenses): controlled with `value`, or uncontrolled (monthly) with `name`. */
+/** Frequency dropdown for Earnings - Income (Net) and Spending - Recurring Payments: controlled with `value`, or uncontrolled (monthly) with `name`. */
 export function FrequencySelect({
   value,
   onChange,

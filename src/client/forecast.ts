@@ -284,8 +284,8 @@ export function forecastedValue(
  * Builds the forecast: one item per expected payment and payday, for the `count` months after the
  * current one (at most 60). Real transactions dated in those months are not part of the forecast;
  * the page adds them on top.
- * Expenses come from Payments (Expenses) (from their start date at their frequency, up to their end date).
- * Income comes from the Income (Net) table (from its starting date). Sources without a starting date
+ * Expenses come from Spending - Recurring Payments (from their start date at their frequency, up to their end date).
+ * Income comes from the Earnings - Income (Net) table (from its starting date). Sources without a starting date
  * cannot be scheduled and are counted in `unscheduledSources`.
  */
 export function generateForecast(args: {
