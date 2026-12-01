@@ -6,7 +6,7 @@ import {
 } from "react";
 import { isTransfer } from "./transfer";
 import { AccountSelect, type Account } from "./AccountSelect";
-import { paymentTiming } from "./payments";
+import { nextPaymentDate, paymentTiming } from "./payments";
 import { FrequencySelect, frequencyLabel } from "./frequency";
 import { monthlyEquivalentCents } from "./income";
 import { CategorySelect } from "./CategorySelect";
@@ -50,12 +50,12 @@ const AHEAD_BG = "#ffc0cb"; // pink: a payment this month is today or still to c
 const BEHIND_BG = "#c8f0c8"; // green: this month's payments have all passed
 const th: CSSProperties = {
   textAlign: "left",
-  padding: "6px 3px",
+  padding: "6px 2px",
   borderBottom: "1px solid #999",
   verticalAlign: "bottom",
 };
 // Text columns may wrap; numbers, dates and buttons stay on one line.
-const td: CSSProperties = { padding: "4px 3px", borderBottom: "1px solid #eee", verticalAlign: "top" };
+const td: CSSProperties = { padding: "4px 2px", borderBottom: "1px solid #eee", verticalAlign: "top" };
 const tdNoWrap: CSSProperties = { ...td, whiteSpace: "nowrap" };
 
 const timingBg = (t: "ahead" | "behind" | "none") => (t === "ahead" ? AHEAD_BG : t === "behind" ? BEHIND_BG : undefined);
@@ -66,12 +66,10 @@ export function MonthlyPayments({
   onCategoriesChanged,
   subcategories,
   payments,
-  setPayments,
   reload,
 }: {
   subcategories: Subcategory[];
   payments: Payment[];
-  setPayments: React.Dispatch<React.SetStateAction<Payment[]>>;
   reload: () => Promise<void> | void;
   accounts: Account[];
   onAccountsChanged: () => Promise<void> | void;
@@ -112,27 +110,6 @@ export function MonthlyPayments({
     setCategoryId(null);
     setSubcategoryId(null);
     reload();
-  };
-
-  // The end date can be changed right in the table row.
-  const setEndDate = async (p: Payment, value: string) => {
-    const next = value || null;
-    if (next && p.start_date && next < p.start_date) {
-      setError("The end date is before the start date.");
-      return;
-    }
-    setPayments((prev) => prev.map((x) => (x.id === p.id ? { ...x, end_date: next } : x)));
-    const res = await fetch(`/api/monthly-payments/${p.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ end_date: next }),
-    });
-    if (!res.ok) {
-      setError("Could not save the date.");
-      reload();
-    } else {
-      setError("");
-    }
   };
 
   const startEdit = (p: Payment) => {
@@ -221,17 +198,18 @@ export function MonthlyPayments({
       <h2 style={{ marginTop: 0 }}>Spending - Recurring Payments</h2>
       {error && <p style={{ color: "crimson" }}>{error}</p>}
       <div style={{ overflowX: "auto" }}>
-        <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 14 }}>
+        <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 13 }}>
           <thead>
             <tr>
-              <th style={th}>Where from</th>
-              <th style={th}>Where to</th>
+              <th style={th}>Source</th>
+              <th style={th}>Payee</th>
               <th style={th}>What for</th>
               <th style={th}>Category</th>
               <th style={th}>Sub&shy;category</th>
               <th style={th}>Frequency</th>
               <th style={th}>Start date</th>
               <th style={th}>End date</th>
+              <th style={th}>Next payment date</th>
               <th style={{ ...th, textAlign: "right" }}>Amount</th>
               <th style={{ ...th, textAlign: "right" }}>Per month</th>
               <th style={th} />
@@ -240,7 +218,7 @@ export function MonthlyPayments({
           <tbody>
             {payments.length === 0 && (
               <tr>
-                <td style={td} colSpan={11}>No monthly payments yet.</td>
+                <td style={td} colSpan={12}>No monthly payments yet.</td>
               </tr>
             )}
             {payments.map((p) =>
@@ -256,7 +234,7 @@ export function MonthlyPayments({
                   </td>
                   <td style={td}>
                     <input
-                      aria-label="Where to"
+                      aria-label="Payee"
                       autoFocus
                       value={draft.where_to}
                       maxLength={200}
@@ -311,6 +289,7 @@ export function MonthlyPayments({
                       onChange={(e) => setDraft({ ...draft, end: e.target.value })}
                     />
                   </td>
+                  <td style={tdNoWrap} />
                   <td style={tdNoWrap}>
                     <input
                       aria-label="Amount"
@@ -359,17 +338,8 @@ export function MonthlyPayments({
                   <td style={td}>{p.subcategory ?? ""}</td>
                   <td style={td}>{frequencyLabel(p.frequency)}</td>
                   <td style={tdNoWrap}>{p.start_date ?? ""}</td>
-                  <td style={tdNoWrap}>
-                    <input
-                      type="date"
-                      aria-label={`End date for ${p.where_to}`}
-                      style={{ fontSize: 12, width: 96 }}
-                      value={p.end_date ?? ""}
-                      min={p.start_date ?? undefined}
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={(e) => setEndDate(p, e.target.value)}
-                    />
-                  </td>
+                  <td style={tdNoWrap}>{p.end_date ?? ""}</td>
+                  <td style={tdNoWrap}>{nextPaymentDate(p, today) ?? ""}</td>
                   <td style={{ ...tdNoWrap, textAlign: "right" }}>{fmt(p.amount_cents)}</td>
                   <td style={{ ...tdNoWrap, textAlign: "right" }}>
                     {fmt(monthlyEquivalentCents(p.amount_cents, p.frequency))}
@@ -392,7 +362,7 @@ export function MonthlyPayments({
           {payments.length > 0 && (
             <tfoot>
               <tr style={{ fontWeight: "bold" }}>
-                <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={9}>Total per month</td>
+                <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={10}>Total per month</td>
                 <td style={{ ...tdNoWrap, textAlign: "right", borderTop: "2px solid #333" }}>{fmt(total)}</td>
                 <td style={{ ...td, borderTop: "2px solid #333" }} />
               </tr>
@@ -403,7 +373,7 @@ export function MonthlyPayments({
       {payments.length > 0 && (
         <p style={{ fontSize: 13, margin: "8px 0 0", color: "#555" }}>
           Click a row to edit it. Enter saves, Esc cancels. The forecast starts on the start date, repeats at the
-          frequency, and stops after the end date (change it right in the row). Per month is the monthly equivalent:
+          frequency, and stops after the end date. Next payment date is the first payment dated today or later (blank once the payment has ended). Per month is the monthly equivalent:
           weekly × 52 ÷ 12, every 2 weeks × 26 ÷ 12, twice a month × 2, quarterly ÷ 3, twice a year ÷ 6, yearly ÷ 12,
           every 2 years ÷ 24, every 3 years ÷ 36.
         </p>
@@ -424,7 +394,7 @@ export function MonthlyPayments({
           onChange={setAccountId}
           onCreated={onAccountsChanged}
         />
-        <input name="where_to" placeholder="Where to" required maxLength={200} />
+        <input name="where_to" placeholder="Payee" required maxLength={200} />
         <input name="what_for" placeholder="What for" maxLength={200} />
         <CategorySelect
           categories={categories}

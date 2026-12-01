@@ -1,4 +1,5 @@
 import { paymentDates } from "./forecast";
+import { addDays, todayIso } from "./period";
 
 export type Timing = "ahead" | "behind" | "none";
 
@@ -23,4 +24,23 @@ export function paymentTiming(
   const dates = paymentDates(p as Parameters<typeof paymentDates>[0], first, last);
   if (dates.length === 0) return "none";
   return dates.some((d) => d >= todayIso) ? "ahead" : "behind";
+}
+
+/** The longest gap between two payments is 3 years (every 3 years), so a window this long always holds the next one. */
+const LOOKAHEAD_DAYS = 3 * 366 + 5;
+
+/**
+ * The date of the next payment: the first one dated today or later (a payment due today counts as next), or null
+ * when there is none: the payment has ended (its end date is before its next date) or has no start date. A payment
+ * that has not started yet gives its start date.
+ */
+export function nextPaymentDate(
+  p: { frequency: string; start_date: string | null; end_date: string | null },
+  today: Date
+): string | null {
+  if (!p.start_date) return null;
+  const from = todayIso(today);
+  if (p.start_date >= from) return p.end_date && p.end_date < p.start_date ? null : p.start_date;
+  const [first] = paymentDates(p as Parameters<typeof paymentDates>[0], from, addDays(from, LOOKAHEAD_DAYS));
+  return first ?? null;
 }

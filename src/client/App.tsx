@@ -585,7 +585,6 @@ export function App() {
           categories={categories}
           onCategoriesChanged={loadCategories}
           payments={payments}
-          setPayments={setPayments}
           reload={loadPayments}
         />
         <IncomeSources

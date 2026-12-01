@@ -360,12 +360,13 @@
         </p>
         <table>
           <tr><th>Column</th><th>Meaning</th></tr>
-          <tr><td>Where from</td><td>The bank account the money leaves.</td></tr>
-          <tr><td>Where to, What for</td><td>Who you pay and why.</td></tr>
+          <tr><td>Source</td><td>The bank account the money leaves.</td></tr>
+          <tr><td>Payee, What for</td><td>Who you pay and why.</td></tr>
           <tr><td>Category, Subcategory</td><td>Where it appears in the Expenses table.</td></tr>
           <tr><td>Frequency</td><td>Weekly, every 2 weeks, twice a month, monthly, quarterly, twice a year, yearly, every 2 years or every 3 years.</td></tr>
           <tr><td>Start date</td><td>The first payment. Every later payment follows from it, at the frequency. Required.</td></tr>
-          <tr><td>End date</td><td>Optional. The last possible payment: nothing is forecast after this date. You can change it right in the table row.</td></tr>
+          <tr><td>End date</td><td>Optional. The last possible payment: nothing is forecast after this date. Click the row to change it, like the start date.</td></tr>
+          <tr><td>Next payment date</td><td><em>Calculated:</em> the first payment dated today or later (a payment due today counts). A payment that has not started yet shows its start date, and one that has ended shows nothing.</td></tr>
           <tr><td>Amount, Per month</td><td>The amount per payment, and its monthly equivalent (a weekly amount × 52 ÷ 12, a yearly one ÷ 12, an every-3-years one ÷ 36, and so on).</td></tr>
         </table>
         <ul>
