@@ -528,6 +528,11 @@ app.get("/api/transactions", async (c) => {
   const accountRaw = c.req.query("account_id") ?? null;
   const accountFilter = accountRaw === null ? null : Number(accountRaw);
   if (accountFilter !== null && !Number.isInteger(accountFilter)) return c.json({ error: "Invalid account_id" }, 400);
+  // With account_id, balance_from=YYYY-MM-DD adds `balance_cents` (the account's balance after each transaction).
+  const balanceFrom = c.req.query("balance_from") ?? null;
+  if (balanceFrom !== null && (!isDate(balanceFrom) || accountFilter === null)) {
+    return c.json({ error: "Invalid balance_from" }, 400);
+  }
   const limitRaw = c.req.query("limit") ?? null;
   const limit = limitRaw === null ? 500 : Number(limitRaw);
   if (!Number.isInteger(limit) || limit < 1 || limit > 500) return c.json({ error: "Invalid limit" }, 400);
@@ -550,8 +555,30 @@ app.get("/api/transactions", async (c) => {
      ORDER BY t.date DESC, t.id DESC LIMIT ?8`
   )
     .bind(month, category, kind, from, to, c.get("userId"), accountFilter, limit)
-    .all();
-  return c.json(results);
+    .all<{ id: number; date: string }>();
+  if (balanceFrom === null) return c.json(results);
+  // The balance the Bank accounts table shows is the initial balance plus the transactions dated from
+  // `balance_from` on, so the initial balance stands for the day before it. Walk forward from it for
+  // transactions dated on or after `balance_from`, and backwards for earlier ones.
+  const acct = await c.env.DB.prepare("SELECT initial_balance_cents AS initial FROM bank_accounts WHERE id = ? AND user_id = ?")
+    .bind(accountFilter, c.get("userId"))
+    .first<{ initial: number }>();
+  if (!acct) return c.json(results.map((r) => ({ ...r, balance_cents: null })));
+  const all = (
+    await c.env.DB.prepare("SELECT id, date, amount_cents FROM transactions WHERE account_id = ? AND user_id = ? ORDER BY date, id")
+      .bind(accountFilter, c.get("userId"))
+      .all<{ id: number; date: string; amount_cents: number }>()
+  ).results;
+  const after = new Map<number, number>();
+  let run = acct.initial;
+  for (const t of all) if (t.date >= balanceFrom) after.set(t.id, (run += t.amount_cents));
+  run = acct.initial;
+  for (let i = all.length - 1; i >= 0; i--) {
+    if (all[i].date >= balanceFrom) continue;
+    after.set(all[i].id, run);
+    run -= all[i].amount_cents;
+  }
+  return c.json(results.map((r) => ({ ...r, balance_cents: after.get(r.id) ?? null })));
 });
 
 app.post("/api/transactions", async (c) => {

@@ -18,6 +18,8 @@ type Tx = {
   account_id: number | null;
   account: string | null;
   suspicious: number;
+  /** Only when the list was requested with balance_from: the account balance after this transaction. */
+  balance_cents?: number | null;
 };
 
 export type Kind = "expense" | "income";
@@ -34,6 +36,8 @@ export type Detail = {
   accountId?: number;
   to?: string;
   limit?: number;
+  /** First day the balance counts from (the Bank accounts table's window); adds the Balance column. */
+  balanceFrom?: string;
 };
 type Named = { id: number; name: string };
 
@@ -47,6 +51,7 @@ type Line = {
   subcategory: string | null;
   amount_cents: number;
   suspicious: boolean;
+  balance_cents: number | null;
   tx: Tx | null;
 };
 
@@ -113,6 +118,7 @@ export function TransactionsDialog({
     const q = new URLSearchParams();
     if (detail.accountId !== undefined) {
       q.set("account_id", String(detail.accountId));
+      if (detail.balanceFrom) q.set("balance_from", detail.balanceFrom);
       if (rangeFrom || rangeTo) {
         // A chosen period: every transaction in it (the server returns at most 500).
         if (rangeBackwards) {
@@ -270,6 +276,7 @@ export function TransactionsDialog({
     subcategory: t.subcategory,
     amount_cents: t.amount_cents,
     suspicious: !!t.suspicious,
+    balance_cents: t.balance_cents ?? null,
     tx: t,
   }));
   const planned: Line[] = (forecast ?? []).filter((f) => !hide(f.category)).map((f, i) => ({
@@ -281,12 +288,14 @@ export function TransactionsDialog({
     subcategory: f.subcategory ?? null,
     amount_cents: f.amount_cents,
     suspicious: false,
+    balance_cents: null,
     tx: null,
   }));
   // Future months list real and forecast lines together in date order (real first on the same day).
   const lines = forecast ? [...actual, ...planned].sort((a, b) => a.date.localeCompare(b.date)) : actual;
   const total = lines.reduce((sum, l) => sum + l.amount_cents, 0);
   const hasReal = actual.length > 0;
+  const showBalance = detail?.accountId !== undefined && detail.balanceFrom !== undefined;
 
   return (
     <Dialog
@@ -336,6 +345,7 @@ export function TransactionsDialog({
                 <th>Category</th>
                 <th>Subcategory</th>
                 <th style={{ textAlign: "right" }}>Amount</th>
+                {showBalance && <th style={{ textAlign: "right" }}>Balance</th>}
                 <th />
               </tr>
             </thead>
@@ -407,6 +417,7 @@ export function TransactionsDialog({
                         onChange={(e) => setDraft({ ...draft, amount: e.target.value })}
                       />
                     </td>
+                    {showBalance && <td />}
                     <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
                       <button onClick={saveEdit}>Save</button> <button onClick={cancelEdit}>Cancel</button>
                     </td>
@@ -435,6 +446,11 @@ export function TransactionsDialog({
                     <td style={{ textAlign: "right", color: l.tx && l.amount_cents < 0 ? "#b00020" : undefined }}>
                       {fmt(l.amount_cents)}
                     </td>
+                    {showBalance && (
+                      <td style={{ textAlign: "right", whiteSpace: "nowrap", color: l.balance_cents !== null && l.balance_cents < 0 ? "#b00020" : undefined }}>
+                        {l.balance_cents === null ? "" : fmt(l.balance_cents)}
+                      </td>
+                    )}
                     <td style={{ textAlign: "right" }}>
                       {l.tx && (
                         <button

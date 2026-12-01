@@ -483,7 +483,7 @@ export function App() {
         from={balanceWindow().from}
         to={balanceWindow().to}
         onSelect={(a) =>
-          setDetail({ category: null, month: "", kind: null, accountId: a.id, to: balanceWindow().to, limit: LAST_TRANSACTIONS })
+          setDetail({ category: null, month: "", kind: null, accountId: a.id, to: balanceWindow().to, balanceFrom: balanceWindow().from, limit: LAST_TRANSACTIONS })
         }
       />
       <section aria-label="Add transactions" style={cardStyle}>

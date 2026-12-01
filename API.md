@@ -189,6 +189,7 @@ Optional query parameters:
 - `category`: a category name, or `Uncategorized` for transactions without one.
 - `kind`: `expense` (negative amounts) or `income` (zero or positive). Returns `400` otherwise.
 - `account_id`: only that bank account's transactions. Returns `400` if not an integer.
+- `balance_from`: `YYYY-MM-DD`, only together with `account_id` (`400` otherwise or if malformed). Adds `balance_cents` to each item: the account's balance after that transaction. The balance counts the initial balance plus transactions dated from `balance_from` on (as on the Bank accounts table), walking backwards from the initial balance for earlier transactions. Same-day transactions are ordered by id.
 - `limit`: how many of the newest to return, 1 to 500 (default 500). Returns `400` otherwise.
 
 Response `200`:
