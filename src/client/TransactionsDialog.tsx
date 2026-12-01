@@ -18,7 +18,7 @@ type Tx = {
   account_id: number | null;
   account: string | null;
   suspicious: number;
-  /** Only when the list was requested with balance_from: the account balance after this transaction. */
+  /** Only when the list was requested with balance=1: the account balance after this transaction. */
   balance_cents?: number | null;
 };
 
@@ -36,8 +36,8 @@ export type Detail = {
   accountId?: number;
   to?: string;
   limit?: number;
-  /** First day the balance counts from (the Bank accounts table's window); adds the Balance column. */
-  balanceFrom?: string;
+  /** Adds the Balance column (the account's balance after each transaction). */
+  showBalance?: boolean;
 };
 type Named = { id: number; name: string };
 
@@ -118,7 +118,7 @@ export function TransactionsDialog({
     const q = new URLSearchParams();
     if (detail.accountId !== undefined) {
       q.set("account_id", String(detail.accountId));
-      if (detail.balanceFrom) q.set("balance_from", detail.balanceFrom);
+      if (detail.showBalance) q.set("balance", "1");
       if (rangeFrom || rangeTo) {
         // A chosen period: every transaction in it (the server returns at most 500).
         if (rangeBackwards) {
@@ -295,7 +295,7 @@ export function TransactionsDialog({
   const lines = forecast ? [...actual, ...planned].sort((a, b) => a.date.localeCompare(b.date)) : actual;
   const total = lines.reduce((sum, l) => sum + l.amount_cents, 0);
   const hasReal = actual.length > 0;
-  const showBalance = detail?.accountId !== undefined && detail.balanceFrom !== undefined;
+  const showBalance = detail?.accountId !== undefined && detail.showBalance === true;
 
   return (
     <Dialog

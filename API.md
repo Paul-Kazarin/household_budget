@@ -150,7 +150,7 @@ Returns each bank account's balance (with its account type name in `type`, or `n
 
 Query parameters (both optional, `YYYY-MM-DD`, inclusive): `from` and `to`. Without them every transaction counts. A malformed date returns `400` `{ "error": "Invalid date" }`.
 
-The page calls it with `from` = the first day of the current month and `to` = today, so the balance does not include earlier months or transactions dated after today.
+The page calls it with `to` = today for the Bank accounts cards (every transaction through today counts), and with `to` = the last day of the previous month for the Cashflow starting cash.
 
 Response `200`:
 ```json
@@ -189,7 +189,7 @@ Optional query parameters:
 - `category`: a category name, or `Uncategorized` for transactions without one.
 - `kind`: `expense` (negative amounts) or `income` (zero or positive). Returns `400` otherwise.
 - `account_id`: only that bank account's transactions. Returns `400` if not an integer.
-- `balance_from`: `YYYY-MM-DD`, only together with `account_id` (`400` otherwise or if malformed). Adds `balance_cents` to each item: the account's balance after that transaction. The balance counts the initial balance plus transactions dated from `balance_from` on (as on the Bank accounts table), walking backwards from the initial balance for earlier transactions. Same-day transactions are ordered by id.
+- `balance`: `1`, only together with `account_id` (`400` otherwise). Adds `balance_cents` to each item: the account's balance after that transaction, which is its initial balance plus every transaction up to and including it (by date, then id).
 - `limit`: how many of the newest to return, 1 to 500 (default 500). Returns `400` otherwise.
 
 Response `200`:

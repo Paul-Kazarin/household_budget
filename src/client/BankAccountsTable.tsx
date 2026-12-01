@@ -88,13 +88,10 @@ function BalancesCard({
 /** Two side-by-side tables: Cash accounts (left) and Savings (right), each with its own total. */
 export function BankAccountsTable({
   balances,
-  from,
   to,
   onSelect,
 }: {
   balances: AccountBalance[];
-  /** First day (YYYY-MM-DD) whose real transactions are added to the initial balance. */
-  from: string;
   /** Last day (YYYY-MM-DD): today. */
   to: string;
   /** Opens the account's newest transactions (editable). */
@@ -118,8 +115,8 @@ export function BankAccountsTable({
         onSelect={onSelect}
       />
       <p style={{ gridColumn: "1 / -1", fontSize: 13, margin: 0, color: PROJECTED_LABEL }}>
-        Current balance is the account's initial balance plus its real transactions dated from {from} through
-        today ({to}). Earlier months and transactions dated after today are not counted. Change an initial
+        Current balance is the account's initial balance plus all its real transactions through today ({to}).
+        Transactions dated after today are not counted yet. Change an initial
         balance in "Edit bank accounts". Accounts of type Saving, Stock, Retirement and Cryptocurrency are listed
         under Savings, all others under Cash accounts. Click a balance to see the last transactions. Accounts with a
         zero balance are not listed{hidden > 0 ? ` (${hidden} hidden right now)` : ""}.

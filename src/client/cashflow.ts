@@ -3,7 +3,7 @@ export type CashRow = { month: string; total_cents: number };
 /**
  * Cash at the end of each month. `months` must be sorted and include `currentMonth`.
  *
- * `startCents` is the total of the accounts' initial balances, which is the cash at the start of
+ * `startCents` is the total of the accounts' balances at the end of last month, which is the cash at the start of
  * the current month (the end of the month before it). From there:
  * - the current month adds its real transactions,
  * - each later month adds its rows (expenses are negative, so every row is simply added),

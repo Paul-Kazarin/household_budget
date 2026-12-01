@@ -71,6 +71,8 @@ export function App() {
   const flowKey = (u: Unit, id: number | null) => `${u === "month" ? "month" : "day"}:${id}`;
   const [payments, setPayments] = useState<Payment[]>([]);
   const [balances, setBalances] = useState<AccountBalance[]>([]);
+  // Balances at the end of the previous month: the cash at the start of the current month.
+  const [startBalances, setStartBalances] = useState<AccountBalance[]>([]);
   const [overrides, setOverrides] = useState<ForecastOverride[]>([]);
   const [incomeSources, setIncomeSources] = useState<Source[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -103,23 +105,26 @@ export function App() {
   const [forecastMonths, setForecastMonths] = useState(DEFAULT_FORECAST_MONTHS);
   const [forecastText, setForecastText] = useState(String(DEFAULT_FORECAST_MONTHS));
 
-  // Balance window: from the first of the current month through today (local dates).
+  // Balances count every transaction through today (local date). `before` is the last day of the previous
+  // month: the balances on that day are the cash at the start of the current month (for the Cashflow table).
   const pad2 = (n: number) => String(n).padStart(2, "0");
   const balanceWindow = () => {
     const now = new Date();
     const to = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
-    return { from: `${to.slice(0, 8)}01`, to };
+    const prev = new Date(now.getFullYear(), now.getMonth(), 0);
+    return { to, before: `${prev.getFullYear()}-${pad2(prev.getMonth() + 1)}-${pad2(prev.getDate())}` };
   };
 
   const load = async () => {
     const w = balanceWindow();
     const period = unit === "month" ? "" : "period=day";
-    const [sum, bal, flow] = await Promise.all([
+    const [sum, bal, startBal, flow] = await Promise.all([
       fetch(`/api/summary?${period}`),
-      fetch(`/api/balances?from=${w.from}&to=${w.to}`),
+      fetch(`/api/balances?to=${w.to}`),
+      fetch(`/api/balances?to=${w.before}`),
       flowId === null ? null : fetch(`/api/summary?account_id=${flowId}&${period}`),
     ]);
-    if (!sum.ok || !bal.ok) return setError("Failed to load data");
+    if (!sum.ok || !bal.ok || !startBal.ok) return setError("Failed to load data");
     if (flow?.ok) {
       setFlowRows(await flow.json());
       setFlowLoaded(flowKey(unit, flowId));
@@ -127,6 +132,7 @@ export function App() {
     setSummary(await sum.json());
     setSummaryUnit(unit === "month" ? "month" : "day");
     setBalances(await bal.json());
+    setStartBalances(await startBal.json());
   };
 
   // The user's own forecasts for the current month (see the "forecasted" half of the tables).
@@ -362,8 +368,8 @@ export function App() {
       : keysBetween(keyOf(firstData > pastStart ? firstData : pastStart, unit), keyOf(end, unit), unit);
   // Every period after the current one is in the future, shown in blue.
   const projectedMonths = new Set(months.filter((m) => m > currentKey));
-  // Cash: the accounts' initial balances are the cash at the start of the current month.
-  const startCash = balances.reduce((sum, b) => sum + b.initial_balance_cents, 0);
+  // Cash at the start of the current month: the balances at the end of the previous month.
+  const startCash = startBalances.reduce((sum, b) => sum + b.balance_cents, 0);
   // Cash at the end of each period for one set of real rows: all accounts (`account` null) or one account.
   const cashFor = (realRows: SummaryRow[], account: string | null, start: number): Map<string, number> => {
     const mine = (i: { account: string | null }) => account === null || i.account === account;
@@ -411,7 +417,7 @@ export function App() {
     ? cashFor(
         flowLoaded === flowKey(unit, flowId) ? flowRows : [],
         flowAccount.name,
-        balances.find((b) => b.id === flowId)?.initial_balance_cents ?? 0
+        startBalances.find((b) => b.id === flowId)?.balance_cents ?? 0
       )
     : null;
   // Forecast items behind the clicked cell when it has any (real ones are loaded by the dialog).
@@ -480,10 +486,9 @@ export function App() {
       {error && <p style={{ color: "crimson", margin: 0 }}>{error}</p>}
       <BankAccountsTable
         balances={balances}
-        from={balanceWindow().from}
         to={balanceWindow().to}
         onSelect={(a) =>
-          setDetail({ category: null, month: "", kind: null, accountId: a.id, to: balanceWindow().to, balanceFrom: balanceWindow().from, limit: LAST_TRANSACTIONS })
+          setDetail({ category: null, month: "", kind: null, accountId: a.id, to: balanceWindow().to, showBalance: true, limit: LAST_TRANSACTIONS })
         }
       />
       <section aria-label="Add transactions" style={cardStyle}>
