@@ -176,6 +176,7 @@ Never set `DISABLE_AUTH` in production.
 
 Several people can use the app, each with their own separate data: bank accounts, categories, transactions, Spending - Recurring Payments, Earnings - Income (Net) and forecast adjustments. Nobody can see or change another user's records.
 
+- **Expired login:** when the Access session ends, requests to `/api` fail (a blocked redirect to the login page, or 401/403). The page then shows a red bar, "Session timed out. Please relogin.", with a **Log in again** button that reloads the page (`src/client/sessionGuard.ts`). It is not shown when the browser is offline.
 - **Who may sign in** is decided by the Access policy (step 2 above). To add a person, add their email to the policy in Zero Trust > Access > Applications. Access is free for up to 50 users. They sign in with a one-time code sent to their email (or another identity provider you enable).
 - **Accounts are created automatically.** The first time an allowed person opens the app, the Worker creates their user from the email in the Access token and gives them the default categories. There is no password and no separate sign-up form, because Access handles sign-in.
 - The page header shows who is signed in, with a **Sign out** link.
