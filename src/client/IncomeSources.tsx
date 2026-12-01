@@ -328,8 +328,7 @@ export function IncomeSources({
       {sources.length > 0 && (
         <p style={{ fontSize: 13, margin: "8px 0 0", color: "#555" }}>
           Click a row to edit it. Enter saves, Esc cancels. The forecast starts on the starting date and
-          repeats at the frequency. For the current month only, the schedule is also continued backwards, so
-          the income expected this month can be compared with the real income.
+          repeats at the frequency. Nothing is expected before the starting date.
         </p>
       )}
       {sources.some((s) => !s.start_date) && (

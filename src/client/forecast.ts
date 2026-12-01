@@ -72,27 +72,21 @@ export function futureMonths(today: Date, count = MAX_FORECAST_MONTHS): string[]
  * Weekly and every-2-weeks step in days from the start date. Twice a month uses the start day and the
  * day 15 days away (e.g. 5th and 20th). Monthly, quarterly, twice a year (every 6 months), yearly, every 2
  * years and every 3 years repeat the start day, shortened to the last day of shorter months.
- *
- * With `extendBackwards` the schedule also continues before the start date, so the paydays that fall
- * in the range are found even when the range lies before the start date. The page uses it only for
- * the current month, to compare the whole month's expected income with what really arrived.
  */
 export function paydays(
   source: { frequency: string; start_date: string | null },
   rangeStart: string,
-  rangeEnd: string,
-  opts: { extendBackwards?: boolean } = {}
+  rangeEnd: string
 ): string[] {
   if (!source.start_date) return [];
   const start = source.start_date;
-  const back = opts.extendBackwards === true;
   const out: string[] = [];
 
   if (source.frequency === "weekly" || source.frequency === "biweekly") {
     const step = source.frequency === "weekly" ? 7 : 14;
     let d = start;
     // Whole steps from the start date to the first payday on or after rangeStart (negative = backwards).
-    if (d < rangeStart || (back && d > rangeStart)) {
+    if (d < rangeStart) {
       const skip = Math.ceil((utcMs(rangeStart) - utcMs(start)) / 86_400_000 / step);
       d = addDays(start, skip * step);
     }
@@ -111,10 +105,7 @@ export function paydays(
   }[source.frequency];
   if (!monthStep) return [];
   const s = parse(start);
-  // Backwards: begin at the first period whose month is not before the range's first month.
-  const firstIdx = parse(rangeStart).y * 12 + parse(rangeStart).m0;
-  const n0 = back ? Math.min(0, Math.ceil((firstIdx - (s.y * 12 + s.m0)) / monthStep)) : 0;
-  for (let n = n0; n < 2000; n++) {
+  for (let n = 0; n < 2000; n++) {
     const idx = s.y * 12 + s.m0 + n * monthStep;
     const y = Math.floor(idx / 12);
     const m0 = idx % 12;
@@ -126,7 +117,7 @@ export function paydays(
         : [s.d];
     for (const day of [...new Set(days.map((x) => Math.min(x, dim)))].sort((a, b) => a - b)) {
       const date = ymd(y, m0, day);
-      if ((back || date >= start) && date >= rangeStart && date <= rangeEnd) out.push(date);
+      if (date >= start && date >= rangeStart && date <= rangeEnd) out.push(date);
     }
   }
   return out;
@@ -181,9 +172,7 @@ export function currentMonthForecast(args: {
     for (const date of paymentDates(p, first, last)) items.push(expenseItem(p, date));
   }
   for (const s of args.sources) {
-    // Continue the schedule backwards, so a source whose starting date is later still shows what is
-    // expected this month.
-    for (const date of paydays(s, first, last, { extendBackwards: true })) items.push(incomeItem(s, date));
+    for (const date of paydays(s, first, last)) items.push(incomeItem(s, date));
   }
   return items.sort((a, b) => a.date.localeCompare(b.date) || a.description.localeCompare(b.description));
 }
