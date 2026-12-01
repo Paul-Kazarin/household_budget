@@ -174,7 +174,7 @@ Transaction object:
 |---|---|---|
 | `id` | integer | |
 | `date` | string | `YYYY-MM-DD` |
-| `amount_cents` | integer | Negative is an expense, positive is income |
+| `amount_cents` | integer | Negative is an expense. Positive is income only in the Salary and Rewards categories; in any other category it is a refund, subtracted from that category's expenses (see `kind` below) |
 | `description` | string | Up to 500 characters |
 | `category_id` | integer or null | |
 | `account_id` | integer | Required when creating. Must be an existing bank account. |
@@ -187,7 +187,7 @@ Optional query parameters:
 - `month`: `YYYY-MM`. Returns `400` if malformed.
 - `from` and `to`: `YYYY-MM-DD`, both included, to list a day or a week. Either can be used alone. Returns `400` if malformed.
 - `category`: a category name, or `Uncategorized` for transactions without one.
-- `kind`: `expense` (negative amounts) or `income` (zero or positive). Returns `400` otherwise.
+- `kind`: `expense` or `income`. A negative amount is an expense. A zero or positive amount is income only in the `Salary`, `Rewards` and `Transfer` categories (any letter case); in any other category, or none, it is an expense (a refund, subtracted from that category's expenses). Returns `400` otherwise.
 - `account_id`: only that bank account's transactions. Returns `400` if not an integer.
 - `balance`: `1`, only together with `account_id` (`400` otherwise). Adds `balance_cents` to each item: the account's balance after that transaction, which is its initial balance plus every transaction up to and including it (by date, then id).
 - `limit`: how many of the newest to return, 1 to 500 (default 500). Returns `400` otherwise.
@@ -230,7 +230,7 @@ Responses:
 - `400`: `{ "error": "Invalid transaction" }`, `{ "error": "Unknown category" }` when `category_id` does not exist, or `{ "error": "Unknown account" }` when `account_id` does not exist.
 
 ### `GET /api/summary`
-Returns the sum of all transactions per category, month and kind. `?account_id=<id>` limits the totals to one bank account (`400` if it is not an integer). With `?period=day` the `month` field holds the day (`YYYY-MM-DD`) instead of `YYYY-MM`; any other `period` except `month` returns `400`. `kind` is `expense` for negative amounts and `income` for zero or positive amounts, so a category with both has two rows per month. Transactions without a category are grouped as `Uncategorized`. Only combinations that have transactions are returned.
+Returns the sum of all transactions per category, month and kind. `?account_id=<id>` limits the totals to one bank account (`400` if it is not an integer). With `?period=day` the `month` field holds the day (`YYYY-MM-DD`) instead of `YYYY-MM`; any other `period` except `month` returns `400`. `kind` is `expense` for negative amounts, and also for zero or positive amounts in any category except `Salary`, `Rewards` and `Transfer` (a refund, which the page subtracts from that category's expenses). It is `income` for zero or positive amounts in those three categories. A category with both has two rows per month. Transactions without a category are grouped as `Uncategorized`. Only combinations that have transactions are returned.
 
 Response `200`:
 ```json

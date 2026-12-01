@@ -46,7 +46,7 @@ function Body({ kind, fact, plan, onClose }: { kind: "expense" | "income"; fact:
   const [mode, setMode] = useState<Mode>("fact");
   const source = mode === "fact" ? fact : plan;
   const sign = kind === "expense" ? -1 : 1;
-  const pie = buildPie(source.map((a) => ({ label: a.label, value: Math.abs(a.cents) })));
+  const pie = buildPie(source.map((a) => ({ label: a.label, value: Math.max(0, kind === "expense" ? -a.cents : a.cents) })));
   const noun = kind === "expense" ? "expenses" : "income";
   const shown = (value: number) => fmt(sign * value);
   const amountColor = kind === "expense" ? "#b00020" : undefined;

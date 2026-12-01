@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { UNCATEGORIZED, forecastFromRemaining, forecastedTotal, forecastedValue, monthExpectedTotal } from "./forecast";
+import { UNCATEGORIZED, forecastFromRemaining, forecastedTotal, forecastedValue, monthExpectedTotal, spentOf } from "./forecast";
 import { toCents } from "./money";
 import { cardStyle } from "./cardStyle";
 import { MonthColumns, monthTableWidth } from "./MonthColumns";
@@ -110,7 +110,7 @@ export function SummaryTable({
     const forecast = currentForecast.get(name) ?? 0;
     const sign = kind === "expense" ? -1 : 1;
     pieFact.push({ label: name, cents: real });
-    piePlan.push({ label: name, cents: sign * Math.max(Math.abs(real), Math.abs(forecast)) });
+    piePlan.push({ label: name, cents: sign * Math.max(spentOf(real, kind), Math.abs(forecast)) });
   }
 
   // Adjusting the current month's forecast: click a "forecasted" cell, type what is still expected.
@@ -139,7 +139,7 @@ export function SummaryTable({
     const typed = toCents(editing.text);
     if (typed === null) return setEditError("Enter a valid amount.");
     const forecast = forecastFromRemaining(typed, realOf(name), kind);
-    if (forecast === null) return setEditError("That is below zero: real is already greater than that.");
+    if (forecast === null) return setEditError("That is below zero: fact is already greater than that.");
     if (forecast === Math.abs(calculatedForecast.get(name) ?? 0)) {
       if (isAdjusted(name)) await onEditForecast(name, null); // same as calculated: nothing to keep
     } else if (forecast !== Math.abs(currentForecast.get(name) ?? 0)) {
@@ -154,7 +154,7 @@ export function SummaryTable({
   const forecastedCell = (forecast: number, real: number, bold = false, adjustedFrom?: number) => {
     if (forecast === 0 && real === 0 && adjustedFrom === undefined) return null;
     const { cents, over } = forecastedValue(forecast, real, kind);
-    const base = `Forecast ${fmt(Math.abs(forecast))} minus real ${fmt(Math.abs(real))}`;
+    const base = `Forecast ${fmt(Math.abs(forecast))} minus fact ${fmt(spentOf(real, kind))}`;
     const title =
       adjustedFrom !== undefined
         ? `${base}. You adjusted it (calculated forecast ${fmt(Math.abs(adjustedFrom))}). Click to change, empty to reset.`
@@ -228,8 +228,8 @@ export function SummaryTable({
               </tr>
               {splitKey && (
                 <tr>
-                  <th style={{ ...subHeader(false), ...nowCell("left") }}>real</th>
-                  <th style={{ ...subHeader(true), ...nowCell("right") }}>forecasted</th>
+                  <th style={{ ...subHeader(false), ...nowCell("left") }}>fact</th>
+                  <th style={{ ...subHeader(true), ...nowCell("right") }}>plan</th>
                 </tr>
               )}
             </thead>
@@ -372,7 +372,7 @@ export function SummaryTable({
                       key={m}
                       colSpan={2}
                       data-part="expected"
-                      title={`Real ${fmt(sum.real)} plus forecasted ${fmt(sum.forecasted)}${expectedExceedsIncome ? ", higher than income's Fact + Plan" : ""}`}
+                      title={`Fact ${fmt(sum.real)} plus plan ${fmt(sum.forecasted)}${expectedExceedsIncome ? ", higher than income's Fact + Plan" : ""}`}
                       style={{
                         ...td("right", empty ? undefined : sum.cents),
                         background: NOW_BG,
@@ -408,10 +408,10 @@ export function SummaryTable({
       )}
       {hasRows && currentForecast.size > 0 && (
         <p style={{ fontSize: 13, margin: "6px 0 0", color: PROJECTED_LABEL }}>
-          The current month is split: <strong>real</strong> is what was added or imported,{" "}
-          <strong>forecasted</strong> is the month's forecast minus real{kind === "expense" ? " (shown negative, like the other expense amounts)" : ""}.{" "}
-          <span style={{ color: NEGATIVE_FUTURE_VALUE }}>Pink</span> means real is already greater than the
-          forecast. The row under Total adds the real and forecasted totals{kind === "expense" ? "; a thick red border means it is higher than income's Fact + Plan" : ""}. Click a forecasted value to adjust what you still expect this month (<strong>*</strong> marks an
+          The current month is split: <strong>fact</strong> is what was added or imported{kind === "expense" ? " (a positive amount in any category except Salary and Rewards is a refund and is subtracted here)" : ""},{" "}
+          <strong>plan</strong> is the month's forecast minus fact{kind === "expense" ? " (shown negative, like the other expense amounts)" : ""}.{" "}
+          <span style={{ color: NEGATIVE_FUTURE_VALUE }}>Pink</span> means fact is already greater than the
+          forecast. The row under Total adds the fact and plan totals{kind === "expense" ? "; a thick red border means it is higher than income's Fact + Plan" : ""}. Click a plan value to adjust what you still expect this month (<strong>*</strong> marks an
           adjusted one; clear it to go back to the calculated forecast).
         </p>
       )}

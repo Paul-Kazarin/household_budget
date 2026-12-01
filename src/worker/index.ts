@@ -545,7 +545,7 @@ app.get("/api/transactions", async (c) => {
        LEFT JOIN bank_accounts a ON a.id = t.account_id
      WHERE (?1 IS NULL OR substr(t.date, 1, 7) = ?1)
        AND (?2 IS NULL OR COALESCE(c.name, 'Uncategorized') = ?2)
-       AND (?3 IS NULL OR (CASE WHEN t.amount_cents < 0 THEN 'expense' ELSE 'income' END) = ?3)
+       AND (?3 IS NULL OR (${KIND_SQL}) = ?3)
        AND (?4 IS NULL OR t.date >= ?4)
        AND (?5 IS NULL OR t.date <= ?5)
        AND t.user_id = ?6
@@ -767,7 +767,13 @@ app.post("/api/transfers", async (c) => {
   ]);
   return c.json({ from: out.results[0], to: into.results[0] }, 201);
 });
-// Totals per category, month and kind: expense (negative) or income (zero or positive).
+// Which table an amount belongs to: negative is an expense. Positive (or zero) is income only in the Salary and
+// Rewards categories (and Transfer, which the page leaves out of both tables); anywhere else, or with no category,
+// it is a refund, subtracted from that category's expenses. Keep in step with kindOf() in src/client/transfer.ts.
+const KIND_SQL = `CASE WHEN t.amount_cents < 0 THEN 'expense'
+       WHEN lower(trim(c.name)) IN ('salary', 'rewards', 'transfer') THEN 'income'
+       ELSE 'expense' END`;
+// Totals per category, month and kind (see KIND_SQL).
 // ?account_id=<id> limits it to one bank account. With ?period=day the "month" field holds the day (YYYY-MM-DD) instead of YYYY-MM.
 app.get("/api/summary", async (c) => {
   const period = c.req.query("period") ?? "month";
@@ -779,7 +785,7 @@ app.get("/api/summary", async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT COALESCE(c.name, 'Uncategorized') AS category,
             substr(t.date, 1, ?1) AS month,
-            CASE WHEN t.amount_cents < 0 THEN 'expense' ELSE 'income' END AS kind,
+            ${KIND_SQL} AS kind,
             SUM(t.amount_cents) AS total_cents
      FROM transactions t LEFT JOIN categories c ON c.id = t.category_id
      WHERE t.user_id = ?3 AND (?2 IS NULL OR t.account_id = ?2)

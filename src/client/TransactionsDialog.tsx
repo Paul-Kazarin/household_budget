@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
 import { Dialog } from "./Dialog";
 import type { ForecastItem } from "./forecast";
 import { monthLabel } from "./tableStyles";
-import { isTransfer } from "./transfer";
+import { isTransfer, kindOf } from "./transfer";
 import { SubcategorySelect, type Subcategory } from "./SubcategorySelect";
 import { keyOf, lastDayOf, firstDayOf, type Unit } from "./period";
 
@@ -219,7 +219,7 @@ export function TransactionsDialog({
 
     // The change can move the transaction to another month, category or kind, out of this cell.
     const newCategory = categories.find((c) => c.id === draft.category_id)?.name ?? "Uncategorized";
-    const newKind: Kind = amount < 0 ? "expense" : "income";
+    const newKind: Kind = kindOf(amount, newCategory);
     const stays =
       detail.accountId !== undefined
         ? null // decided after reloading: it may also drop out of the newest ones

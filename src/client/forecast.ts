@@ -178,11 +178,18 @@ export function currentMonthForecast(args: {
 }
 
 /**
- * What is still expected in the current month: forecast minus real, as plain amounts (expenses
+ * What has been spent (expenses) or received (income) so far, as a plain amount. Expenses are stored negative,
+ * so spending is the opposite of the real total. A refund (a positive amount in an expense category) lowers the
+ * fact, but a category refunded below zero counts as nothing spent: the plan is not raised by it.
+ */
+export const spentOf = (realCents: number, kind: "expense" | "income") =>
+  kind === "expense" ? Math.max(0, -realCents) : Math.max(0, realCents);
+/**
+ * What is still expected in the current month: forecast minus what is already real, as plain amounts (expenses
  * count as positive). Negative means the real amount is already greater than the forecast.
  */
-export const forecastLeft = (forecastCents: number, realCents: number) =>
-  Math.abs(forecastCents) - Math.abs(realCents);
+export const forecastLeft = (forecastCents: number, realCents: number, kind: "expense" | "income") =>
+  Math.abs(forecastCents) - spentOf(realCents, kind);
 
 /**
  * The cell under the Total row of the current month: the real total plus the forecasted total, both as
@@ -210,7 +217,7 @@ export function forecastedTotal(
 ): number {
   let left = 0;
   for (const [category, forecast] of forecasts) {
-    left += Math.max(0, forecastLeft(forecast, reals.get(category) ?? 0));
+    left += Math.max(0, forecastLeft(forecast, reals.get(category) ?? 0, kind));
   }
   return left === 0 ? 0 : kind === "expense" ? -left : left;
 }
@@ -235,7 +242,7 @@ export function forecastFromRemaining(
   kind: "expense" | "income"
 ): number | null {
   const remaining = kind === "expense" ? Math.abs(typedCents) : typedCents;
-  const forecast = Math.abs(realCents) + remaining;
+  const forecast = spentOf(realCents, kind) + remaining;
   return forecast < 0 ? null : forecast;
 }
 
@@ -264,7 +271,7 @@ export function forecastedValue(
   realCents: number,
   kind: "expense" | "income"
 ): { cents: number; over: boolean } {
-  const left = forecastLeft(forecastCents, realCents);
+  const left = forecastLeft(forecastCents, realCents, kind);
   const cents = kind === "expense" ? -Math.abs(left) : left;
   return { cents: cents === 0 ? 0 : cents, over: left < 0 }; // 0, never -0
 }

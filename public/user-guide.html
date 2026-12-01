@@ -278,26 +278,26 @@
             transaction you already dated in that month.
           </li>
           <li>
-            The <strong>current month</strong> sits in a grey block and is split into two columns, <em>real</em> and <em>forecasted</em>.
+            The <strong>current month</strong> sits in a grey block and is split into two columns, <em>fact</em> and <em>plan</em>.
           </li>
         </ul>
-        <h3>The current month: real and forecasted</h3>
+        <h3>The current month: fact and plan</h3>
         <p>
-          <strong>Real</strong> is what you have already added or imported this month. <strong>Forecasted</strong> is what you still expect: the
-          whole month's forecast minus what is real already. For example, with a 1000.00 payment expected and 700.00 paid, forecasted shows
+          <strong>Fact</strong> is what you have already added or imported this month. <strong>Plan</strong> is what you still expect: the
+          whole month's forecast minus the fact. For example, with a 1000.00 payment expected and 700.00 paid, plan shows
           −300.00.
         </p>
         <ul>
           <li>
-            A forecasted number in <span class="pink">pink</span> means you have already gone over the forecast for that category. It then adds nothing
-            to the forecasted total.
+            A plan number in <span class="pink">pink</span> means you have already gone over the forecast for that category. It then adds nothing
+            to the plan total.
           </li>
           <li>
-            <strong>Adjust it:</strong> click a forecasted number and type how much you still expect for that category this month. A <code>*</code> marks an
+            <strong>Adjust it:</strong> click a plan number and type how much you still expect for that category this month. A <code>*</code> marks an
             adjusted number. Clear the box to return to the calculated forecast.
           </li>
           <li>
-            The <strong>Fact + Plan</strong> row, under Total, adds the two (what is real so far plus what is still forecasted): your expected result for the whole month.
+            The <strong>Fact + Plan</strong> row, under Total, adds the two (the fact so far plus what is still planned): your expected result for the whole month.
           </li>
           <li>
             If expenses are expected to be <strong>higher than income</strong> this month, the Expenses “Fact + Plan” cell gets a thick
@@ -350,7 +350,7 @@
           </tr>
         </table>
         <div class="note">
-          By weeks or days the tables show up to 104 weeks or 180 days ahead. The real / forecasted split, adjusting the forecast and the “Fact + Plan” row are
+          By weeks or days the tables show up to 104 weeks or 180 days ahead. The fact / plan split, adjusting the forecast and the “Fact + Plan” row are
           available in the <strong>Months</strong> view only. In the Weeks and Days views the current week or day has a grey background.
         </div>
 
@@ -494,9 +494,14 @@
           Click its row in <em>Spending - Recurring Payments</em> and change the amount. All future months follow. Past months are not changed, because they hold real
           transactions.
         </p>
+        <h3>I added a refund. Why is it in Expenses and not in Income?</h3>
+        <p>
+          A positive amount counts as income only in the <strong>Salary</strong> and <strong>Rewards</strong> categories. In any other category it is a
+          refund: it is subtracted from that category's expenses in the <em>fact</em> column. Transfers stay out of both tables.
+        </p>
         <h3>I went over my budget in a category. Why does the total look smaller than the pink numbers?</h3>
         <p>
-          Pink categories already exceeded their forecast. Their excess is in the <em>real</em> column, so the <em>forecasted</em> total does not add
+          Pink categories already exceeded their forecast. Their excess is in the <em>fact</em> column, so the <em>plan</em> total does not add
           it a second time.
         </p>
         <h3>Why can't I delete an account, a type or a subcategory?</h3>
