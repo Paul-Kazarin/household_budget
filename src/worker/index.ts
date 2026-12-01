@@ -1215,7 +1215,7 @@ app.get("/api/income-sources", async (c) => {
        LEFT JOIN subcategories sc ON sc.id = s.subcategory_id
        LEFT JOIN bank_accounts a ON a.id = s.account_id
      WHERE s.user_id = ?
-     ORDER BY s.who, s.where_from, s.id`
+     ORDER BY s.start_date, s.id`
   )
     .bind(c.get("userId"))
     .all();

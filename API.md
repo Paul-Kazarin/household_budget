@@ -357,7 +357,7 @@ Expected income, shown in the "Income" table on the right of the page. This is s
 | `amount_cents` | integer | Greater than 0 |
 
 ### `GET /api/income-sources`
-Returns all income sources ordered by `who`, then `where_from`.
+Returns all income sources ordered by `start_date` (sources without one first), then id, like `GET /api/monthly-payments`.
 
 ### `POST /api/income-sources`
 Creates an income source. `who`, `where_from`, `frequency` and `amount_cents` are required. `category_id`, `start_date` and `account_id` are optional. A source without `start_date` is left out of the forecast. An unknown `account_id` returns `400` `{ "error": "Unknown account" }`.

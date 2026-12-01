@@ -1,5 +1,5 @@
 import { estimatedMonthlyTotalCents, monthlyEquivalentCents } from "./income";
-import { nextPaymentDate } from "./payments";
+import { AHEAD_BG, BEHIND_BG, nextPaymentDate, paymentTiming, timingBg } from "./payments";
 import { isTransfer } from "./transfer";
 import { FrequencySelect, frequencyLabel } from "./frequency";
 import { CategorySelect } from "./CategorySelect";
@@ -68,6 +68,7 @@ export function IncomeSources({
   categories: Category[];
   onCategoriesChanged: () => Promise<void> | void;
 }) {
+  const today = new Date();
   const [error, setError] = useState("");
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [subcategoryId, setSubcategoryId] = useState<number | null>(null);
@@ -283,7 +284,10 @@ export function IncomeSources({
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && e.target === e.currentTarget && editingId === null) startEdit(s);
                   }}
-                  style={{ cursor: editingId === null ? "pointer" : "default" }}
+                  style={{
+                    background: timingBg(paymentTiming({ ...s, end_date: null }, today)),
+                    cursor: editingId === null ? "pointer" : "default",
+                  }}
                 >
                   <td style={td}>{s.who}</td>
                   <td style={td}>{s.where_from}</td>
@@ -292,7 +296,7 @@ export function IncomeSources({
                   <td style={td}>{s.account ?? ""}</td>
                   <td style={td}>{frequencyLabel(s.frequency)}</td>
                   <td style={tdNoWrap}>{s.start_date ?? ""}</td>
-                  <td style={tdNoWrap}>{nextPaymentDate({ ...s, end_date: null }, new Date()) ?? ""}</td>
+                  <td style={tdNoWrap}>{nextPaymentDate({ ...s, end_date: null }, today) ?? ""}</td>
                   <td style={{ ...tdNoWrap, textAlign: "right" }}>{fmt(s.amount_cents)}</td>
                   <td style={{ ...tdNoWrap, textAlign: "right" }}>
                     {fmt(monthlyEquivalentCents(s.amount_cents, s.frequency))}
@@ -329,6 +333,13 @@ export function IncomeSources({
         <p style={{ fontSize: 13, margin: "8px 0 0", color: "#555" }}>
           Click a row to edit it. Enter saves, Esc cancels. The forecast starts on the starting date and
           repeats at the frequency. Nothing is expected before the starting date.
+        </p>
+      )}
+      {sources.length > 0 && (
+        <p style={{ fontSize: 13, margin: "8px 0 0" }}>
+          <span style={{ background: AHEAD_BG, padding: "1px 6px" }}>Pink</span> = a payday this month is
+          today or still to come. <span style={{ background: BEHIND_BG, padding: "1px 6px" }}>Green</span>{" "}
+          = this month's paydays have all passed. No colour = nothing is due this month.
         </p>
       )}
       {sources.some((s) => !s.start_date) && (

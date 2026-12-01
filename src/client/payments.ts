@@ -26,6 +26,9 @@ export function paymentTiming(
   return dates.some((d) => d >= todayIso) ? "ahead" : "behind";
 }
 
+export const AHEAD_BG = "#ffc0cb"; // pink: a payment (or payday) this month is today or still to come
+export const BEHIND_BG = "#c8f0c8"; // green: this month's payments (or paydays) have all passed
+export const timingBg = (t: Timing) => (t === "ahead" ? AHEAD_BG : t === "behind" ? BEHIND_BG : undefined);
 /** The longest gap between two payments is 3 years (every 3 years), so a window this long always holds the next one. */
 const LOOKAHEAD_DAYS = 3 * 366 + 5;
 

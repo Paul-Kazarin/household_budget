@@ -6,7 +6,7 @@ import {
 } from "react";
 import { isTransfer } from "./transfer";
 import { AccountSelect, type Account } from "./AccountSelect";
-import { nextPaymentDate, paymentTiming } from "./payments";
+import { AHEAD_BG, BEHIND_BG, nextPaymentDate, paymentTiming, timingBg } from "./payments";
 import { FrequencySelect, frequencyLabel } from "./frequency";
 import { monthlyEquivalentCents } from "./income";
 import { CategorySelect } from "./CategorySelect";
@@ -46,8 +46,6 @@ type Draft = {
 };
 
 const fmt = (cents: number) => (cents / 100).toFixed(2);
-const AHEAD_BG = "#ffc0cb"; // pink: a payment this month is today or still to come
-const BEHIND_BG = "#c8f0c8"; // green: this month's payments have all passed
 // A thin grey line on the right edge of a cell: the vertical separator between columns. It is drawn inside the cell
 // (an inset shadow), so it takes no width. The last column has none.
 const COLUMN_LINE = "inset -1px 0 0 #d0d4da";
@@ -64,7 +62,6 @@ const th: CSSProperties = {
 const td: CSSProperties = { padding: "4px 3px", borderBottom: "1px solid #eee", verticalAlign: "top", boxShadow: COLUMN_LINE };
 const tdNoWrap: CSSProperties = { ...td, whiteSpace: "nowrap" };
 
-const timingBg = (t: "ahead" | "behind" | "none") => (t === "ahead" ? AHEAD_BG : t === "behind" ? BEHIND_BG : undefined);
 export function MonthlyPayments({
   accounts,
   onAccountsChanged,
