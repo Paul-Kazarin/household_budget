@@ -113,7 +113,7 @@ The **Spending - Recurring Payments** table (top of the right side; it used to b
 
 Payments used to have a day of the month and a last payment date. They were converted once: every existing payment became **monthly**, its start date is its old day of the month in November 2026 (a day 31 became November 30, since November has 30 days, and the payment now falls on the 30th), and the old last payment date became its end date.
 
-The table under it, **Earnings - Income (Net)**, lists the income you expect (a paycheck, a bonus and so on) and works the same way: frequency, starting date, amount and a per-month equivalent. Enter the amounts you actually receive (net of tax). It is separate from the **Income** summary table on the left, which shows what really arrived and what is forecast, by category.
+The table under it, **Earnings - Income (Net)**, lists the income you expect (a paycheck, a bonus and so on) and works the same way: **Payee** (who gets paid) and **Source** (by whom; they used to be called Who and Where from), category, subcategory, bank account, frequency, starting date, a calculated **Next payment date** (the first payday dated today or later, your starting date if it has not arrived yet, blank without a starting date), amount and a per-month equivalent. Enter the amounts you actually receive (net of tax). It is separate from the **Income** summary table on the left, which shows what really arrived and what is forecast, by category.
 
 ## Loans
 

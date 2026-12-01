@@ -389,11 +389,12 @@
         </p>
         <table>
           <tr><th>Column</th><th>Meaning</th></tr>
-          <tr><td>Who, Where from</td><td>Who gets paid, and by whom.</td></tr>
+          <tr><td>Payee, Source</td><td>Who gets paid, and by whom. (These used to be called Who and Where from.)</td></tr>
           <tr><td>Category, Subcategory</td><td>Where it appears in the Income table.</td></tr>
           <tr><td>Bank account</td><td>The account that receives it.</td></tr>
           <tr><td>Frequency</td><td>Weekly, every 2 weeks, twice a month, monthly, quarterly, twice a year, yearly, every 2 years or every 3 years.</td></tr>
           <tr><td>Starting date</td><td>The first payday. Every later payday follows from it. Income without a starting date cannot be forecast.</td></tr>
+          <tr><td>Next payment date</td><td>Calculated: the first payday dated today or later (a payday today counts), or your starting date if it has not arrived yet. Blank when there is no starting date.</td></tr>
           <tr><td>Amount, Per month</td><td>The amount per payday, and its monthly equivalent (a weekly amount × 52 ÷ 12, a yearly one ÷ 12, an every-3-years one ÷ 36, and so on).</td></tr>
         </table>
         <p>

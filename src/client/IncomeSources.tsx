@@ -1,4 +1,5 @@
 import { estimatedMonthlyTotalCents, monthlyEquivalentCents } from "./income";
+import { nextPaymentDate } from "./payments";
 import { isTransfer } from "./transfer";
 import { FrequencySelect, frequencyLabel } from "./frequency";
 import { CategorySelect } from "./CategorySelect";
@@ -42,11 +43,12 @@ type Draft = {
 const fmt = (cents: number) => (cents / 100).toFixed(2);
 const th: CSSProperties = {
   textAlign: "left",
-  padding: "6px 4px",
+  padding: "6px 3px",
+  fontSize: 12,
   borderBottom: "1px solid #999",
   verticalAlign: "bottom",
 };
-const td: CSSProperties = { padding: "4px 4px", borderBottom: "1px solid #eee", verticalAlign: "top" };
+const td: CSSProperties = { padding: "4px 3px", fontSize: 13, borderBottom: "1px solid #eee", verticalAlign: "top" };
 const tdNoWrap: CSSProperties = { ...td, whiteSpace: "nowrap" };
 
 export function IncomeSources({
@@ -177,13 +179,14 @@ export function IncomeSources({
         <table style={{ borderCollapse: "collapse", width: "100%" }}>
           <thead>
             <tr>
-              <th style={th}>Who</th>
-              <th style={th}>Where from</th>
+              <th style={th}>Payee</th>
+              <th style={th}>Source</th>
               <th style={th}>Category</th>
               <th style={th}>Sub&shy;category</th>
               <th style={th}>Bank account</th>
               <th style={th}>Frequency</th>
               <th style={th}>Starting date</th>
+              <th style={th}>Next payment date</th>
               <th style={{ ...th, textAlign: "right" }}>Amount</th>
               <th style={{ ...th, textAlign: "right" }}>Per month</th>
               <th style={th} />
@@ -192,7 +195,7 @@ export function IncomeSources({
           <tbody>
             {sources.length === 0 && (
               <tr>
-                <td style={td} colSpan={10}>No income yet.</td>
+                <td style={td} colSpan={11}>No income yet.</td>
               </tr>
             )}
             {sources.map((s) =>
@@ -200,7 +203,7 @@ export function IncomeSources({
                 <tr key={s.id} style={{ background: "#eef4ff" }} onKeyDown={onEditKeyDown}>
                   <td style={td}>
                     <input
-                      aria-label="Who"
+                      aria-label="Payee"
                       autoFocus
                       value={draft.who}
                       maxLength={100}
@@ -210,7 +213,7 @@ export function IncomeSources({
                   </td>
                   <td style={td}>
                     <input
-                      aria-label="Where from"
+                      aria-label="Source"
                       value={draft.where_from}
                       maxLength={200}
                       style={{ width: 120 }}
@@ -252,6 +255,7 @@ export function IncomeSources({
                       onChange={(e) => setDraft({ ...draft, start: e.target.value })}
                     />
                   </td>
+                  <td style={tdNoWrap} />
                   <td style={tdNoWrap}>
                     <input
                       aria-label="Amount"
@@ -288,6 +292,7 @@ export function IncomeSources({
                   <td style={td}>{s.account ?? ""}</td>
                   <td style={td}>{frequencyLabel(s.frequency)}</td>
                   <td style={tdNoWrap}>{s.start_date ?? ""}</td>
+                  <td style={tdNoWrap}>{nextPaymentDate({ ...s, end_date: null }, new Date()) ?? ""}</td>
                   <td style={{ ...tdNoWrap, textAlign: "right" }}>{fmt(s.amount_cents)}</td>
                   <td style={{ ...tdNoWrap, textAlign: "right" }}>
                     {fmt(monthlyEquivalentCents(s.amount_cents, s.frequency))}
@@ -310,7 +315,7 @@ export function IncomeSources({
           {sources.length > 0 && (
             <tfoot>
               <tr style={{ fontWeight: "bold" }}>
-                <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={8}>Estimated monthly total</td>
+                <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={9}>Estimated monthly total</td>
                 <td style={{ ...tdNoWrap, textAlign: "right", borderTop: "2px solid #333" }}>
                   {fmt(estimatedMonthlyTotalCents(sources.filter((s) => !isTransfer(s.category))))}
                 </td>
@@ -342,8 +347,8 @@ export function IncomeSources({
 
       <h3>Add income source</h3>
       <form onSubmit={add} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        <input name="who" placeholder="Who" required maxLength={100} />
-        <input name="where_from" placeholder="Where from" required maxLength={200} />
+        <input name="who" placeholder="Payee" required maxLength={100} />
+        <input name="where_from" placeholder="Source" required maxLength={200} />
         <CategorySelect
           categories={categories}
           value={categoryId}
