@@ -75,7 +75,7 @@ The **Chart** button above the current month in the Expenses and Income tables o
 
 The **Show by** dropdown (in the heading of the Expenses, Income, Cashflow and Account flow sections; every copy edits the same choice) switches the Expenses, Income and Cashflow tables and the Account flow chart between **Days**, **Weeks** (Monday to Sunday, labelled by their dates) and **Months** (the default).
 
-- Past columns start at the first real transaction, at most one year back for days and two years for weeks. Future columns follow the forecast box, but days stop 90 days from today and weeks 52 weeks from today.
+- Past columns start at the first real transaction, at most one year back for days and two years for weeks. Future columns follow the forecast box, but days stop 180 days from today and weeks 104 weeks from today.
 - Real transactions are grouped by their date. The forecast lists the expected payments and paydays dated after today (the rest of this month, then the following months). The current day or week has a grey background.
 - **Balance** and **Account flow** are the cash at the end of each day or week, worked out day by day from the accounts' balances at the end of last month (initial balance plus all transactions before this month; real transactions up to today, forecast items after). Because it uses the dated forecast items and not the netted current-month forecast, this month's end-of-month Cash can differ a little from the Months view.
 - The current-month split (real / forecasted columns, adjusting forecasted values, the Fact + Plan row and the red border) is only in the Months view.

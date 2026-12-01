@@ -10,8 +10,8 @@ export const UNITS: { value: Unit; label: string }[] = [
   { value: "month", label: "Months" },
 ];
 /** Longest forecast shown by day or by week, counted from today, so the tables stay readable. */
-export const MAX_FORECAST_DAYS = 90;
-export const MAX_FORECAST_WEEKS = 52;
+export const MAX_FORECAST_DAYS = 180;
+export const MAX_FORECAST_WEEKS = 104;
 const pad = (n: number) => String(n).padStart(2, "0");
 const ymd = (dt: Date) => `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())}`;
 const utc = (iso: string) => {
@@ -72,7 +72,7 @@ export function rangeText(key: string, unit: Unit): string {
 }
 /**
  * The last day shown: the end of the forecast (`months` months after the current one), but at most
- * 90 days (days) or 52 weeks (weeks) from today, extended to the end of its period.
+ * 180 days (days) or 104 weeks (weeks) from today, extended to the end of its period.
  */
 export function horizonEnd(todayDate: Date, months: number, unit: Unit): string {
   const monthsEnd = ymd(new Date(Date.UTC(todayDate.getFullYear(), todayDate.getMonth() + months + 1, 0)));
