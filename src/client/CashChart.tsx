@@ -5,8 +5,8 @@ import { type Unit } from "./period";
 import { NEGATIVE_FUTURE_VALUE, PROJECTED_LABEL, PROJECTED_VALUE, fmt, monthLabel } from "./tableStyles";
 
 const LAYOUT: ChartLayout = { width: 720, height: 300, left: 72, right: 30, top: 14, bottom: 40 };
-// How far back the line starts, when there is data: 6 months, 12 weeks or 30 days before the current one.
-const PAST = { month: 6, week: 12, day: 30 };
+// How far back the line starts, when there is data: 6 months, 104 weeks or 180 days before the current one.
+const PAST = { month: 6, week: 104, day: 180 };
 const MAX_DOTS = 40; // beyond this the dots are hidden (hover targets stay)
 
 const axisLabel = (cents: number, step: number) =>
