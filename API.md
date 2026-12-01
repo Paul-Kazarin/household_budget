@@ -312,7 +312,7 @@ Monthly payment object:
 | Field | Type | Notes |
 |---|---|---|
 | `id` | integer | |
-| `account_id` | integer | The payment's **Source** on the page: an existing bank account the money leaves |
+| `account_id` | integer | The payment's **Bank Account** on the page: an existing bank account the money leaves |
 | `account` | string | Bank account name (returned by `GET` only) |
 | `where_to` | string | The **Payee** on the page. 1 to 200 characters |
 | `what_for` | string | Up to 200 characters, may be empty |

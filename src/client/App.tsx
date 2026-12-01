@@ -441,7 +441,9 @@ export function App() {
     <main
       style={{
         display: "grid",
-        gridTemplateColumns: "1fr 1fr",
+        // The left side is a little narrower than the right (48.5 : 51.5): the recurring payments table on the right is the
+        // widest. The page header on the left (title and four buttons) needs about 670 px, which limits how far.
+        gridTemplateColumns: "minmax(0, 97fr) minmax(0, 103fr)",
         minHeight: "100vh",
         fontFamily: "sans-serif",
         position: "relative",
@@ -459,7 +461,7 @@ export function App() {
       {/* minWidth 0 lets wide tables scroll inside the half instead of stretching it */}
       <div style={{ ...panelStyle, borderRight: "1px solid #d0d4da" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-        <h1 style={{ margin: "0 6px 0 0", fontSize: 28 }}>Household Budget</h1>
+        <h1 style={{ margin: "0 6px 0 0", fontSize: 26 }}>Household Budget</h1>
         <button onClick={() => setCategoriesOpen(true)} style={headerButtonStyle}>
           Edit categories
         </button>

@@ -48,14 +48,20 @@ type Draft = {
 const fmt = (cents: number) => (cents / 100).toFixed(2);
 const AHEAD_BG = "#ffc0cb"; // pink: a payment this month is today or still to come
 const BEHIND_BG = "#c8f0c8"; // green: this month's payments have all passed
+// A thin grey line on the right edge of a cell: the vertical separator between columns. It is drawn inside the cell
+// (an inset shadow), so it takes no width. The last column has none.
+const COLUMN_LINE = "inset -1px 0 0 #d0d4da";
+const noLine: CSSProperties = { boxShadow: "none" };
 const th: CSSProperties = {
   textAlign: "left",
-  padding: "6px 2px",
+  padding: "6px 3px",
   borderBottom: "1px solid #999",
   verticalAlign: "bottom",
+  boxShadow: COLUMN_LINE,
+  fontSize: 12, // headers are the longest words in several columns: a little smaller keeps the table inside its card
 };
 // Text columns may wrap; numbers, dates and buttons stay on one line.
-const td: CSSProperties = { padding: "4px 2px", borderBottom: "1px solid #eee", verticalAlign: "top" };
+const td: CSSProperties = { padding: "4px 3px", borderBottom: "1px solid #eee", verticalAlign: "top", boxShadow: COLUMN_LINE };
 const tdNoWrap: CSSProperties = { ...td, whiteSpace: "nowrap" };
 
 const timingBg = (t: "ahead" | "behind" | "none") => (t === "ahead" ? AHEAD_BG : t === "behind" ? BEHIND_BG : undefined);
@@ -201,7 +207,7 @@ export function MonthlyPayments({
         <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 13 }}>
           <thead>
             <tr>
-              <th style={th}>Source</th>
+              <th style={th}>Bank Account</th>
               <th style={th}>Payee</th>
               <th style={th}>What for</th>
               <th style={th}>Category</th>
@@ -212,13 +218,13 @@ export function MonthlyPayments({
               <th style={th}>Next payment date</th>
               <th style={{ ...th, textAlign: "right" }}>Amount</th>
               <th style={{ ...th, textAlign: "right" }}>Per month</th>
-              <th style={th} />
+              <th style={{ ...th, ...noLine }} />
             </tr>
           </thead>
           <tbody>
             {payments.length === 0 && (
               <tr>
-                <td style={td} colSpan={12}>No monthly payments yet.</td>
+                <td style={{ ...td, ...noLine }} colSpan={12}>No monthly payments yet.</td>
               </tr>
             )}
             {payments.map((p) =>
@@ -309,7 +315,7 @@ export function MonthlyPayments({
                       position: "sticky",
                       right: 0,
                       background: "#eef4ff",
-                      boxShadow: "-8px 0 8px -8px rgba(0,0,0,0.35)",
+                      boxShadow: "-8px 0 8px -8px rgba(0,0,0,0.35)", // also replaces the column line: it is the last column
                     }}
                   >
                     <button onClick={saveEdit}>Save</button> <button onClick={cancelEdit}>Cancel</button>
@@ -344,7 +350,7 @@ export function MonthlyPayments({
                   <td style={{ ...tdNoWrap, textAlign: "right" }}>
                     {fmt(monthlyEquivalentCents(p.amount_cents, p.frequency))}
                   </td>
-                  <td style={tdNoWrap}>
+                  <td style={{ ...tdNoWrap, ...noLine }}>
                     <button
                       aria-label={`Delete ${p.where_to}`}
                       onClick={(e) => {
@@ -364,7 +370,7 @@ export function MonthlyPayments({
               <tr style={{ fontWeight: "bold" }}>
                 <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={10}>Total per month</td>
                 <td style={{ ...tdNoWrap, textAlign: "right", borderTop: "2px solid #333" }}>{fmt(total)}</td>
-                <td style={{ ...td, borderTop: "2px solid #333" }} />
+                <td style={{ ...td, ...noLine, borderTop: "2px solid #333" }} />
               </tr>
             </tfoot>
           )}
