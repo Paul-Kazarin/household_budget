@@ -39,7 +39,7 @@ const toDraft = (l: Loan): Draft => ({
 /** The user's loans: add, edit and delete them. Paid off and the totals are calculated. */
 export function LoansDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
-    <Dialog open={open} onClose={onClose} title="Loans info" width={1100}>
+    <Dialog open={open} onClose={onClose} title="Loans info" width={1300}>
       {open && <Editor onClose={onClose} />}
     </Dialog>
   );
@@ -209,7 +209,7 @@ function Editor({ onClose }: { onClose: () => void }) {
                     <td style={{ ...td, ...num, color: "#777" }} colSpan={2}>calculated</td>
                     <td style={td}>{field(draft, setDraft, "start", "Start date", { type: "date" })}</td>
                     <td style={td}>{field(draft, setDraft, "end", "End date", { type: "date", min: draft.start || undefined })}</td>
-                    <td style={{ ...td, whiteSpace: "nowrap" }}>
+                    <td style={{ ...td, whiteSpace: "nowrap", position: "sticky", right: 0, background: "#eef4ff", boxShadow: "-8px 0 8px -8px rgba(0,0,0,0.35)" }}>
                       <button onClick={saveEdit}>Save</button> <button onClick={cancelEdit}>Cancel</button>
                     </td>
                   </tr>

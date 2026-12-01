@@ -302,7 +302,7 @@ export function TransactionsDialog({
       open={detail !== null}
       onClose={onClose}
       title={detail?.accountId !== undefined ? `${title} · ${rangeActive ? "transactions" : `last ${detail.limit} transactions`}` : title}
-      width={900}
+      width={1200}
     >
       {detail?.accountId !== undefined && (
         <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", margin: "0 0 10px" }}>
@@ -418,7 +418,7 @@ export function TransactionsDialog({
                       />
                     </td>
                     {showBalance && <td />}
-                    <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                    <td style={{ textAlign: "right", whiteSpace: "nowrap", position: "sticky", right: 0, background: "#eef4ff", boxShadow: "-8px 0 8px -8px rgba(0,0,0,0.35)" }}>
                       <button onClick={saveEdit}>Save</button> <button onClick={cancelEdit}>Cancel</button>
                     </td>
                   </tr>
