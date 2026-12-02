@@ -15,6 +15,7 @@ import {
   loadState,
   offerUpdateToken,
   run,
+  tokenUrl,
   writeConfigFromState,
 } from "./lib/cloudflare.mjs";
 const die = (msg) => {
@@ -30,6 +31,7 @@ if (!slug) {
 }
 if (!instanceExists(slug)) die(`No copy called "${slug}" in ${INSTANCES_DIR}/. Run npm run setup first.`);
 const state = loadState(slug);
+console.log(`If they no longer have the token, they can make a new one with this link (their browser, logged in to their account):\n\n  ${tokenUrl()}\n`);
 const token = cleanToken(await ask(`Paste the Cloudflare API token of ${state.email ?? slug} (it will not be shown): `, { hidden: true }));
 if (!token) die("No token entered.");
 const accounts = await cf(token, "GET", "/accounts").catch((e) => die(`The token was not accepted: ${e.message}`));
