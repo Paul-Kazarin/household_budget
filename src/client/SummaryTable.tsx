@@ -265,7 +265,7 @@ export function SummaryTable({
                 <tr key={name}>
                   <td style={td("left", undefined, true)} title={onCategory && hasDetails?.(name) ? `Details of ${name}` : name}>
                     {onCategory && hasDetails?.(name) ? (
-                      // Opens the same "Details" chart as Edit categories > Details.
+                      // Opens the same "Details" chart as Categories > Details.
                       <button type="button" data-category-details={name} style={{ ...linkButton, display: "block", width: "100%", textAlign: "left", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} onClick={() => onCategory(name)}>
                         {name}
                       </button>

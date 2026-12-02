@@ -470,12 +470,13 @@ export function App() {
       {/* minWidth 0 lets wide tables scroll inside the half instead of stretching it */}
       <div style={{ ...panelStyle, borderRight: "1px solid #d0d4da" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-        <h1 style={{ margin: "0 6px 0 0", fontSize: 26 }}>Household Budget</h1>
+        {/* The auto right margin pushes the four buttons to the right end of the left side. */}
+        <h1 style={{ margin: "0 auto 0 0", fontSize: 26 }}>Household Budget</h1>
         <button onClick={() => setCategoriesOpen(true)} style={headerButtonStyle}>
-          Edit categories
+          Categories
         </button>
         <button onClick={() => setAccountsOpen(true)} style={headerButtonStyle}>
-          Edit bank accounts
+          Bank accounts
         </button>
         <button onClick={() => setLoansOpen(true)} style={headerButtonStyle}>
           Loans info

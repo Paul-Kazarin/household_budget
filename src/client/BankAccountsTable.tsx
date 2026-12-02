@@ -102,7 +102,7 @@ export function BankAccountsTable({
     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, alignItems: "start" }}>
       <BalancesCard
         title="Cash accounts"
-        empty='No cash accounts yet. Add one with "Edit bank accounts".'
+        empty='No cash accounts yet. Add one with "Bank accounts".'
         allZero="All cash accounts have a zero balance."
         accounts={balances.filter((b) => !isSavingsAccount(b))}
         onSelect={onSelect}
@@ -117,7 +117,7 @@ export function BankAccountsTable({
       <p style={{ gridColumn: "1 / -1", fontSize: 13, margin: 0, color: PROJECTED_LABEL }}>
         Current balance is the account's initial balance plus all its real transactions through today ({to}).
         Transactions dated after today are not counted yet. Change an initial
-        balance in "Edit bank accounts". Accounts of type Saving, Stock, Retirement and Cryptocurrency are listed
+        balance in "Bank accounts". Accounts of type Saving, Stock, Retirement and Cryptocurrency are listed
         under Savings, all others under Cash accounts. Click a balance to see the last transactions. Accounts with a
         zero balance are not listed{hidden > 0 ? ` (${hidden} hidden right now)` : ""}.
       </p>

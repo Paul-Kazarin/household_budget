@@ -21,7 +21,7 @@ export function SubcategorySelect({
       aria-label="Subcategory"
       value={options.some((s) => s.id === value) ? (value ?? "") : ""}
       disabled={options.length === 0}
-      title={options.length === 0 ? "This category has no subcategories. Add them in Edit categories." : undefined}
+      title={options.length === 0 ? "This category has no subcategories. Add them in Categories." : undefined}
       onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}
     >
       <option value="">No subcategory</option>

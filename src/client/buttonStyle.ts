@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 
-/** The look of the buttons in the page header (Edit categories, Edit bank accounts, User guide). */
+/** The look of the buttons in the page header (Categories, Bank accounts, User guide). */
 export const headerButtonStyle: CSSProperties = {
   display: "inline-block",
   padding: "1px 8px",

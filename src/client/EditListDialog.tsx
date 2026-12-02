@@ -42,7 +42,7 @@ export type ListConfig = {
 };
 
 export const CATEGORIES: ListConfig = {
-  title: "Edit categories",
+  title: "Categories",
   endpoint: "/api/categories",
   singular: "category",
   hint: "Click a category to add, rename or delete its subcategories. Use Rename to rename the category (Enter saves, Esc cancels). Deleting a category keeps its items and makes them Uncategorized.",
@@ -57,7 +57,7 @@ export const CATEGORIES: ListConfig = {
 };
 
 export const BANK_ACCOUNTS: ListConfig = {
-  title: "Edit bank accounts",
+  title: "Bank accounts",
   endpoint: "/api/accounts",
   singular: "bank account",
   hint: "Click an account to change its name, type or initial balance. Enter saves, Esc cancels. An account that transactions, monthly payments or income use cannot be deleted. Use Account types to add, rename or delete the types.",
