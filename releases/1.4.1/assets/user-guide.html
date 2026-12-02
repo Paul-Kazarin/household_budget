@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>User guide · Household Budget</title>
+    <style>
+      :root { --blue: #1d6fe0; --navy: #0b2a6f; --pink: #d81b7a; --red: #b00020; --grey: #eef0f2; --line: #d0d4da; }
+      * { box-sizing: border-box; }
+      body { margin: 0; font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color: #1c1f24; line-height: 1.55; background: #f3f4f6; }
+      .page { display: flex; gap: 32px; max-width: 1180px; margin: 0 auto; padding: 24px 20px 64px; align-items: flex-start; }
+      nav { position: sticky; top: 16px; flex: 0 0 240px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; font-size: 14px; max-height: calc(100vh - 32px); overflow: auto; }
+      nav strong { display: block; margin-bottom: 6px; }
+      nav ol { margin: 0; padding-left: 20px; }
+      nav li { margin: 3px 0; }
+      nav a { color: #0b57d0; text-decoration: none; }
+      nav a:hover { text-decoration: underline; }
+      main { flex: 1; min-width: 0; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 28px 36px 40px; }
+      h1 { margin: 0 0 4px; font-size: 32px; }
+      .lead { color: #555; margin: 0 0 24px; }
+      h2 { margin: 40px 0 8px; font-size: 24px; padding-top: 8px; border-top: 1px solid var(--line); scroll-margin-top: 16px; }
+      h3 { margin: 24px 0 4px; font-size: 18px; scroll-margin-top: 16px; }
+      p, li { max-width: 78ch; }
+      ul, ol { padding-left: 24px; }
+      li { margin: 4px 0; }
+      code, kbd { background: var(--grey); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-size: 0.92em; }
+      .tip, .note { border-left: 4px solid var(--blue); background: #eef4ff; padding: 8px 14px; margin: 14px 0; border-radius: 0 6px 6px 0; max-width: 78ch; }
+      .note { border-color: #c98a00; background: #fff7e0; }
+      table { border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+      th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+      th { background: var(--grey); }
+      .sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid #999; vertical-align: -2px; margin-right: 6px; }
+      .pink { color: var(--pink); font-weight: 600; }
+      .blue { color: var(--blue); font-weight: 600; }
+      .red { color: var(--red); font-weight: 600; }
+      .btn { display: inline-block; border: 1px solid #767676; border-radius: 3px; background: #efefef; padding: 0 6px; font-size: 13px; color: #000; }
+      footer { margin-top: 40px; color: #666; font-size: 13px; }
+      @media (max-width: 860px) { .page { flex-direction: column; } nav { position: static; flex: none; width: 100%; max-height: none; } main { padding: 20px; } }
+      @media print { nav { display: none; } body { background: #fff; } main { border: 0; padding: 0; } }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <nav aria-label="Contents">
+        <strong>Contents</strong>
+        <ol>
+          <li><a href="#overview">What this app does</a></li>
+          <li><a href="#start">Getting started</a></li>
+          <li><a href="#tour">The page at a glance</a></li>
+          <li><a href="#accounts">Bank accounts</a></li>
+          <li><a href="#adding">Adding transactions</a></li>
+          <li><a href="#import">Importing from your bank</a></li>
+          <li><a href="#categories">Categories and subcategories</a></li>
+          <li><a href="#tables">Expenses and Income tables</a></li>
+          <li><a href="#settings">Forecast length and Show by</a></li>
+          <li><a href="#payments">Spending - Recurring Payments</a></li>
+          <li><a href="#income">Earnings - Income (Net)</a></li>
+          <li><a href="#cashflow">Cashflow and Account flow</a></li>
+          <li><a href="#loans">Loans info</a></li>
+          <li><a href="#colors">Colours and symbols</a></li>
+          <li><a href="#faq">Questions and answers</a></li>
+        </ol>
+      </nav>
+
+      <main>
+        <h1>User guide</h1>
+        <p class="lead">Household Budget: track what you earn and spend, and see where your money is heading.</p>
+
+        <h2 id="overview">1. What this app does</h2>
+        <p>
+          Household Budget keeps your bank accounts, your transactions and the payments and income you expect every month.
+          From these it shows:
+        </p>
+        <ul>
+          <li>the <strong>balance of each account</strong> today;</li>
+          <li>what you <strong>spent and earned</strong> in each category, month by month (or week by week, or day by day);</li>
+          <li>a <strong>forecast</strong> for the months ahead, built from your Spending - Recurring Payments and Earnings - Income (Net);</li>
+          <li>how your <strong>cash balance</strong> will develop, as a table and a chart.</li>
+        </ul>
+        <p>
+          Everything you enter is private to you. Other people who use the app see only their own data.
+        </p>
+
+        <h2 id="start">2. Getting started</h2>
+        <p>
+          You sign in with your email address. Only addresses the owner of the app has allowed can get in. The page header shows
+          who is signed in, and <strong>Sign out</strong> is in the top right corner of the page.
+        </p>
+        <p>Set the app up in this order. It takes a few minutes, and you can change everything later.</p>
+        <ol>
+          <li>
+            <strong>Add your bank accounts.</strong> Click <a href="#accounts">Edit bank accounts</a>, add each account, give it a
+            <em>type</em> and an <em>initial balance</em> (what it held before its first transaction).
+          </li>
+          <li>
+            <strong>Check your categories.</strong> Click <a href="#categories">Edit categories</a>. A few common ones exist already
+            (Groceries, Dining, Shopping, Transport, Health, Entertainment, Bills, Income, Transfer, Other). Add your own, and optionally
+            subcategories.
+          </li>
+          <li>
+            <strong>Add your recurring payments</strong> (rent, subscriptions, loans) in <a href="#payments">Spending - Recurring Payments</a>.
+          </li>
+          <li>
+            <strong>Add your expected income</strong> (salary and so on) in <a href="#income">Income</a>.
+          </li>
+          <li>
+            <strong>Add transactions</strong> by <a href="#adding">typing them in</a> or <a href="#import">importing a CSV file</a> from your bank.
+          </li>
+        </ol>
+        <div class="tip">
+          Once steps 3 and 4 are done, the blue columns of the Expenses and Income tables fill in by themselves and the Cashflow
+          table and chart show your expected balance for the coming months.
+        </div>
+
+        <h2 id="tour">3. The page at a glance</h2>
+        <p>The page has two sides, left (a little narrower) and right (a little wider).</p>
+        <table>
+          <tr><th>Left half</th><th>Right half</th></tr>
+          <tr>
+            <td>
+              <ol style="margin:0">
+                <li>Header: the title and the buttons <span class="btn">Edit categories</span> <span class="btn">Edit bank accounts</span> <span class="btn">Loans info</span> <span class="btn">User guide</span></li>
+                <li><em>Cash accounts</em> and <em>Savings</em> (balances)</li>
+                <li><em>Add transactions</em></li>
+                <li><em>Expenses</em> table</li>
+                <li><em>Income</em> table</li>
+                <li><em>Cashflow</em> table</li>
+                <li><em>Account flow</em> chart</li>
+              </ol>
+            </td>
+            <td>
+              <ol style="margin:0">
+                <li><em>Spending - Recurring Payments</em> (with an add form below it)</li>
+                <li><em>Earnings - Income (Net)</em> sources (with an add form below it)</li>
+              </ol>
+            </td>
+          </tr>
+        </table>
+        <p>
+          Wide tables scroll sideways inside their card. The first column stays in place, and the tables open centred on the
+          current month. The <strong>Expenses</strong>, <strong>Income</strong> and <strong>Cashflow</strong> tables scroll
+          <strong>together</strong>: scroll any one of them and the other two follow, so a month is always above the same month in the
+          others.
+        </p>
+        <p>
+          Almost everything is clickable. <strong>Click a number</strong> to see the transactions behind it, <strong>click a row</strong>
+          to edit it. While editing, <kbd>Enter</kbd> saves and <kbd>Esc</kbd> cancels.
+        </p>
+
+        <h2 id="accounts">4. Bank accounts</h2>
+        <h3>Editing accounts</h3>
+        <p>
+          <strong>Edit bank accounts</strong> (next to the page title) lets you add, change and delete accounts. For each account you set:
+        </p>
+        <ul>
+          <li><strong>Name</strong>, for example “Chase” or “Visa”.</li>
+          <li><strong>Type</strong>, chosen from your own list (see below).</li>
+          <li>
+            <strong>Initial balance</strong>: what the account held before its first transaction. Use a negative number for money you
+            owe, for example a credit card.
+          </li>
+        </ul>
+        <p>Click an account to change it. An account that still has transactions, payments or income cannot be deleted. Its × is greyed out.</p>
+        <h3>Account types</h3>
+        <p>
+          The <strong>Account types</strong> button at the bottom of that dialog opens your list of types. You start with
+          <em>Debit</em> and <em>Credit</em>. Add your own (for example Checking, Saving, Stock, Retirement, Cryptocurrency,
+          Rewards, Cash), rename them by clicking, or delete the ones nothing uses.
+        </p>
+        <h3>Cash accounts and Savings</h3>
+        <p>
+          The two cards at the top show every account with its <strong>current balance</strong>: the initial balance plus the transactions
+          dated up to today. Each card has its own <strong>Total</strong>.
+        </p>
+        <ul>
+          <li><strong>Savings</strong> lists accounts whose type is <em>Saving</em>, <em>Stock</em>, <em>Retirement</em> or <em>Cryptocurrency</em>.</li>
+          <li><strong>Cash accounts</strong> lists all the others (Checking, Credit, Rewards, Cash and so on).</li>
+          <li>
+            An account whose balance is exactly <strong>0.00</strong> is not listed in either card. A note under the cards says how many are hidden. They are not deleted: you
+            still see them in <em>Edit bank accounts</em> and in the account lists, and they appear again as soon as their balance is not zero. The totals are not affected.
+          </li>
+        </ul>
+        <div class="note">
+          Transactions dated after today are planned ones and are not counted in the current balance yet.
+        </div>
+        <h3>Looking at an account's transactions</h3>
+        <p>
+          Click a balance to open the account's <strong>last 10 transactions</strong>. To look further back, use the <strong>From</strong>
+          and <strong>To</strong> date pickers: the list then shows every transaction in the period you chose (either date alone works),
+          with a count and a net amount underneath. The <strong>Balance</strong> column shows what the account holds after each transaction; the newest one through today matches the balance you clicked. <strong>Show last 10</strong> goes back to the default. You can click a transaction there to
+          edit it, or delete it with ×.
+        </p>
+
+        <h2 id="adding">5. Adding transactions</h2>
+        <p>Use the <strong>Add transactions</strong> card. Fill in:</p>
+        <ul>
+          <li><strong>From/To</strong>: the bank account. Choose <em>Add new account…</em> in the list to create one on the spot.</li>
+          <li><strong>Date</strong> (today by default) and <strong>amount</strong>. Money you spend is <strong>negative</strong> (for example <code>-12.50</code>), money you receive is positive.</li>
+          <li><strong>Payee</strong> (optional): who the money went to or came from.</li>
+          <li><strong>Category</strong> and, if the category has any, a <strong>subcategory</strong>. Uncategorized is fine.</li>
+        </ul>
+        <p>Click <strong>Add</strong>. The balances, tables and charts update right away.</p>
+        <h3>Moving money between your own accounts (transfers)</h3>
+        <p>
+          Choose the category <strong>Transfer</strong>. A second account list labelled <strong>To</strong> appears next to From/To. When you click Add, the app
+          saves <strong>two transactions</strong>: the amount leaves the From/To account and arrives in the To account. It does not matter which sign you
+          type. You cannot pick the same account twice.
+        </p>
+        <div class="note">
+          The two transactions are separate afterwards: if you edit or delete one, the other stays as it is. Transfers do not count as
+          spending or earnings, so they stay out of the Expenses and Income tables. They do change both accounts' balances.
+        </div>
+        <h3>Changing or deleting a transaction</h3>
+        <p>
+          Click a number in the Expenses or Income table, or a balance in Cash accounts or Savings, to see a list of transactions. Click
+          one to edit its date, payee, account, category, subcategory or amount, then press <kbd>Enter</kbd>. Use × to delete it. If your change moves it
+          somewhere else (another month or category), a note tells you where it went.
+        </p>
+
+        <h2 id="import">6. Importing from your bank</h2>
+        <p>Instead of typing, download a CSV file from your bank and import it.</p>
+        <ol>
+          <li>Click <strong>Import transactions</strong>. Choose the bank account the file belongs to (or add one) and select the file. You can pick several files, each with its own account.</li>
+          <li>
+            A review table appears. Choose a <strong>category</strong> (and subcategory) for each row. Tick <strong>Suspicious</strong> for anything you do not recognise.
+            “Apply a category to all rows with the same payee” saves a lot of clicking.
+          </li>
+          <li>Click <strong>Import</strong>.</li>
+        </ol>
+        <p>
+          Two file layouts are understood: one with <code>Posted Date</code>, <code>Payee</code> (or <code>Description</code>) and
+          <code>Amount</code>, and one with <code>Debit</code> and <code>Credit</code> columns (card exports).
+        </p>
+        <ul>
+          <li><strong>Importing the same file twice is safe.</strong> Rows that are already in the app are skipped.</li>
+          <li><strong>Suspicious transactions</strong> are saved and flagged with a ⚠, and they can be emailed to you for follow-up if email alerts are set up for your account.</li>
+          <li>Rows the app could not read are left out and listed, so you can fix them in the file and import it again.</li>
+        </ul>
+
+        <h2 id="categories">7. Categories and subcategories</h2>
+        <p>
+          <strong>Edit categories</strong> (next to the page title) opens your list of categories. Add, rename and delete them there.
+          Deleting a category does <em>not</em> delete your transactions: they simply become <em>Uncategorized</em>.
+        </p>
+        <h3>Subcategories</h3>
+        <p>
+          Click a category to open its <strong>subcategories</strong>: add, rename (click one) and delete them. Groceries could have Fruit
+          and Vegetables, for example. The subcategory list on every form only offers the subcategories of the category you picked.
+          If you change an item's category, its subcategory is cleared.
+        </p>
+        <h3>Details charts</h3>
+        <p>
+          Every category and every subcategory has a <strong>Details</strong> button. It opens a column chart of the money that went in or out
+          of it in each period. You can also open it from the Expenses and Income tables: click a category's name (the dotted underline shows it is a link).
+        </p>
+        <ul>
+          <li>
+            Every column rises from the bottom and its height is the <strong>size</strong> of the amount. <strong>Red</strong> columns are money you spent, dark columns are money you received.
+            Hover a column to see the exact amount (money out has a minus sign).
+          </li>
+          <li>A light grey band marks the current period. Hover a column to see its exact amount.</li>
+          <li><strong>Number of periods for past back</strong> sets how many periods to show (12 by default, up to 120).</li>
+          <li><strong>Show by</strong> switches between Days, Weeks and Months.</li>
+          <li>The line under the chart gives the net total, the average, and the period with the largest amount.</li>
+        </ul>
+        <p>A category's chart includes all of its subcategories. Only real transactions count, never the forecast.</p>
+
+        <h2 id="tables">8. Expenses and Income tables</h2>
+        <p>
+          Each table has a row per category and a column per month. Expenses are shown as negative numbers. The last
+          rows hold the <strong>Total</strong> for each month.
+        </p>
+        <h3>Past, current and future months</h3>
+        <ul>
+          <li><strong>Past months</strong> show what really happened: your transactions.</li>
+          <li>
+            <strong>Future months</strong> are <span class="blue">blue</span>: a forecast built from your Spending - Recurring Payments and Earnings - Income (Net), plus any
+            transaction you already dated in that month.
+          </li>
+          <li>
+            The <strong>current month</strong> sits in a grey block and is split into two columns, <em>fact</em> and <em>plan</em>.
+          </li>
+        </ul>
+        <h3>The current month: fact and plan</h3>
+        <p>
+          <strong>Fact</strong> is what you have already added or imported this month. <strong>Plan</strong> is what you still expect: the
+          whole month's forecast minus the fact. For example, with a 1000.00 payment expected and 700.00 paid, plan shows
+          −300.00.
+        </p>
+        <ul>
+          <li>
+            A plan number in <span class="pink">pink</span> means you have already gone over the forecast for that category. It then adds nothing
+            to the plan total.
+          </li>
+          <li>
+            <strong>Adjust it:</strong> click a plan number and type how much you still expect for that category this month. A <code>*</code> marks an
+            adjusted number. Clear the box to return to the calculated forecast.
+          </li>
+          <li>
+            The <strong>Fact + Plan</strong> row, under Total, adds the two (the fact so far plus what is still planned): your expected result for the whole month.
+          </li>
+          <li>
+            If expenses are expected to be <strong>higher than income</strong> this month, the Expenses “Fact + Plan” cell gets a thick
+            <span class="red">red border</span>. The two are compared by size, ignoring the minus sign.
+          </li>
+        </ul>
+        <h3>Pie chart of the month</h3>
+        <p>
+          The small <span class="btn">Chart</span> button above <strong>each month</strong>, in both the Expenses and the Income table, opens a <strong>pie chart</strong>
+          of that month by category. It is only there in the Months view. For past and future months the chart shows what the month's column shows (for a future month, the forecast plus anything you
+          have already dated there); the choice below is only for the current month.
+        </p>
+        <ul>
+          <li>
+            The <strong>Show</strong> list chooses the amounts. <strong>Fact</strong> is what is real so far. <strong>Fact + Plan</strong> is what you expect for the whole
+            month (the same total as the Fact + Plan row). The chart always opens on Fact.
+          </li>
+          <li>
+            <strong>Click a category</strong> (its slice, or its name in the list) to open another pie on top, showing that category's <strong>subcategories</strong>.
+            Close it to go back. Spending or income without a subcategory is shown as “No subcategory”.
+          </li>
+          <li>
+            Each slice is the size of a category's amount, so expenses and income both fill the pie. Hover a slice to see its amount and share.
+          </li>
+          <li>
+            The biggest categories get a colour each. Very small ones (under 2% of the total, or beyond the biggest ten) are added up in one grey slice, and the list
+            next to the pie still shows every category with its amount and share.
+          </li>
+          <li>Transfers are not included, as everywhere in these tables.</li>
+        </ul>
+        <h3>Looking behind a number</h3>
+        <p>
+          Click any amount to see the transactions behind it. In a blue (future) month the list shows the individual expected payments and any real
+          transactions already dated there. Forecast rows cannot be edited in that list. Change <em>Spending - Recurring Payments</em> or <em>Earnings - Income (Net)</em> instead.
+        </p>
+        <h3>What is left out</h3>
+        <p>
+          Anything in the <strong>Transfer</strong> category is not spending or earning, so it is left out of both tables, their totals and the red border.
+        </p>
+
+        <h2 id="settings">9. Forecast length and Show by</h2>
+        <p>These two settings are in the heading of the Expenses, Income, Cashflow and Account flow sections. They are the same everywhere: change one and they all follow.</p>
+        <table>
+          <tr><th>Setting</th><th>What it does</th></tr>
+          <tr>
+            <td><strong>Number of months for forecast</strong></td>
+            <td>How many months ahead the tables and charts go. 24 by default, 1 to 60.</td>
+          </tr>
+          <tr>
+            <td><strong>Show by</strong></td>
+            <td>
+              <strong>Months</strong> (the default), <strong>Weeks</strong> (Monday to Sunday) or <strong>Days</strong>. Every table and chart switches
+              together.
+            </td>
+          </tr>
+        </table>
+        <div class="note">
+          By weeks or days the tables show up to 104 weeks or 180 days ahead. The fact / plan split, adjusting the forecast and the “Fact + Plan” row are
+          available in the <strong>Months</strong> view only. In the Weeks and Days views the current week or day has a grey background.
+        </div>
+
+        <h2 id="payments">10. Spending - Recurring Payments</h2>
+        <p>
+          This table (top of the right side) holds everything you pay regularly, weekly, monthly, yearly or in between. The forecast uses it for every future month.
+        </p>
+        <table>
+          <tr><th>Column</th><th>Meaning</th></tr>
+          <tr><td>Bank Account</td><td>The bank account the money leaves.</td></tr>
+          <tr><td>Payee, What for</td><td>Who you pay and why.</td></tr>
+          <tr><td>Category, Subcategory</td><td>Where it appears in the Expenses table.</td></tr>
+          <tr><td>Frequency</td><td>Weekly, every 2 weeks, twice a month, monthly, quarterly, twice a year, yearly, every 2 years or every 3 years.</td></tr>
+          <tr><td>Start date</td><td>The first payment. Every later payment follows from it, at the frequency. Required.</td></tr>
+          <tr><td>End date</td><td>Optional. The last possible payment: nothing is forecast after this date. Click the row to change it, like the start date.</td></tr>
+          <tr><td>Next payment date</td><td><em>Calculated:</em> the first payment dated today or later (a payment due today counts). A payment that has not started yet shows its start date, and one that has ended shows nothing.</td></tr>
+          <tr><td>Amount, Per month</td><td>The amount per payment, and its monthly equivalent (a weekly amount × 52 ÷ 12, a yearly one ÷ 12, an every-3-years one ÷ 36, and so on).</td></tr>
+        </table>
+        <ul>
+          <li>Fill in the form under the table and click <strong>Add</strong>. Click a row to edit it, <kbd>Enter</kbd> saves. Delete with ×.</li>
+          <li>
+            Rows are <span style="background:#ffe3e8;padding:0 6px">pink</span> while a payment this month is today or still to come, and
+            <span style="background:#c8f0c8;padding:0 6px">green</span> once this month's payments have all passed. A row with no colour has nothing due this
+            month (it has not started yet, it has ended, or it is a quarterly, yearly or similar payment that falls in another month).
+          </li>
+          <li><strong>Total per month</strong> adds up the “Per month” column (Transfer payments are not counted).</li>
+          <li>
+            A payment that has not started yet is not in this month's forecast: it first appears on its start date. A payment stops after its end date.
+          </li>
+        </ul>
+
+        <h2 id="income">11. Earnings - Income (Net)</h2>
+        <p>
+          The <strong>Earnings - Income (Net)</strong> table, under Spending - Recurring Payments, lists the money you expect to receive. Enter the amounts you actually get, after tax.
+          It is not the same as the <em>Income</em> table on the left, which shows what really arrived and what is forecast, by category.
+        </p>
+        <table>
+          <tr><th>Column</th><th>Meaning</th></tr>
+          <tr><td>Payee, Source</td><td>Who gets paid, and by whom. (These used to be called Who and Where from.)</td></tr>
+          <tr><td>Category, Subcategory</td><td>Where it appears in the Income table.</td></tr>
+          <tr><td>Bank account</td><td>The account that receives it.</td></tr>
+          <tr><td>Frequency</td><td>Weekly, every 2 weeks, twice a month, monthly, quarterly, twice a year, yearly, every 2 years or every 3 years.</td></tr>
+          <tr><td>Starting date</td><td>The first payday. Every later payday follows from it. Income without a starting date cannot be forecast.</td></tr>
+          <tr><td>Next payment date</td><td>Calculated: the first payday dated today or later (a payday today counts), or your starting date if it has not arrived yet. Blank when there is no starting date.</td></tr>
+          <tr><td>Amount, Per month</td><td>The amount per payday, and its monthly equivalent (a weekly amount × 52 ÷ 12, a yearly one ÷ 12, an every-3-years one ÷ 36, and so on).</td></tr>
+        </table>
+        <p>
+          Add, edit and delete work as in Spending - Recurring Payments. Rows are listed with the soonest next payment date first and coloured the same way: pink while a payday this month is today or still to come, green once they have all passed, no colour when none is due this month. <strong>Estimated monthly total</strong> adds up the “Per month” column.
+        </p>
+        <div class="tip">
+          Income is never expected before its starting date: a source that starts next month adds nothing to this month's forecast, cash or charts.
+        </div>
+
+        <h2 id="cashflow">12. Cashflow and Account flow</h2>
+        <h3>Cashflow table</h3>
+        <p>It shows your expected cash at the end of each month, in two rows:</p>
+        <ul>
+          <li><strong>Balance</strong>: all your accounts together.</li>
+          <li>
+            <strong>Account flow</strong>: one account. Choose which one in the list in the row's first cell. The app remembers your choice in this browser.
+          </li>
+        </ul>
+        <p>
+          Both start from the balances at the end of last month. The current month adds this month's “Fact + Plan” income and expenses. Every following month
+          adds its income and subtracts its expenses. Earlier months are worked out backwards. A <span class="pink">pink</span> future value means
+          the balance is expected to be below zero.
+        </p>
+        <h3>Account flow chart</h3>
+        <p>
+          The chart under the table plots the Account flow row as a line: blue above zero, pink below. It starts in the past (up to 6 months, 104 weeks or 180 days, when there is data; grey dots,
+          with a dashed line where the past ends), the black dot is the current period, and the line continues through the forecast. Hover a point to see its
+          value.
+        </p>
+        <div class="note">
+          Forecast adjustments (the numbers you type into the forecasted column) apply to the Balance row only, because they are made for all accounts together.
+        </div>
+
+        <h2 id="loans">13. Loans info</h2>
+        <p>
+          The <span class="btn">Loans info</span> button in the page header opens a table of your loans: a mortgage, a car loan, a student loan and so on.
+          It is a record for you. It does not change any balance, table or forecast.
+        </p>
+        <table>
+          <tr><th>Column</th><th>Meaning</th></tr>
+          <tr><td>Type of loan</td><td>Free text, for example Mortgage or Student loan. The list offers a few suggestions.</td></tr>
+          <tr><td>Lender</td><td>Who you owe the money to.</td></tr>
+          <tr><td>Description</td><td>Optional. A short note about the loan, for example what it was for or its terms.</td></tr>
+          <tr><td>Interest rate</td><td>The yearly rate, as a percentage from 0 to 100 (for example 6.25).</td></tr>
+          <tr><td>Initial amount</td><td>How much you borrowed. It must be more than zero.</td></tr>
+          <tr><td>Current balance</td><td>How much you still owe. You type it in and update it yourself.</td></tr>
+          <tr><td>Monthly payment</td><td>Optional. What you pay on this loan each month. Leave it empty if you do not want to track it.</td></tr>
+          <tr><td>Paid off, $</td><td><em>Calculated:</em> initial amount minus current balance.</td></tr>
+          <tr><td>Paid off, %</td><td><em>Calculated:</em> the paid-off amount as a percentage of the initial amount.</td></tr>
+          <tr><td>Start date, End date</td><td>When the loan began and when it ends. The end date is optional (a credit line may have none).</td></tr>
+        </table>
+        <ul>
+          <li>Fill in the form under the table and click <strong>Add</strong>. Click a loan to edit it: <kbd>Enter</kbd> saves, <kbd>Esc</kbd> cancels. Delete it with ×.</li>
+          <li>
+            The <strong>Total</strong> row at the bottom adds up the initial amounts, the current balances, the monthly payments and what is paid off. Its percentage is of the
+            <em>combined</em> initial amount. Its interest rate is the average of your loans' rates, counting each loan by how much is still owed on it.
+          </li>
+          <li>If the balance is higher than the initial amount (interest was added), the paid-off amount shows as a negative number.</li>
+        </ul>
+
+        <h2 id="colors">14. Colours and symbols</h2>
+        <table>
+          <tr><th>What you see</th><th>What it means</th></tr>
+          <tr><td><span class="blue">Blue</span> months and numbers</td><td>The future: a forecast, not something that has happened.</td></tr>
+          <tr><td>Grey block, band or column</td><td>The current month (or week, or day).</td></tr>
+          <tr><td><span class="pink">Pink</span> number in a forecasted column</td><td>Real is already above the forecast for that category.</td></tr>
+          <tr><td><span class="pink">Pink</span> number in Cashflow or in the chart</td><td>The expected balance is below zero.</td></tr>
+          <tr><td><span class="red">Red</span> number</td><td>A negative real amount.</td></tr>
+          <tr><td>Thick <span class="red">red border</span> on “Fact + Plan”</td><td>Expected expenses are higher than expected income this month.</td></tr>
+          <tr><td><code>*</code> next to a forecasted number</td><td>You adjusted it by hand.</td></tr>
+          <tr><td>⚠ before a payee</td><td>The transaction was flagged as suspicious when imported.</td></tr>
+          <tr><td>Pink row / green row in Spending - Recurring Payments</td><td>A payment is still due this month / this month's payments have all passed.</td></tr>
+        </table>
+
+        <h2 id="faq">15. Questions and answers</h2>
+        <h3>My balance does not include a transaction I just added.</h3>
+        <p>
+          The Cash accounts and Savings balances count every transaction dated up to <em>today</em>. A transaction dated in the future is counted in
+          the tables and in Cashflow, not yet in the current balance.
+        </p>
+        <h3>An account is missing from Cash accounts or Savings.</h3>
+        <p>
+          Accounts with a balance of exactly 0.00 are hidden there. Check it in <em>Edit bank accounts</em>. Note that the balance counts only transactions up to today, so an account whose only
+          transactions are dated in the future shows 0.00 (or just its initial balance) until then.
+        </p>
+        <h3>The Expenses table is missing a transaction.</h3>
+        <p>
+          Check its category. Transactions in the <strong>Transfer</strong> category are left out of Expenses and Income by design.
+        </p>
+        <h3>How do I see the old transactions of a category?</h3>
+        <p>
+          Click the amount in the Expenses or Income table for a month. For a longer picture, open the category's <strong>Details</strong> chart and increase the
+          number of periods for past back.
+        </p>
+        <h3>I changed my mind about a payment's amount.</h3>
+        <p>
+          Click its row in <em>Spending - Recurring Payments</em> and change the amount. All future months follow. Past months are not changed, because they hold real
+          transactions.
+        </p>
+        <h3>I added a refund. Why is it in Expenses and not in Income?</h3>
+        <p>
+          A positive amount counts as income only in the <strong>Salary</strong> and <strong>Rewards</strong> categories. In any other category it is a
+          refund: it is subtracted from that category's expenses in the <em>fact</em> column. Transfers stay out of both tables.
+        </p>
+        <h3>I went over my budget in a category. Why does the total look smaller than the pink numbers?</h3>
+        <p>
+          Pink categories already exceeded their forecast. Their excess is in the <em>fact</em> column, so the <em>plan</em> total does not add
+          it a second time.
+        </p>
+        <h3>Why can't I delete an account, a type or a subcategory?</h3>
+        <p>
+          An <strong>account</strong> that transactions, payments or income still use cannot be deleted, and neither can an <strong>account type</strong> that accounts use.
+          Move or delete those first. Deleting a <strong>category</strong> is always allowed: its items become Uncategorized.
+        </p>
+        <h3>A red bar says “Session timed out. Please relogin.”</h3>
+        <p>
+          Your login expired, so the app can no longer reach your data and a click such as Save cannot work. Click <strong>Log in again</strong> (or reload the page) and sign in. Anything you were typing is lost, so enter it again.
+        </p>
+        <h3>How do I know if there is a newer version?</h3>
+        <p>
+          At the bottom of the page you see your version number and a <strong>Check for updates</strong> button. Click it: the app asks GitHub
+          for the newest release and tells you whether you have it, and what is new if you do not. Nothing is checked until you click, and no
+          information about you is sent. If you are the person who set the app up, the same window has an <strong>Update</strong> button: click it
+          and wait about a minute while the page installs the new version and reloads by itself. Your data stays as it is. Anyone else is asked to
+          contact the person who set the app up.
+        </p>
+        <h3>Who can see my data?</h3>
+        <p>
+          Only you. Every account, category, transaction, payment and forecast belongs to the email address you signed in with.
+        </p>
+        <h3>How do I sign out?</h3>
+        <p>Click <strong>Sign out</strong> in the top right corner of the page.</p>
+
+        <footer>Household Budget · User guide. Close this tab to return to the app.</footer>
+      </main>
+    </div>
+  </body>
+</html>
