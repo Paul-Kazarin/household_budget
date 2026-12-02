@@ -270,7 +270,7 @@ function ListEditor({
         )}
         <button>Add</button>
       </form>
-      {error && <p style={{ color: "crimson", margin: "0 0 8px" }}>{error}</p>}
+      {error && <p style={{ color: "var(--err)", margin: "0 0 8px" }}>{error}</p>}
       {rows === null ? (
         <p>Loading…</p>
       ) : rows.length === 0 ? (
@@ -279,7 +279,7 @@ function ListEditor({
         <div style={{ maxHeight: "50vh", overflow: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead>
-              <tr style={{ textAlign: "left", position: "sticky", top: 0, background: "white" }}>
+              <tr style={{ textAlign: "left", position: "sticky", top: 0, background: "var(--card)" }}>
                 <th>Name</th>
                 {config.typeField && <th>Type</th>}
                 {config.balanceField && <th style={{ textAlign: "right" }}>Initial balance</th>}
@@ -291,7 +291,7 @@ function ListEditor({
             <tbody>
               {rows.map((r) =>
                 editingId === r.id ? (
-                  <tr key={r.id} style={{ background: "#eef4ff" }} onKeyDown={onEditKeyDown}>
+                  <tr key={r.id} style={{ background: "var(--edit)" }} onKeyDown={onEditKeyDown}>
                     <td>
                       <input
                         aria-label={`${capitalize(singular)} name`}
@@ -330,7 +330,7 @@ function ListEditor({
                     )}
                     {config.subcategories && <td style={{ textAlign: "right" }}>{r.subcategories ?? 0}</td>}
                     <td style={{ textAlign: "right" }}>{r.uses}</td>
-                    <td style={{ textAlign: "right", whiteSpace: "nowrap", position: "sticky", right: 0, background: "#eef4ff", boxShadow: "-8px 0 8px -8px rgba(0,0,0,0.35)" }}>
+                    <td style={{ textAlign: "right", whiteSpace: "nowrap", position: "sticky", right: 0, background: "var(--edit)", boxShadow: "-8px 0 8px -8px rgba(0,0,0,0.35)" }}>
                       <button onClick={saveEdit}>Save</button> <button onClick={cancelEdit}>Cancel</button>
                     </td>
                   </tr>
@@ -357,12 +357,12 @@ function ListEditor({
                       <td>{r.type ?? ""}</td>
                     )}
                     {config.balanceField && (
-                      <td style={{ textAlign: "right", color: (r.initial_balance_cents ?? 0) < 0 ? "#b00020" : undefined }}>
+                      <td style={{ textAlign: "right", color: (r.initial_balance_cents ?? 0) < 0 ? "var(--neg)" : undefined }}>
                         {fmt(r.initial_balance_cents ?? 0)}
                       </td>
                     )}
-                    {config.subcategories && <td style={{ textAlign: "right", color: "#555" }}>{r.subcategories ?? 0}</td>}
-                    <td style={{ textAlign: "right", color: "#555" }}>{r.uses}</td>
+                    {config.subcategories && <td style={{ textAlign: "right", color: "var(--muted)" }}>{r.subcategories ?? 0}</td>}
+                    <td style={{ textAlign: "right", color: "var(--muted)" }}>{r.uses}</td>
                     <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
                       {config.subcategories && (
                         <>
@@ -409,7 +409,7 @@ function ListEditor({
           </table>
         </div>
       )}
-      <p style={{ fontSize: 13, color: "#555", margin: "10px 0 0" }}>{config.hint}</p>
+      <p style={{ fontSize: 13, color: "var(--muted)", margin: "10px 0 0" }}>{config.hint}</p>
       <div style={{ display: "flex", justifyContent: config.typeField ? "space-between" : "flex-end", marginTop: 12 }}>
         {config.typeField && <button onClick={() => setTypesOpen(true)}>Account types</button>}
         <button onClick={onClose}>Close</button>

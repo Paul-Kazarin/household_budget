@@ -125,7 +125,7 @@ function Editor({ onClose, onChanged }: { onClose: () => void; onChanged: () => 
         />
         <button>Add</button>
       </form>
-      {error && <p style={{ color: "crimson", margin: "0 0 8px" }}>{error}</p>}
+      {error && <p style={{ color: "var(--err)", margin: "0 0 8px" }}>{error}</p>}
       {types === null ? (
         <p>Loading…</p>
       ) : types.length === 0 ? (
@@ -143,7 +143,7 @@ function Editor({ onClose, onChanged }: { onClose: () => void; onChanged: () => 
             <tbody>
               {types.map((t) =>
                 editingId === t.id ? (
-                  <tr key={t.id} style={{ background: "#eef4ff" }} onKeyDown={onEditKeyDown}>
+                  <tr key={t.id} style={{ background: "var(--edit)" }} onKeyDown={onEditKeyDown}>
                     <td>
                       <input
                         aria-label="Account type name"
@@ -173,7 +173,7 @@ function Editor({ onClose, onChanged }: { onClose: () => void; onChanged: () => 
                     }}
                   >
                     <td style={{ padding: "4px 0" }}>{t.name}</td>
-                    <td style={{ textAlign: "right", color: "#555" }}>{t.uses}</td>
+                    <td style={{ textAlign: "right", color: "var(--muted)" }}>{t.uses}</td>
                     <td style={{ textAlign: "right" }}>
                       <button
                         aria-label={`Delete ${t.name}`}
@@ -194,7 +194,7 @@ function Editor({ onClose, onChanged }: { onClose: () => void; onChanged: () => 
           </table>
         </div>
       )}
-      <p style={{ fontSize: 13, color: "#555", margin: "10px 0 0" }}>
+      <p style={{ fontSize: 13, color: "var(--muted)", margin: "10px 0 0" }}>
         Click a type to rename it. Enter saves, Esc cancels. A type that bank accounts use cannot be deleted.
       </p>
       <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>

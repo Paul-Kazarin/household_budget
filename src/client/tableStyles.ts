@@ -5,15 +5,15 @@ export const monthLabel = (key: string, unit: Unit = "month") => labelOf(key, un
 export const fmt = (cents: number) => (cents / 100).toFixed(2);
 
 // Future months use blue: dark blue for the month label, blue for the values.
-export const PROJECTED_LABEL = "#0b2a6f";
-export const PROJECTED_VALUE = "#1d6fe0";
+export const PROJECTED_LABEL = "var(--fclabel)";
+export const PROJECTED_VALUE = "var(--fc)";
 // Negative cash in a future month: deep pink (readable on white, contrast about 4.8:1).
-export const NEGATIVE_FUTURE_VALUE = "#d81b7a";
+export const NEGATIVE_FUTURE_VALUE = "var(--fcneg)";
 
 // The current month stands out: a light grey block with a thin, soft border (and slightly rounded
 // corners) around its columns, from the month label down to the Total row.
-export const NOW_BG = "#eef0f2";
-export const NOW_BORDER = "1px solid #c5cbd3";
+export const NOW_BG = "var(--now)";
+export const NOW_BORDER = "1px solid var(--nowb)";
 const NOW_RADIUS = 6;
 
 /** Style for a cell of the highlighted block. `side` is the block edge the cell touches. */
@@ -47,17 +47,17 @@ export const frozen: CSSProperties = {
   position: "sticky",
   left: 0,
   zIndex: 1,
-  background: "white",
+  background: "var(--card)",
   width: FROZEN_W,
   maxWidth: FROZEN_W,
   overflow: "hidden",
   textOverflow: "ellipsis",
-  borderRight: "1px solid #ccc",
+  borderRight: "1px solid var(--colline)",
 };
 export const th = (align: "left" | "right", first = false, projected = false): CSSProperties => ({
   textAlign: align,
   padding: "6px 10px",
-  borderBottom: "1px solid #999",
+  borderBottom: "1px solid var(--line)",
   whiteSpace: "nowrap",
   minWidth: first ? undefined : 90,
   color: projected ? PROJECTED_LABEL : undefined,
@@ -71,9 +71,9 @@ export const td = (
 ): CSSProperties => ({
   textAlign: align,
   padding: "4px 10px",
-  borderBottom: "1px solid #eee",
+  borderBottom: "1px solid var(--rowline)",
   whiteSpace: "nowrap",
-  color: projected ? PROJECTED_VALUE : value !== undefined && value < 0 ? "#b00020" : undefined,
+  color: projected ? PROJECTED_VALUE : value !== undefined && value < 0 ? "var(--neg)" : undefined,
   ...(first ? frozen : {}),
 });
 

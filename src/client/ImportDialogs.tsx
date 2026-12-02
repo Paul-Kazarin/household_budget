@@ -154,7 +154,7 @@ function UploadForm({
         </table>
       )}
       {problems.length > 0 && (
-        <ul style={{ color: "crimson", maxHeight: 120, overflow: "auto" }}>
+        <ul style={{ color: "var(--err)", maxHeight: 120, overflow: "auto" }}>
           {problems.slice(0, 10).map((p) => (
             <li key={p}>{p}</li>
           ))}
@@ -271,7 +271,7 @@ export function ReviewDialog({
   return (
     <Dialog open={open} onClose={onClose} title={`Review ${rows.length} transactions`} width={900}>
       {warnings.length > 0 && (
-        <details style={{ marginBottom: 8, color: "#8a5a00" }}>
+        <details style={{ marginBottom: 8, color: "var(--warn)" }}>
           <summary>{warnings.length} rows could not be read and were left out</summary>
           <ul style={{ maxHeight: 100, overflow: "auto" }}>
             {warnings.slice(0, 20).map((w) => (
@@ -301,7 +301,7 @@ export function ReviewDialog({
       <div style={{ maxHeight: "55vh", overflow: "auto" }}>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
-            <tr style={{ textAlign: "left", position: "sticky", top: 0, background: "white" }}>
+            <tr style={{ textAlign: "left", position: "sticky", top: 0, background: "var(--card)" }}>
               <th>Date</th>
               <th>Payee</th>
               <th>Bank account</th>
@@ -313,7 +313,7 @@ export function ReviewDialog({
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.key} style={{ background: r.suspicious ? "#fff0f0" : undefined }}>
+              <tr key={r.key} style={{ background: r.suspicious ? "var(--suspect)" : undefined }}>
                 <td>{r.date}</td>
                 <td>{r.description}</td>
                 <td>{r.account_name}</td>
@@ -321,7 +321,7 @@ export function ReviewDialog({
                 <td>
                   <select
                     value={r.category_id ?? ""}
-                    style={r.category_id == null ? { background: "#ffc0cb" } : undefined}
+                    style={r.category_id == null ? { background: "var(--uncat)" } : undefined}
                     onChange={(e) => setCategory(r, e.target.value ? Number(e.target.value) : null)}
                   >
                     <option value="">Uncategorized</option>
@@ -351,7 +351,7 @@ export function ReviewDialog({
           </tbody>
         </table>
       </div>
-      {error && <p style={{ color: "crimson" }}>{error}</p>}
+      {error && <p style={{ color: "var(--err)" }}>{error}</p>}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 16 }}>
         <span>{flagged > 0 ? `${flagged} flagged: will be emailed for investigation` : "None flagged"}</span>
         <span style={{ display: "flex", gap: 8 }}>

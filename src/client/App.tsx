@@ -28,6 +28,7 @@ import { CashflowTable } from "./CashflowTable";
 import { CashChart } from "./CashChart";
 import { ForecastControls } from "./ForecastControls";
 import { UpdateCheck } from "./UpdateCheck";
+import { THEMES, applyTheme, loadTheme, type ThemeId } from "./themes";
 import { BankAccountsTable, LAST_TRANSACTIONS, type AccountBalance } from "./BankAccountsTable";
 import { BANK_ACCOUNTS, CATEGORIES, EditListDialog } from "./EditListDialog";
 import { runningCash } from "./cashflow";
@@ -100,6 +101,7 @@ export function App() {
   const [stage, setStage] = useState<"closed" | "upload" | "review">("closed");
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [detail, setDetail] = useState<Detail | null>(null);
+  const [theme, setTheme] = useState<ThemeId>(loadTheme);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [detailsOf, setDetailsOf] = useState<FlowTarget | null>(null); // the category whose Details chart is open
   const [accountsOpen, setAccountsOpen] = useState(false);
@@ -460,15 +462,33 @@ export function App() {
     >
       {/* Top right corner of the page */}
       {me && (
-        <span style={{ position: "absolute", top: 3, right: 16, fontSize: 12, color: "#555", zIndex: 2 }}>
+        <span style={{ position: "absolute", top: 3, right: 16, fontSize: 12, color: "var(--muted)", zIndex: 2 }}>
           Signed in as <strong>{me}</strong> ·{" "}
-          <a href="/cdn-cgi/access/logout" style={{ color: "#0b57d0" }}>
+          <a href="/cdn-cgi/access/logout" style={{ color: "var(--link)" }}>
             Sign out
-          </a>
+          </a>{" "}
+          ·{" "}
+          <select
+            aria-label="Colour theme"
+            title="Colour theme"
+            value={theme}
+            style={{ fontSize: 12 }}
+            onChange={(e) => {
+              const id = e.target.value as ThemeId;
+              setTheme(id);
+              applyTheme(id);
+            }}
+          >
+            {THEMES.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.label}
+              </option>
+            ))}
+          </select>
         </span>
       )}
       {/* minWidth 0 lets wide tables scroll inside the half instead of stretching it */}
-      <div style={{ ...panelStyle, borderRight: "1px solid #d0d4da" }}>
+      <div style={{ ...panelStyle, borderRight: "1px solid var(--border)" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         {/* The auto right margin pushes the four buttons to the right end of the left side. */}
         <h1 style={{ margin: "0 auto 0 0", fontSize: 26 }}>Household Budget</h1>
@@ -486,8 +506,8 @@ export function App() {
           User guide
         </a>
       </div>
-      {notice && <p style={{ background: "#eef7ee", padding: 8, margin: 0 }}>{notice}</p>}
-      {error && <p style={{ color: "crimson", margin: 0 }}>{error}</p>}
+      {notice && <p style={{ background: "var(--notice)", padding: 8, margin: 0 }}>{notice}</p>}
+      {error && <p style={{ color: "var(--err)", margin: 0 }}>{error}</p>}
       <BankAccountsTable
         balances={balances}
         to={balanceWindow().to}

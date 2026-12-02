@@ -4,12 +4,12 @@ import type { CSSProperties } from "react";
 export const headerButtonStyle: CSSProperties = {
   display: "inline-block",
   padding: "1px 8px",
-  border: "1px solid #767676",
+  border: "1px solid var(--btn-border)",
   borderRadius: 3,
-  background: "#efefef",
+  background: "var(--btn-bg)",
   font: "inherit",
   fontSize: 13.3333,
-  color: "#000",
+  color: "var(--btn-text)",
   textDecoration: "none",
   cursor: "pointer",
 };

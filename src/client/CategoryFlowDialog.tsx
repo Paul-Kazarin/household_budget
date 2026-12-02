@@ -14,9 +14,9 @@ export type FlowTarget = {
 };
 
 const LAYOUT: ChartLayout = { width: 720, height: 280, left: 72, right: 30, top: 14, bottom: 40 };
-const POSITIVE = "#333"; // money in
-const NEGATIVE = "#b00020"; // money out (the same red as negative amounts in the tables)
-const NOW_BAND = "#eef0f2"; // the current period gets the light grey the tables use
+const POSITIVE = "var(--text2)"; // money in
+const NEGATIVE = "var(--neg)"; // money out (the same red as negative amounts in the tables)
+const NOW_BAND = "var(--now)"; // the current period gets the light grey the tables use
 const axisLabel = (cents: number, step: number) =>
   step >= 100 ? (cents / 100).toLocaleString("en-US", { maximumFractionDigits: 0 }) : (cents / 100).toFixed(2);
 
@@ -130,7 +130,7 @@ function Details({ target, onClose }: { target: FlowTarget; onClose: () => void 
           </select>
         </label>
       </div>
-      {error && <p style={{ color: "crimson", margin: "0 0 8px" }}>{error}</p>}
+      {error && <p style={{ color: "var(--err)", margin: "0 0 8px" }}>{error}</p>}
       {!ready && !error && <p>Loading…</p>}
       {chart && (
         <>
@@ -143,15 +143,15 @@ function Details({ target, onClose }: { target: FlowTarget; onClose: () => void 
             <rect data-now x={chart.plot.x0 + slot * nowIndex} y={chart.plot.y0} width={slot} height={chart.plot.y1 - chart.plot.y0} fill={NOW_BAND} />
             {chart.ticks.map((t, i) => (
               <g key={t}>
-                <line x1={chart.plot.x0} x2={chart.plot.x1} y1={chart.tickYs[i]} y2={chart.tickYs[i]} stroke="#e5e7eb" />
-                <text x={chart.plot.x0 - 8} y={chart.tickYs[i]} textAnchor="end" dominantBaseline="middle" fontSize={11} fill="#444">
+                <line x1={chart.plot.x0} x2={chart.plot.x1} y1={chart.tickYs[i]} y2={chart.tickYs[i]} stroke="var(--grid)" />
+                <text x={chart.plot.x0 - 8} y={chart.tickYs[i]} textAnchor="end" dominantBaseline="middle" fontSize={11} fill="var(--subtle)">
                   {axisLabel(t, step)}
                 </text>
               </g>
             ))}
-            <line x1={chart.plot.x0} x2={chart.plot.x1} y1={chart.zeroY} y2={chart.zeroY} stroke="#333" strokeWidth={1} />
+            <line x1={chart.plot.x0} x2={chart.plot.x1} y1={chart.zeroY} y2={chart.zeroY} stroke="var(--text2)" strokeWidth={1} />
             {chart.xLabelIndexes.map((i) => (
-              <text key={chart.points[i].month} x={slotX(i)} y={chart.plot.y1 + 18} textAnchor="middle" fontSize={11} fill="#000">
+              <text key={chart.points[i].month} x={slotX(i)} y={chart.plot.y1 + 18} textAnchor="middle" fontSize={11} fill="var(--text)">
                 {labelOf(chart.points[i].month, unit)}
               </text>
             ))}
@@ -168,7 +168,7 @@ function Details({ target, onClose }: { target: FlowTarget; onClose: () => void 
                       width={barWidth}
                       height={Math.max(1, h)}
                       fill={amount < 0 ? NEGATIVE : POSITIVE}
-                      stroke={i === nowIndex ? "#000" : "none"}
+                      stroke={i === nowIndex ? "var(--text)" : "none"}
                       strokeWidth={1.5}
                     />
                   )}
@@ -179,7 +179,7 @@ function Details({ target, onClose }: { target: FlowTarget; onClose: () => void 
               );
             })}
           </svg>
-          <p style={{ fontSize: 13, margin: "6px 0 0", color: "#0b2a6f" }}>
+          <p style={{ fontSize: 13, margin: "6px 0 0", color: "var(--fclabel)" }}>
             {name}: {fmt(total)} in total over {data.length} {noun}s (average {fmt(Math.round(total / data.length))} per {noun}).
             Largest: {fmt(largest!.value)} in {labelOf(largest!.month, unit)}. Real transactions only. Columns show the size of
             the amount: <span style={{ color: NEGATIVE, fontWeight: "bold" }}>red</span> is money out (expenses, which are negative),

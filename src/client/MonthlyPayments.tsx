@@ -48,18 +48,18 @@ type Draft = {
 const fmt = (cents: number) => (cents / 100).toFixed(2);
 // A thin grey line on the right edge of a cell: the vertical separator between columns. It is drawn inside the cell
 // (an inset shadow), so it takes no width. The last column has none.
-const COLUMN_LINE = "inset -1px 0 0 #d0d4da";
+const COLUMN_LINE = "inset -1px 0 0 var(--border)";
 const noLine: CSSProperties = { boxShadow: "none" };
 const th: CSSProperties = {
   textAlign: "left",
   padding: "6px 3px",
-  borderBottom: "1px solid #999",
+  borderBottom: "1px solid var(--line)",
   verticalAlign: "bottom",
   boxShadow: COLUMN_LINE,
   fontSize: 12, // headers are the longest words in several columns: a little smaller keeps the table inside its card
 };
 // Text columns may wrap; numbers, dates and buttons stay on one line.
-const td: CSSProperties = { padding: "4px 3px", borderBottom: "1px solid #eee", verticalAlign: "top", boxShadow: COLUMN_LINE };
+const td: CSSProperties = { padding: "4px 3px", borderBottom: "1px solid var(--rowline)", verticalAlign: "top", boxShadow: COLUMN_LINE };
 const tdNoWrap: CSSProperties = { ...td, whiteSpace: "nowrap" };
 
 export function MonthlyPayments({
@@ -199,7 +199,7 @@ export function MonthlyPayments({
       style={cardStyle}
     >
       <h2 style={{ marginTop: 0 }}>Spending - Recurring Payments</h2>
-      {error && <p style={{ color: "crimson" }}>{error}</p>}
+      {error && <p style={{ color: "var(--err)" }}>{error}</p>}
       <div style={{ overflowX: "auto" }}>
         <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 13 }}>
           <thead>
@@ -226,7 +226,7 @@ export function MonthlyPayments({
             )}
             {sortByNextPayment(payments, today).map((p) =>
               editingId === p.id && draft ? (
-                <tr key={p.id} style={{ background: "#eef4ff" }} onKeyDown={onEditKeyDown}>
+                <tr key={p.id} style={{ background: "var(--edit)" }} onKeyDown={onEditKeyDown}>
                   <td style={td}>
                     <AccountSelect
                       accounts={accounts}
@@ -311,7 +311,7 @@ export function MonthlyPayments({
                       ...tdNoWrap,
                       position: "sticky",
                       right: 0,
-                      background: "#eef4ff",
+                      background: "var(--edit)",
                       boxShadow: "-8px 0 8px -8px rgba(0,0,0,0.35)", // also replaces the column line: it is the last column
                     }}
                   >
@@ -365,16 +365,16 @@ export function MonthlyPayments({
           {payments.length > 0 && (
             <tfoot>
               <tr style={{ fontWeight: "bold" }}>
-                <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={10}>Total per month</td>
-                <td style={{ ...tdNoWrap, textAlign: "right", borderTop: "2px solid #333" }}>{fmt(total)}</td>
-                <td style={{ ...td, ...noLine, borderTop: "2px solid #333" }} />
+                <td style={{ ...td, borderTop: "2px solid var(--text2)" }} colSpan={10}>Total per month</td>
+                <td style={{ ...tdNoWrap, textAlign: "right", borderTop: "2px solid var(--text2)" }}>{fmt(total)}</td>
+                <td style={{ ...td, ...noLine, borderTop: "2px solid var(--text2)" }} />
               </tr>
             </tfoot>
           )}
         </table>
       </div>
       {payments.length > 0 && (
-        <p style={{ fontSize: 13, margin: "8px 0 0", color: "#555" }}>
+        <p style={{ fontSize: 13, margin: "8px 0 0", color: "var(--muted)" }}>
           Click a row to edit it. Enter saves, Esc cancels. The forecast starts on the start date, repeats at the
           frequency, and stops after the end date. Next payment date is the first payment dated today or later (blank once the payment has ended). Per month is the monthly equivalent:
           weekly × 52 ÷ 12, every 2 weeks × 26 ÷ 12, twice a month × 2, quarterly ÷ 3, twice a year ÷ 6, yearly ÷ 12,

@@ -129,7 +129,7 @@ function Editor({
         />
         <button>Add</button>
       </form>
-      {error && <p style={{ color: "crimson", margin: "0 0 8px" }}>{error}</p>}
+      {error && <p style={{ color: "var(--err)", margin: "0 0 8px" }}>{error}</p>}
       {subs === null ? (
         <p>Loading…</p>
       ) : subs.length === 0 ? (
@@ -140,7 +140,7 @@ function Editor({
             <tbody>
               {subs.map((s) =>
                 editingId === s.id ? (
-                  <tr key={s.id} style={{ background: "#eef4ff" }} onKeyDown={onEditKeyDown}>
+                  <tr key={s.id} style={{ background: "var(--edit)" }} onKeyDown={onEditKeyDown}>
                     <td>
                       <input
                         aria-label="Subcategory name"
@@ -201,7 +201,7 @@ function Editor({
           </table>
         </div>
       )}
-      <p style={{ fontSize: 13, color: "#555", margin: "10px 0 0" }}>
+      <p style={{ fontSize: 13, color: "var(--muted)", margin: "10px 0 0" }}>
         Click a subcategory to rename it. Enter saves, Esc cancels.
       </p>
       <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>

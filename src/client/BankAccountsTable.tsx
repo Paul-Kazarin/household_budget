@@ -38,7 +38,7 @@ function BalancesCard({
   const total = balances.reduce((sum, b) => sum + b.balance_cents, 0);
   const cell = (cents: number, bold = false) => ({
     ...td("right", cents),
-    ...(bold ? { fontWeight: "bold" as const, borderTop: "2px solid #333" } : {}),
+    ...(bold ? { fontWeight: "bold" as const, borderTop: "2px solid var(--text2)" } : {}),
   });
   return (
     <section aria-label={title} style={{ ...cardStyle, minWidth: 0 }}>
@@ -76,7 +76,7 @@ function BalancesCard({
           </tbody>
           <tfoot>
             <tr>
-              <td style={{ ...td("left"), fontWeight: "bold", borderTop: "2px solid #333" }}>Total</td>
+              <td style={{ ...td("left"), fontWeight: "bold", borderTop: "2px solid var(--text2)" }}>Total</td>
               <td style={cell(total, true)}>{fmt(total)}</td>
             </tr>
           </tfoot>

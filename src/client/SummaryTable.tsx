@@ -332,7 +332,7 @@ export function SummaryTable({
                                 }
                               }}
                             />
-                            {editError && <div style={{ color: "crimson", fontSize: 11, whiteSpace: "normal", maxWidth: 160 }}>{editError}</div>}
+                            {editError && <div style={{ color: "var(--err)", fontSize: 11, whiteSpace: "normal", maxWidth: 160 }}>{editError}</div>}
                           </>
                         ) : (
                           forecastedCell(
@@ -350,7 +350,7 @@ export function SummaryTable({
             </tbody>
             <tfoot>
               <tr style={{ fontWeight: "bold" }}>
-                <td style={{ ...td("left", undefined, true), borderTop: "2px solid #333" }}>Total</td>
+                <td style={{ ...td("left", undefined, true), borderTop: "2px solid var(--text2)" }}>Total</td>
                 {months.map((m) => {
                   const hasData = rows.some((r) => r.month === m);
                   const projected = projectedMonths.has(m);
@@ -359,7 +359,7 @@ export function SummaryTable({
                       key={m}
                       style={{
                         ...td("right", monthTotal(m), false, projected),
-                        borderTop: "2px solid #333",
+                        borderTop: "2px solid var(--text2)",
                         ...nowBg(m),
                         ...(m === splitKey ? nowCell("left") : {}),
                       }}
@@ -381,7 +381,7 @@ export function SummaryTable({
                     <td
                       key={`${m}-forecasted`}
                       data-part="forecasted"
-                      style={{ ...td("right"), borderTop: "2px solid #333", ...nowCell("right") }}
+                      style={{ ...td("right"), borderTop: "2px solid var(--text2)", ...nowCell("right") }}
                     >
                       {currentForecast.size === 0 && monthTotal(m) === 0 ? null : (
                         <span

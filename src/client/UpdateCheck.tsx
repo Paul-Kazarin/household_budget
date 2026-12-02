@@ -46,14 +46,14 @@ export function UpdateCheck() {
   };
   const working = install.state === "working" || install.state === "done";
   return (
-    <footer style={{ fontSize: 13, color: "#555", display: "flex", gap: 12, alignItems: "center", padding: "4px 0 16px" }}>
+    <footer style={{ fontSize: 13, color: "var(--muted)", display: "flex", gap: 12, alignItems: "center", padding: "4px 0 16px" }}>
       <span>Version {__APP_VERSION__}</span>
       <button onClick={check}>Check for updates</button>
       <Dialog open={open} onClose={() => !working && setOpen(false)} title="Check for updates" width={520}>
         {busy || result === null ? (
           <p>Checking…</p>
         ) : result.status === "error" ? (
-          <p role="alert" style={{ color: "crimson" }}>{result.message}</p>
+          <p role="alert" style={{ color: "var(--err)" }}>{result.message}</p>
         ) : result.status === "current" ? (
           <p>You have the newest version ({result.installed}).</p>
         ) : (
@@ -90,7 +90,7 @@ export function UpdateCheck() {
             )}
             {install.state === "working" && <p role="status">Installing… please keep this page open.</p>}
             {install.state === "done" && <p role="status">Version {install.to} is installed. Reloading…</p>}
-            {install.state === "failed" && <p role="alert" style={{ color: "crimson" }}>{install.message}</p>}
+            {install.state === "failed" && <p role="alert" style={{ color: "var(--err)" }}>{install.message}</p>}
           </>
         )}
         <div style={{ textAlign: "right" }}>

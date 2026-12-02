@@ -135,7 +135,7 @@ export function PieBody({
   const pie = buildPie(source.map((a) => ({ label: a.label, value: Math.max(0, kind === "expense" ? -a.cents : a.cents) })));
   const noun = kind === "expense" ? "expenses" : "income";
   const shown = (value: number) => fmt(sign * value);
-  const amountColor = kind === "expense" ? "#b00020" : undefined;
+  const amountColor = kind === "expense" ? "var(--neg)" : undefined;
   const clickProps = (label: string) => (onSelect ? { onClick: () => onSelect(label), style: { cursor: "pointer" } } : {});
   return (
     <>
@@ -173,11 +173,11 @@ export function PieBody({
               // The grey "smaller" slice stands for several; its members are chosen in the list.
               const props = s.members.length === 0 ? clickProps(s.label) : {};
               return d === null ? (
-                <circle key={s.label} data-slice={s.label} cx={CX} cy={CY} r={R} fill={s.color} stroke="#fff" strokeWidth={1.5} {...props}>
+                <circle key={s.label} data-slice={s.label} cx={CX} cy={CY} r={R} fill={s.color} stroke="var(--card)" strokeWidth={1.5} {...props}>
                   <title>{tip}</title>
                 </circle>
               ) : (
-                <path key={s.label} data-slice={s.label} d={d} fill={s.color} stroke="#fff" strokeWidth={1.5} {...props}>
+                <path key={s.label} data-slice={s.label} d={d} fill={s.color} stroke="var(--card)" strokeWidth={1.5} {...props}>
                   <title>{tip}</title>
                 </path>
               );
@@ -186,7 +186,7 @@ export function PieBody({
           <div style={{ flex: "1 1 280px", minWidth: 260, maxHeight: 300, overflow: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
               <thead>
-                <tr style={{ textAlign: "left", position: "sticky", top: 0, background: "white" }}>
+                <tr style={{ textAlign: "left", position: "sticky", top: 0, background: "var(--card)" }}>
                   <th style={{ padding: "3px 6px 3px 0" }}>{entity}</th>
                   <th style={{ textAlign: "right", padding: "3px 8px" }}>Amount</th>
                   <th style={{ textAlign: "right", padding: "3px 0 3px 8px" }}>Share</th>
@@ -215,18 +215,18 @@ export function PieBody({
               </tbody>
               <tfoot>
                 <tr style={{ fontWeight: "bold" }}>
-                  <td style={{ padding: "4px 6px 3px 0", borderTop: "2px solid #333" }}>Total</td>
-                  <td data-total style={{ textAlign: "right", padding: "4px 8px 3px", borderTop: "2px solid #333", whiteSpace: "nowrap", color: amountColor }}>
+                  <td style={{ padding: "4px 6px 3px 0", borderTop: "2px solid var(--text2)" }}>Total</td>
+                  <td data-total style={{ textAlign: "right", padding: "4px 8px 3px", borderTop: "2px solid var(--text2)", whiteSpace: "nowrap", color: amountColor }}>
                     {shown(pie.total)}
                   </td>
-                  <td style={{ borderTop: "2px solid #333" }} />
+                  <td style={{ borderTop: "2px solid var(--text2)" }} />
                 </tr>
               </tfoot>
             </table>
           </div>
         </div>
       )}
-      <p style={{ fontSize: 13, color: "#555", margin: "10px 0 0" }}>
+      <p style={{ fontSize: 13, color: "var(--muted)", margin: "10px 0 0" }}>
         Each slice is the size of a {entity.toLowerCase()}'s {noun} amount this month (
         {kind === "expense" ? "expenses are negative in the tables" : "income is positive"}). Transfers are not included.
         {pie.slices.some((s) => s.members.length > 0) && ` ${plural} under 2% of the total are added up in the grey slice; the list shows all of them.`}

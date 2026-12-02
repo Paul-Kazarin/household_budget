@@ -65,7 +65,7 @@ type Draft = {
 };
 
 const fmt = (cents: number) => (cents / 100).toFixed(2);
-const FORECAST_BLUE = "#1d6fe0";
+const FORECAST_BLUE = "var(--fc)";
 
 // "-12.50" -> -1250. Null when it is not a usable number.
 function toCents(text: string): number | null {
@@ -319,13 +319,13 @@ export function TransactionsDialog({
               Show last {detail.limit}
             </button>
           )}
-          {rangeBackwards && <span style={{ color: "crimson" }}>The start date is after the end date.</span>}
+          {rangeBackwards && <span style={{ color: "var(--err)" }}>The start date is after the end date.</span>}
         </div>
       )}
-      {error && <p style={{ color: "crimson", margin: "0 0 8px" }}>{error}</p>}
-      {notice && <p style={{ background: "#eef7ee", padding: 8, margin: "0 0 8px" }}>{notice}</p>}
+      {error && <p style={{ color: "var(--err)", margin: "0 0 8px" }}>{error}</p>}
+      {notice && <p style={{ background: "var(--notice)", padding: 8, margin: "0 0 8px" }}>{notice}</p>}
       {forecast && (
-        <p style={{ margin: "0 0 8px", color: "#0b2a6f", fontSize: 13 }}>
+        <p style={{ margin: "0 0 8px", color: "var(--fclabel)", fontSize: 13 }}>
           Blue rows are forecast, not actual transactions. Change Spending - Recurring Payments or Earnings - Income (Net) to change them.
           Black rows are real transactions dated in this period.
         </p>
@@ -338,7 +338,7 @@ export function TransactionsDialog({
         <div style={{ maxHeight: "60vh", overflow: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead>
-              <tr style={{ textAlign: "left", position: "sticky", top: 0, background: "white" }}>
+              <tr style={{ textAlign: "left", position: "sticky", top: 0, background: "var(--card)" }}>
                 <th>Date</th>
                 <th>Payee</th>
                 <th>Bank account</th>
@@ -352,7 +352,7 @@ export function TransactionsDialog({
             <tbody>
               {lines.map((l) =>
                 l.tx && editingId === l.tx.id && draft ? (
-                  <tr key={l.key} style={{ background: "#eef4ff" }} onKeyDown={onEditKeyDown}>
+                  <tr key={l.key} style={{ background: "var(--edit)" }} onKeyDown={onEditKeyDown}>
                     <td>
                       <input
                         aria-label="Date"
@@ -418,7 +418,7 @@ export function TransactionsDialog({
                       />
                     </td>
                     {showBalance && <td />}
-                    <td style={{ textAlign: "right", whiteSpace: "nowrap", position: "sticky", right: 0, background: "#eef4ff", boxShadow: "-8px 0 8px -8px rgba(0,0,0,0.35)" }}>
+                    <td style={{ textAlign: "right", whiteSpace: "nowrap", position: "sticky", right: 0, background: "var(--edit)", boxShadow: "-8px 0 8px -8px rgba(0,0,0,0.35)" }}>
                       <button onClick={saveEdit}>Save</button> <button onClick={cancelEdit}>Cancel</button>
                     </td>
                   </tr>
@@ -443,11 +443,11 @@ export function TransactionsDialog({
                     <td>{l.account ?? ""}</td>
                     <td>{l.category}</td>
                     <td>{l.subcategory ?? ""}</td>
-                    <td style={{ textAlign: "right", color: l.tx && l.amount_cents < 0 ? "#b00020" : undefined }}>
+                    <td style={{ textAlign: "right", color: l.tx && l.amount_cents < 0 ? "var(--neg)" : undefined }}>
                       {fmt(l.amount_cents)}
                     </td>
                     {showBalance && (
-                      <td style={{ textAlign: "right", whiteSpace: "nowrap", color: l.balance_cents !== null && l.balance_cents < 0 ? "#b00020" : undefined }}>
+                      <td style={{ textAlign: "right", whiteSpace: "nowrap", color: l.balance_cents !== null && l.balance_cents < 0 ? "var(--neg)" : undefined }}>
                         {l.balance_cents === null ? "" : fmt(l.balance_cents)}
                       </td>
                     )}
@@ -471,9 +471,9 @@ export function TransactionsDialog({
             {forecast && (
               <tfoot>
                 <tr style={{ fontWeight: "bold" }}>
-                  <td colSpan={5} style={{ borderTop: "2px solid #333" }}>Total</td>
-                  <td style={{ textAlign: "right", borderTop: "2px solid #333" }}>{fmt(total)}</td>
-                  <td style={{ borderTop: "2px solid #333" }} />
+                  <td colSpan={5} style={{ borderTop: "2px solid var(--text2)" }}>Total</td>
+                  <td style={{ textAlign: "right", borderTop: "2px solid var(--text2)" }}>{fmt(total)}</td>
+                  <td style={{ borderTop: "2px solid var(--text2)" }} />
                 </tr>
               </tfoot>
             )}
@@ -481,13 +481,13 @@ export function TransactionsDialog({
         </div>
       )}
       {rangeActive && txs !== null && !rangeBackwards && (
-        <p style={{ fontSize: 13, color: "#555", margin: "8px 0 0" }}>
+        <p style={{ fontSize: 13, color: "var(--muted)", margin: "8px 0 0" }}>
           {txs.length} transaction{txs.length === 1 ? "" : "s"} in the chosen period, net {fmt(txs.reduce((sum, t) => sum + t.amount_cents, 0))}.
           {txs.length >= 500 ? " Only the newest 500 are listed: narrow the period to see the rest." : ""}
         </p>
       )}
       {hasReal && (
-        <p style={{ fontSize: 13, color: "#555", margin: "8px 0 0" }}>
+        <p style={{ fontSize: 13, color: "var(--muted)", margin: "8px 0 0" }}>
           Click a transaction to edit it. Enter saves, Esc cancels.
         </p>
       )}

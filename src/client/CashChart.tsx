@@ -43,7 +43,7 @@ export function CashChart({
       <section aria-label="Account flow" style={cardStyle}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap", marginBottom: 8 }}>
         <h2 style={{ margin: 0 }}>
-          Account flow <span style={{ fontSize: 16, fontWeight: "normal", color: "#555" }}>· {accountName}</span>
+          Account flow <span style={{ fontSize: 16, fontWeight: "normal", color: "var(--muted)" }}>· {accountName}</span>
         </h2>
         {controls}
       </div>
@@ -66,7 +66,7 @@ export function CashChart({
     <section aria-label="Account flow" style={cardStyle}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap", marginBottom: 8 }}>
         <h2 style={{ margin: 0 }}>
-          Account flow <span style={{ fontSize: 16, fontWeight: "normal", color: "#555" }}>· {accountName}</span>
+          Account flow <span style={{ fontSize: 16, fontWeight: "normal", color: "var(--muted)" }}>· {accountName}</span>
         </h2>
         {controls}
       </div>
@@ -87,8 +87,8 @@ export function CashChart({
 
         {chart.ticks.map((t, i) => (
           <g key={t}>
-            <line x1={chart.plot.x0} x2={chart.plot.x1} y1={chart.tickYs[i]} y2={chart.tickYs[i]} stroke="#e5e7eb" />
-            <text x={chart.plot.x0 - 8} y={chart.tickYs[i]} textAnchor="end" dominantBaseline="middle" fontSize={11} fill="#444">
+            <line x1={chart.plot.x0} x2={chart.plot.x1} y1={chart.tickYs[i]} y2={chart.tickYs[i]} stroke="var(--grid)" />
+            <text x={chart.plot.x0 - 8} y={chart.tickYs[i]} textAnchor="end" dominantBaseline="middle" fontSize={11} fill="var(--subtle)">
               {axisLabel(t, step)}
             </text>
           </g>
@@ -96,12 +96,12 @@ export function CashChart({
 
         <path d={chart.area} fill={PROJECTED_VALUE} fillOpacity={0.12} clipPath={`url(#${aboveId})`} />
         <path d={chart.area} fill={NEGATIVE_FUTURE_VALUE} fillOpacity={0.18} clipPath={`url(#${belowId})`} />
-        <line x1={chart.plot.x0} x2={chart.plot.x1} y1={chart.zeroY} y2={chart.zeroY} stroke="#333" strokeWidth={1} />
+        <line x1={chart.plot.x0} x2={chart.plot.x1} y1={chart.zeroY} y2={chart.zeroY} stroke="var(--text2)" strokeWidth={1} />
         <path d={chart.line} fill="none" stroke={PROJECTED_VALUE} strokeWidth={2} clipPath={`url(#${aboveId})`} />
         <path d={chart.line} fill="none" stroke={NEGATIVE_FUTURE_VALUE} strokeWidth={2} clipPath={`url(#${belowId})`} />
 
         {chart.xLabelIndexes.map((i) => (
-          <text key={chart.points[i].month} x={chart.points[i].x} y={chart.plot.y1 + 18} textAnchor="middle" fontSize={11} fill={chart.points[i].month > currentMonth ? PROJECTED_LABEL : "#000"}>
+          <text key={chart.points[i].month} x={chart.points[i].x} y={chart.plot.y1 + 18} textAnchor="middle" fontSize={11} fill={chart.points[i].month > currentMonth ? PROJECTED_LABEL : "var(--text)"}>
             {monthLabel(chart.points[i].month, unit)}
           </text>
         ))}
@@ -112,7 +112,7 @@ export function CashChart({
             x2={chart.points[nowIndex].x}
             y1={chart.plot.y0}
             y2={chart.plot.y1}
-            stroke="#999"
+            stroke="var(--line)"
             strokeDasharray="4 4"
           />
         )}
@@ -123,8 +123,8 @@ export function CashChart({
                 cx={p.x}
                 cy={p.y}
                 r={i === nowIndex ? 4.5 : 3.5}
-                fill={i === nowIndex ? "#000" : i < nowIndex ? "#777" : dot(p.value)}
-                stroke="#fff"
+                fill={i === nowIndex ? "var(--text)" : i < nowIndex ? "var(--faint)" : dot(p.value)}
+                stroke="var(--card)"
                 strokeWidth={1.5}
               />
             )}

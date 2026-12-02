@@ -135,6 +135,10 @@ It asks for their token again (same permissions), checks it belongs to the accou
 
 **More people.** To let another person into the same copy, they add that email to the Access policy in Zero Trust > Access > Applications > Household Budget. Each person sees only their own data.
 
+## Colour themes
+
+A dropdown next to **Sign out** (top right) switches between three colour themes: **Slate & Teal** (the default), **Warm Sand & Forest** and **Midnight (dark)**. The choice applies at once and is remembered in that browser (`localStorage`, key `budget-theme`); it is not stored on the server, so each person and each device chooses for themselves. Every colour in the page is a CSS variable written as `var(--name)` in the styles (`src/client/*`); a theme is one value per variable in `src/client/themes.ts`, written into a `<style id="theme-vars">` element, together with a few page-wide rules (page background, headings, links, dialogs, plain buttons and inputs). To add a theme, add a palette there and an entry in `THEMES`. New code must use `var(--...)` for colours, not hex values, or the colour will not follow the theme (the pie chart slice colours are fixed on purpose). The user guide page (`user-guide.html`) is a separate page and keeps its own light colours.
+
 ## Versions and updates
 
 The page footer shows the installed **version** (the `version` in `package.json`, built into the page) and a **Check for updates** button. Nothing is contacted until the button is clicked. Then the browser reads `releases/latest.json` from this repository on GitHub (the only server involved, so nothing about the user is sent to anyone else) and shows either "You have the newest version", or the new version with its release notes, or an error. When a newer version exists and this copy has updates from the page switched on, the person who set the copy up sees an **Update** button (see below). Everyone else is told to ask that person.

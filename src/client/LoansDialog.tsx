@@ -4,12 +4,12 @@ import { bpToText, loanTotals, paidOffCents, paidOffPercent, rateToBp, type Loan
 import { toCents } from "./money";
 import { fmt } from "./tableStyles";
 
-const th: CSSProperties = { textAlign: "left", padding: "6px 8px", borderBottom: "1px solid #999", whiteSpace: "nowrap", fontSize: 13 };
-const td: CSSProperties = { padding: "4px 8px", borderBottom: "1px solid #eee", verticalAlign: "middle" };
+const th: CSSProperties = { textAlign: "left", padding: "6px 8px", borderBottom: "1px solid var(--line)", whiteSpace: "nowrap", fontSize: 13 };
+const td: CSSProperties = { padding: "4px 8px", borderBottom: "1px solid var(--rowline)", verticalAlign: "middle" };
 const num: CSSProperties = { textAlign: "right", whiteSpace: "nowrap" };
 const pct = (n: number) => `${n.toFixed(2)}%`;
 const money = (cents: number) => (
-  <span style={{ color: cents < 0 ? "#b00020" : undefined }}>{fmt(cents)}</span>
+  <span style={{ color: cents < 0 ? "var(--neg)" : undefined }}>{fmt(cents)}</span>
 );
 
 type Draft = {
@@ -168,14 +168,14 @@ function Editor({ onClose }: { onClose: () => void }) {
 
   return (
     <>
-      {error && <p style={{ color: "crimson", margin: "0 0 8px" }}>{error}</p>}
+      {error && <p style={{ color: "var(--err)", margin: "0 0 8px" }}>{error}</p>}
       {loans === null ? (
         <p>Loading…</p>
       ) : (
         <div style={{ overflowX: "auto", maxHeight: "55vh", overflowY: "auto" }}>
           <table style={{ borderCollapse: "collapse", width: "100%" }}>
             <thead>
-              <tr style={{ position: "sticky", top: 0, background: "white" }}>
+              <tr style={{ position: "sticky", top: 0, background: "var(--card)" }}>
                 <th style={th}>Type of loan</th>
                 <th style={th}>Lender</th>
                 <th style={th}>Description</th>
@@ -198,7 +198,7 @@ function Editor({ onClose }: { onClose: () => void }) {
               )}
               {loans.map((l) =>
                 editingId === l.id ? (
-                  <tr key={l.id} style={{ background: "#eef4ff" }} onKeyDown={onEditKeyDown}>
+                  <tr key={l.id} style={{ background: "var(--edit)" }} onKeyDown={onEditKeyDown}>
                     <td style={td}>{field(draft, setDraft, "loan_type", "Type of loan", { maxLength: 100, style: { width: 110 }, autoFocus: true, list: "loan-types" })}</td>
                     <td style={td}>{field(draft, setDraft, "lender", "Lender", { maxLength: 200, style: { width: 120 } })}</td>
                     <td style={td}>{field(draft, setDraft, "description", "Description", { maxLength: 500, style: { width: 150 } })}</td>
@@ -206,10 +206,10 @@ function Editor({ onClose }: { onClose: () => void }) {
                     <td style={{ ...td, ...num }}>{field(draft, setDraft, "initial", "Initial amount", { type: "number", step: "0.01", min: 0.01, style: { width: 110, textAlign: "right" } })}</td>
                     <td style={{ ...td, ...num }}>{field(draft, setDraft, "current", "Current balance", { type: "number", step: "0.01", min: 0, style: { width: 110, textAlign: "right" } })}</td>
                     <td style={{ ...td, ...num }}>{field(draft, setDraft, "monthly", "Monthly payment", { type: "number", step: "0.01", min: 0, style: { width: 90, textAlign: "right" } })}</td>
-                    <td style={{ ...td, ...num, color: "#777" }} colSpan={2}>calculated</td>
+                    <td style={{ ...td, ...num, color: "var(--faint)" }} colSpan={2}>calculated</td>
                     <td style={td}>{field(draft, setDraft, "start", "Start date", { type: "date" })}</td>
                     <td style={td}>{field(draft, setDraft, "end", "End date", { type: "date", min: draft.start || undefined })}</td>
-                    <td style={{ ...td, whiteSpace: "nowrap", position: "sticky", right: 0, background: "#eef4ff", boxShadow: "-8px 0 8px -8px rgba(0,0,0,0.35)" }}>
+                    <td style={{ ...td, whiteSpace: "nowrap", position: "sticky", right: 0, background: "var(--edit)", boxShadow: "-8px 0 8px -8px rgba(0,0,0,0.35)" }}>
                       <button onClick={saveEdit}>Save</button> <button onClick={cancelEdit}>Cancel</button>
                     </td>
                   </tr>
@@ -255,23 +255,23 @@ function Editor({ onClose }: { onClose: () => void }) {
             {loans.length > 0 && totals && (
               <tfoot>
                 <tr style={{ fontWeight: "bold" }}>
-                  <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={3}>Total</td>
+                  <td style={{ ...td, borderTop: "2px solid var(--text2)" }} colSpan={3}>Total</td>
                   <td
-                    style={{ ...td, ...num, borderTop: "2px solid #333" }}
+                    style={{ ...td, ...num, borderTop: "2px solid var(--text2)" }}
                     title="Average interest rate, weighted by what is still owed on each loan"
                   >
                     {totals.weighted_rate_bp === null ? "" : pct(totals.weighted_rate_bp / 100)}
                   </td>
-                  <td style={{ ...td, ...num, borderTop: "2px solid #333" }}>{fmt(totals.initial_amount_cents)}</td>
-                  <td style={{ ...td, ...num, borderTop: "2px solid #333" }}>{fmt(totals.current_balance_cents)}</td>
-                  <td style={{ ...td, ...num, borderTop: "2px solid #333" }} title="Everything paid on the loans each month">
+                  <td style={{ ...td, ...num, borderTop: "2px solid var(--text2)" }}>{fmt(totals.initial_amount_cents)}</td>
+                  <td style={{ ...td, ...num, borderTop: "2px solid var(--text2)" }}>{fmt(totals.current_balance_cents)}</td>
+                  <td style={{ ...td, ...num, borderTop: "2px solid var(--text2)" }} title="Everything paid on the loans each month">
                     {fmt(totals.monthly_payment_cents)}
                   </td>
-                  <td style={{ ...td, ...num, borderTop: "2px solid #333" }}>{money(totals.paid_off_cents)}</td>
-                  <td style={{ ...td, ...num, borderTop: "2px solid #333" }} title="Of the combined initial amount">
+                  <td style={{ ...td, ...num, borderTop: "2px solid var(--text2)" }}>{money(totals.paid_off_cents)}</td>
+                  <td style={{ ...td, ...num, borderTop: "2px solid var(--text2)" }} title="Of the combined initial amount">
                     {pct(totals.paid_off_percent)}
                   </td>
-                  <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={3} />
+                  <td style={{ ...td, borderTop: "2px solid var(--text2)" }} colSpan={3} />
                 </tr>
               </tfoot>
             )}
@@ -300,7 +300,7 @@ function Editor({ onClose }: { onClose: () => void }) {
         </label>
         <button>Add</button>
       </form>
-      <p style={{ fontSize: 13, color: "#555", margin: "10px 0 0" }}>
+      <p style={{ fontSize: 13, color: "var(--muted)", margin: "10px 0 0" }}>
         Paid off is the initial amount minus the current balance, and as a percentage of the initial amount. The Total row
         adds the amounts up, its percentage is of the combined initial amount, and its interest rate is the average weighted
         by what is still owed. Click a loan to edit it (Enter saves, Esc cancels). The monthly payment, the description and the end date are optional.

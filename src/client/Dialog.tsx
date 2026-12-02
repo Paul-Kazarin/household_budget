@@ -34,7 +34,7 @@ export function Dialog({
         if (e.target !== e.currentTarget) return;
         if (openRef.current) onClose();
       }}
-      style={{ width, maxWidth: "95vw", border: "1px solid #999", borderRadius: 8, padding: 16 }}
+      style={{ width, maxWidth: "95vw", border: "1px solid var(--line)", borderRadius: 8, padding: 16 }}
     >
       <h2 style={{ marginTop: 0 }}>{title}</h2>
       {open && children}

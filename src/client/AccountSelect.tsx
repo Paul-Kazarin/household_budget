@@ -88,7 +88,7 @@ export function AccountSelect({
           <button type="button" onClick={create}>Add</button>
         </>
       )}
-      {error && <span style={{ color: "crimson" }}>{error}</span>}
+      {error && <span style={{ color: "var(--err)" }}>{error}</span>}
     </span>
   );
 }

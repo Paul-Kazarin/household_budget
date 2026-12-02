@@ -45,10 +45,10 @@ const th: CSSProperties = {
   textAlign: "left",
   padding: "6px 3px",
   fontSize: 12,
-  borderBottom: "1px solid #999",
+  borderBottom: "1px solid var(--line)",
   verticalAlign: "bottom",
 };
-const td: CSSProperties = { padding: "4px 3px", fontSize: 13, borderBottom: "1px solid #eee", verticalAlign: "top" };
+const td: CSSProperties = { padding: "4px 3px", fontSize: 13, borderBottom: "1px solid var(--rowline)", verticalAlign: "top" };
 const tdNoWrap: CSSProperties = { ...td, whiteSpace: "nowrap" };
 
 export function IncomeSources({
@@ -175,7 +175,7 @@ export function IncomeSources({
       style={cardStyle}
     >
       <h2 style={{ marginTop: 0 }}>Earnings - Income (Net)</h2>
-      {error && <p style={{ color: "crimson" }}>{error}</p>}
+      {error && <p style={{ color: "var(--err)" }}>{error}</p>}
       <div style={{ overflowX: "auto" }}>
         <table style={{ borderCollapse: "collapse", width: "100%" }}>
           <thead>
@@ -201,7 +201,7 @@ export function IncomeSources({
             )}
             {sortByNextPayment(sources, today).map((s) =>
               editingId === s.id && draft ? (
-                <tr key={s.id} style={{ background: "#eef4ff" }} onKeyDown={onEditKeyDown}>
+                <tr key={s.id} style={{ background: "var(--edit)" }} onKeyDown={onEditKeyDown}>
                   <td style={td}>
                     <input
                       aria-label="Payee"
@@ -319,18 +319,18 @@ export function IncomeSources({
           {sources.length > 0 && (
             <tfoot>
               <tr style={{ fontWeight: "bold" }}>
-                <td style={{ ...td, borderTop: "2px solid #333" }} colSpan={9}>Estimated monthly total</td>
-                <td style={{ ...tdNoWrap, textAlign: "right", borderTop: "2px solid #333" }}>
+                <td style={{ ...td, borderTop: "2px solid var(--text2)" }} colSpan={9}>Estimated monthly total</td>
+                <td style={{ ...tdNoWrap, textAlign: "right", borderTop: "2px solid var(--text2)" }}>
                   {fmt(estimatedMonthlyTotalCents(sources.filter((s) => !isTransfer(s.category))))}
                 </td>
-                <td style={{ ...td, borderTop: "2px solid #333" }} />
+                <td style={{ ...td, borderTop: "2px solid var(--text2)" }} />
               </tr>
             </tfoot>
           )}
         </table>
       </div>
       {sources.length > 0 && (
-        <p style={{ fontSize: 13, margin: "8px 0 0", color: "#555" }}>
+        <p style={{ fontSize: 13, margin: "8px 0 0", color: "var(--muted)" }}>
           Click a row to edit it. Enter saves, Esc cancels. The forecast starts on the starting date and
           repeats at the frequency. Nothing is expected before the starting date.
         </p>
@@ -343,7 +343,7 @@ export function IncomeSources({
         </p>
       )}
       {sources.some((s) => !s.start_date) && (
-        <p style={{ fontSize: 13, margin: "8px 0 0", color: "#8a5a00" }}>
+        <p style={{ fontSize: 13, margin: "8px 0 0", color: "var(--warn)" }}>
           {sources.filter((s) => !s.start_date).length} income source(s) have no starting date, so they
           are not in the forecast.
         </p>

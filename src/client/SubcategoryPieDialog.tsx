@@ -103,7 +103,7 @@ function Body({
       cancelled = true;
     };
   }, [category, kind, month]);
-  if (error) return <p role="alert" style={{ color: "crimson" }}>{error}</p>;
+  if (error) return <p role="alert" style={{ color: "var(--err)" }}>{error}</p>;
   if (txs === null) return <p>Loading…</p>;
   const mine = items.filter((i) => i.category === category);
   const { fact, plan } = subcategoryAmounts(txs, mine, kind);

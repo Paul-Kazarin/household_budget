@@ -1,11 +1,11 @@
 import type { CSSProperties } from "react";
 
 // Shared look for the page's sections: a white card on a light gray panel.
-export const PANEL_BG = "#f3f4f6";
+export const PANEL_BG = "var(--page)";
 
 export const cardStyle: CSSProperties = {
-  background: "#fff",
-  border: "1px solid #d0d4da",
+  background: "var(--card)",
+  border: "1px solid var(--border)",
   borderRadius: 8,
   boxShadow: "0 1px 3px rgba(0,0,0,0.08)",
   padding: 12,
