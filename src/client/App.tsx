@@ -22,6 +22,7 @@ import { cardStyle, panelStyle } from "./cardStyle";
 import { headerButtonStyle } from "./buttonStyle";
 import { LoansDialog } from "./LoansDialog";
 import { CategoryFlowDialog, type FlowTarget } from "./CategoryFlowDialog";
+import { TotalsDialog } from "./TotalsDialog";
 import { TransactionsDialog, type Detail, type Kind } from "./TransactionsDialog";
 import { SummaryTable, monthLabel, type SummaryRow } from "./SummaryTable";
 import { CashflowTable } from "./CashflowTable";
@@ -102,6 +103,7 @@ export function App() {
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [theme, setTheme] = useState<ThemeId>(loadTheme);
+  const [totalsOpen, setTotalsOpen] = useState(false);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [detailsOf, setDetailsOf] = useState<FlowTarget | null>(null); // the category whose Details chart is open
   const [accountsOpen, setAccountsOpen] = useState(false);
@@ -332,6 +334,12 @@ export function App() {
     const realTotal = [...reals.values()].reduce((sum, v) => sum + v, 0);
     return monthExpectedTotal(forecastedTotal(withoutTransfers(currentForecastBy(kind)), reals, kind), realTotal).cents;
   };
+  // The Expenses or Income total of one period, as the tables' Total row (Transfers left out). The current month is
+  // Fact + Plan (the cell under the Total row); a current day or week already holds the real amounts plus the rest.
+  const totalOf = (kind: "expense" | "income", key: string) =>
+    unit === "month" && key === currentKey
+      ? expectedOf(kind)
+      : allRows.filter((r) => r.kind === kind && r.month === key && !isTransfer(r.category)).reduce((s, r) => s + r.total_cents, 0);
   const currentForecastBy = (kind: "expense" | "income") =>
     applyForecastOverrides(
       calculatedForecastBy(kind),
@@ -579,6 +587,7 @@ export function App() {
         onEditForecast={editForecast("expense")}
         projectionSource="Spending - Recurring Payments"
         onSelect={select("expense")}
+        onTotals={() => setTotalsOpen(true)}
         hasDetails={(name) => categories.some((c) => c.name === name)}
         onCategory={(name) => {
           const c = categories.find((x) => x.name === name);
@@ -601,6 +610,7 @@ export function App() {
         onEditForecast={editForecast("income")}
         projectionSource="the Earnings - Income (Net) table (paydays from each starting date)"
         onSelect={select("income")}
+        onTotals={() => setTotalsOpen(true)}
         hasDetails={(name) => categories.some((c) => c.name === name)}
         onCategory={(name) => {
           const c = categories.find((x) => x.name === name);
@@ -702,6 +712,15 @@ export function App() {
         onCategoriesChanged={loadCategories}
         onClose={closeImport}
         onImported={imported}
+      />
+      <TotalsDialog
+        open={totalsOpen}
+        onClose={() => setTotalsOpen(false)}
+        unit={unit}
+        keys={months}
+        currentKey={currentKey}
+        expenses={(k) => totalOf("expense", k)}
+        income={(k) => totalOf("income", k)}
       />
       <CategoryFlowDialog target={detailsOf} onClose={() => setDetailsOf(null)} />
       <UpdateCheck />

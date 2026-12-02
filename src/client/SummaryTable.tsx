@@ -66,6 +66,7 @@ export function SummaryTable({
   forecastItems = [],
   onCategory,
   hasDetails,
+  onTotals,
 }: {
   title: string;
   /** Expenses show their forecasted values as negative amounts, income as positive ones. */
@@ -92,6 +93,8 @@ export function SummaryTable({
   onSelect: (category: string | null, month: string) => void;
   /** Opens the category's Details chart; `hasDetails` says whether the name is a real category ("Uncategorized" is not). */
   onCategory?: (category: string) => void;
+  /** Opens the chart of the Expenses and Income totals per period (the "Total" label is the link). */
+  onTotals?: () => void;
   hasDetails?: (category: string) => boolean;
   /** "Number of months for forecast" and "Show by", shown in the heading. */
   controls?: ReactNode;
@@ -350,7 +353,16 @@ export function SummaryTable({
             </tbody>
             <tfoot>
               <tr style={{ fontWeight: "bold" }}>
-                <td style={{ ...td("left", undefined, true), borderTop: "2px solid var(--text2)" }}>Total</td>
+                <td style={{ ...td("left", undefined, true), borderTop: "2px solid var(--text2)" }}>
+                  {onTotals ? (
+                    // Opens the chart of the Expenses and Income totals per period.
+                    <button type="button" data-totals-button style={{ ...linkButton, font: "inherit", fontWeight: "bold" }} title="Chart of expenses and income totals" onClick={onTotals}>
+                      Total
+                    </button>
+                  ) : (
+                    "Total"
+                  )}
+                </td>
                 {months.map((m) => {
                   const hasData = rows.some((r) => r.month === m);
                   const projected = projectedMonths.has(m);
