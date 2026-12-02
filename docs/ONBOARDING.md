@@ -1,0 +1,95 @@
+# Setting up a new person (checklist for the visit)
+
+For you, the person who sets the app up. About 20 to 30 minutes. The person needs to be next to you, with
+their own computer or phone for the email codes. Read the README section "Setting up a copy for someone else"
+for the details behind each step.
+
+## A day before
+
+Ask them to:
+1. Create a free Cloudflare account at https://dash.cloudflare.com/sign-up with the email they will use for the
+   app, and confirm that email (Cloudflare sends a link).
+2. Know their email password, because Cloudflare emails a code every time they log in to the app.
+
+On your computer: `git pull`, `npm install`, and check that `npm run setup` starts (it asks for an email).
+If your network inspects HTTPS (Zscaler), always start it as `NODE_OPTIONS=--use-system-ca npm run setup`.
+
+## At the visit
+
+### 1. Turn on Zero Trust in their account (their browser, 3 minutes)
+1. Open https://one.dash.cloudflare.com/ while logged in to their Cloudflare account.
+2. If it asks for a team name, type anything (their first name plus "budget" works) and choose the **Free** plan.
+   Cloudflare may ask for a card. It is not charged on the Free plan (up to 50 users).
+3. Stop when you see the Zero Trust dashboard.
+
+### 2. Run the setup (your terminal)
+```
+NODE_OPTIONS=--use-system-ca npm run setup
+```
+It asks for:
+- **Their email**: the email they will log in with. Only this email can log in at first.
+- **A short name**: a label on your computer, for example their first name. Remember it: you need it for updates.
+- **A Cloudflare API token**: the script prints a link. Open it **in their browser**, logged in to **their**
+  account (check the account name in the top left). Click Continue to summary, then Create Token, copy the token and
+  paste it into your terminal. Nothing shows while you paste.
+  If the link does not tick the permissions, make a custom token with: Workers Scripts: Edit, D1: Edit, Access:
+  Apps and Policies: Edit, Access: Organizations, Identity Providers, and Groups: Read, Account Settings: Read.
+- **A workers.dev name**, only if they have none: their first name works. It becomes part of the address.
+- **The update token** (optional but recommended): a second link, with only Workers Scripts: Edit. Open it the
+  same way. This lets the app install updates from its Update button.
+
+It then builds and publishes the app, creates the login and checks it. Takes 2 to 4 minutes. If it stops with
+an error, read the message, fix the cause and run the same command again with the same email and name. It continues
+where it stopped.
+
+### 3. Try it together
+1. Open the address the script prints, in a private window.
+2. You should land on a Cloudflare login page. They type their email, Cloudflare emails a 6-digit code, they type it.
+3. The app opens with the default categories. Have them add a bank account (with its balance) and one transaction.
+4. At the bottom of the page, click **Check for updates**. It should say they have the newest version. If you
+   enabled the update token, it will show an **Update** button when a newer version exists.
+5. Bookmark the address, or "Add to Home Screen" on the phone.
+
+### 4. Hand over
+- Tell them: the app is theirs, in their own Cloudflare account. You cannot see their data. Only people they
+  add can log in. Adding someone: Zero Trust > Access > Applications > Household Budget > Policies.
+- Ask them to **delete the setup token** in their Cloudflare dashboard (My Profile > API Tokens > the token named
+  "Household Budget setup"). Keep the "Household Budget updates" token: the app uses it.
+- Show them the user guide (the "User guide" link in the app).
+- Tell them how updates work: you will tell them when a new version exists. They open the app, click
+  Check for updates, then Update, and wait about a minute.
+
+## After the visit
+
+- Keep `instances/<name>.*` on your computer. They contain ids only, no passwords. If you lose them, you can still
+  update that person's copy by running setup again with the same email (it finds what already exists).
+- Write down for yourself: name, email, address, date, version installed.
+
+## Later: updates
+
+Normal: they click Check for updates and then Update in their app. You never need their token.
+
+If the button is missing or the update fails: sit with them (or call) and run
+```
+NODE_OPTIONS=--use-system-ca npm run update-instance -- <name>
+```
+It asks for their token again (a link is printed), applies new database changes and publishes.
+
+If an update went wrong and their data is affected: D1 keeps 30 days of history in their account. Restore to a
+moment just before they clicked Update (UTC, ISO format), with their token configured:
+`npx wrangler d1 time-travel restore budget-db --timestamp=2027-01-15T14:30:00Z`
+(`npx wrangler d1 time-travel info budget-db` shows the available range). Then publish the old version again with
+`update-instance`. Restoring removes everything entered after that moment, so do it only when the data is really damaged.
+
+## Common problems
+
+| What you see | What it means | What to do |
+|---|---|---|
+| "The token was not accepted ... Invalid request headers" | The token was pasted with extra characters, or copied incompletely | Copy it again; the script prints how many characters it received (about 40 to 55) |
+| "The token is missing a permission" | The link did not tick every permission | Make a new token with the link, or add the permission in My Profile > API Tokens |
+| "Zero Trust is not ready" | Step 1 was skipped, or the plan was not chosen | Do step 1, run setup again |
+| Setup says the name is taken | Another Cloudflare user has that workers.dev name | Run again, choose another name |
+| They log in and see an error page instead of the app | Access and the app disagree about the login settings | Run `npm run update-instance -- <name>`; it rewrites the settings |
+| No code email arrives | Wrong email, spam folder, or a typo at setup | Check spam; the login email must equal the one given at setup. To change it, add the right email to the Access policy |
+| Check for updates says "could not reach the update server" | No internet, or GitHub is down | Try again later |
+| "Check for updates" does not show a release you just published | GitHub shows new files after a few minutes | Wait five minutes and try again |

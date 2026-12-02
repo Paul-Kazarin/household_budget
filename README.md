@@ -100,6 +100,8 @@ Below it, the **Account flow** chart plots the Account flow row (the account cho
 
 ## Setting up a copy for someone else
 
+A step-by-step checklist for the visit, with the common problems, is in `docs/ONBOARDING.md`.
+
 Every person gets their own copy in their own Cloudflare account: their own Worker, their own D1 database and their own login (Cloudflare Access). You never hold their data, and you cannot read it unless they add you to their account. You run the setup on your computer while sitting next to them:
 
 ```
