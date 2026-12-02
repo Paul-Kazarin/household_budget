@@ -38,6 +38,11 @@ It asks for:
 - **The update token** (optional but recommended): a second link, with only Workers Scripts: Edit. Open it the
   same way. This lets the app install updates from its Update button.
 
+- **Emails about suspicious transactions** (optional, can be skipped with Enter): their Resend account's email and an
+  API key from https://resend.com (API Keys > Create, permission "Sending access"). A test email is sent
+  right away; they should receive it. Skip it if they have no Resend account: it can be added later with
+  `npm run update-instance -- <name> --email`.
+
 It then builds and publishes the app, creates the login and checks it. Takes 2 to 4 minutes. If it stops with
 an error, read the message, fix the cause and run the same command again with the same email and name. It continues
 where it stopped.
@@ -91,5 +96,6 @@ moment just before they clicked Update (UTC, ISO format), with their token confi
 | Setup says the name is taken | Another Cloudflare user has that workers.dev name | Run again, choose another name |
 | They log in and see an error page instead of the app | Access and the app disagree about the login settings | Run `npm run update-instance -- <name>`; it rewrites the settings |
 | No code email arrives | Wrong email, spam folder, or a typo at setup | Check spam; the login email must equal the one given at setup. To change it, add the right email to the Access policy |
+| "Resend refused the test email (403 ...)" | The address is not the one the Resend account was created with, or the key is wrong | Use that account's email and a fresh key; or skip and add later with `--email` |
 | Check for updates says "could not reach the update server" | No internet, or GitHub is down | Try again later |
 | "Check for updates" does not show a release you just published | GitHub shows new files after a few minutes | Wait five minutes and try again |

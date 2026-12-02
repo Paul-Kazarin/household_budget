@@ -121,7 +121,7 @@ npm run setup
 
 **What it then does by itself**, each step only if not already done, so it is safe to run again after an error: checks the token, creates the database `budget-db`, creates the tables (all migrations), builds and publishes the Worker, creates the Access application for the Worker's address with a policy that allows only their email, publishes again with the login settings, and checks that an anonymous visitor is redirected to the login page. Then it prints the address. They open it, type their email and the one-time code Cloudflare emails them.
 
-**Where things are stored.** The token is only in memory and in wrangler's environment; it is never written to disk or printed. Your computer keeps `instances/<name>.jsonc` (the Worker settings: account, database and Access ids; no secrets) and `instances/<name>.state.json` (the same ids and their email). The folder is git-ignored. Suspicious-transaction emails (Resend) are off; they can be added later. Afterwards ask them to delete the API token in their dashboard (My Profile > API Tokens), or keep it for the next update.
+**Where things are stored.** The token is only in memory and in wrangler's environment; it is never written to disk or printed. Your computer keeps `instances/<name>.jsonc` (the Worker settings: account, database and Access ids; no secrets) and `instances/<name>.state.json` (the same ids and their email). The folder is git-ignored. Suspicious-transaction emails (Resend) are an optional step of the setup (see below); without it they are off. Afterwards ask them to delete the API token in their dashboard (My Profile > API Tokens), or keep it for the next update.
 
 **Updating their copy** by hand (the first time for each copy, or whenever the Update button is not available), next to them:
 
@@ -130,6 +130,8 @@ npm run update-instance -- <name>
 ```
 
 It asks for their token again (same permissions), checks it belongs to the account the copy was set up for, builds, applies new migrations and publishes. Their data stays in their database. If updates from the page are not on yet, it offers to switch them on.
+
+**Emails about suspicious transactions (optional).** `npm run setup` asks for an email address and a Resend API key. The person needs a free Resend account (https://resend.com) with an API key (Sending access). Resend's free sender can only deliver to the email the Resend account was created with, so that is the address to give. The script sends a test email first; only if Resend accepts it, the key is stored as the Worker secret `RESEND_API_KEY` in the person's own Cloudflare account (never on your computer) and the address is saved as `SUSPICIOUS_EMAIL_TO`. If Resend refuses, emails stay off and setup carries on. To add or change it later: `npm run update-instance -- <name> --email`. In-app updates keep both settings. Alerts go only to the person who imported, and with the free sender only the address above can receive them.
 
 **More people.** To let another person into the same copy, they add that email to the Access policy in Zero Trust > Access > Applications > Household Budget. Each person sees only their own data.
 

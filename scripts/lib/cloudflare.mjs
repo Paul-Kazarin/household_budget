@@ -33,7 +33,7 @@ export const UPDATE_TOKEN_PERMISSIONS = [{ key: "workers_scripts", type: "edit" 
 export const updateTokenUrl = () => tokenLink(UPDATE_TOKEN_PERMISSIONS, "Household Budget updates");
 
 /** Contents of instances/<slug>.jsonc. Paths are relative to that file. Secrets never go in it. */
-export function buildConfig({ accountId, databaseId, teamDomain, aud, adminEmail }) {
+export function buildConfig({ accountId, databaseId, teamDomain, aud, adminEmail, suspiciousEmail }) {
   return (
     JSON.stringify(
       {
@@ -43,7 +43,7 @@ export function buildConfig({ accountId, databaseId, teamDomain, aud, adminEmail
         compatibility_date: "2025-01-01",
         assets: { directory: "../dist", not_found_handling: "single-page-application", run_worker_first: ["/api/*"] },
         vars: {
-          SUSPICIOUS_EMAIL_TO: "",
+          SUSPICIOUS_EMAIL_TO: suspiciousEmail ?? "",
           ACCESS_TEAM_DOMAIN: teamDomain ?? "",
           ACCESS_AUD: aud ?? "",
           // What the in-app updater needs to know about itself (see src/worker/update.ts). The token is a secret, set separately.
@@ -166,7 +166,7 @@ export function run(cmd, args, { token, accountId, show = true } = {}) {
 
 /** Writes instances/<slug>.jsonc from what is saved about the copy (so old copies pick up new settings). */
 export function writeConfigFromState(slug, state) {
-  writeConfig(slug, { accountId: state.accountId, databaseId: state.databaseId, teamDomain: state.teamDomain, aud: state.aud, adminEmail: state.email });
+  writeConfig(slug, { accountId: state.accountId, databaseId: state.databaseId, teamDomain: state.teamDomain, aud: state.aud, adminEmail: state.email, suspiciousEmail: state.suspiciousEmail });
 }
 
 /**
@@ -192,5 +192,58 @@ export async function offerUpdateToken({ slug, accountId, state, say = console.l
   state.updatesEnabled = true;
   saveState(slug, state);
   say("Updates from the page are on.");
+  return true;
+}
+
+export const RESEND_API = process.env.RESEND_API_BASE || "https://api.resend.com";
+
+/**
+ * Optionally switches on emails about suspicious imported transactions (Resend). The person needs a free Resend
+ * account; its API key is stored as the Worker secret RESEND_API_KEY in their Cloudflare account (never on this
+ * computer), and the address is saved in the copy's settings. Resend's sandbox sender can only deliver to the email
+ * the Resend account was created with, so that is the address to give. A test email is sent first. The settings
+ * file is rewritten here but only takes effect with the next publish, which the callers do afterwards.
+ * Returns true when it is on.
+ */
+export async function offerEmail({ slug, token, accountId, state, say = console.log }) {
+  say("\nEmails about suspicious transactions (optional)");
+  say("When an imported file has transactions that look wrong (for example an unusual amount), the app can email an");
+  say("alert. It needs a free Resend account (https://resend.com): create an API key there (permission: Sending access).");
+  say("Resend's free sender can only deliver to the email address the Resend account was created with.");
+  const to = (await ask("Email address for the alerts (the Resend account's email; Enter to skip): ")).toLowerCase();
+  if (!to) return false;
+  if (!validEmail(to)) {
+    say("That does not look like an email address, so emails stay off.");
+    return false;
+  }
+  const key = cleanToken(await ask("Paste the Resend API key (it will not be shown): ", { hidden: true }));
+  if (!key) {
+    say("No key entered, so emails stay off.");
+    return false;
+  }
+  try {
+    const res = await fetch(`${RESEND_API}/emails`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: "Household Budget <onboarding@resend.dev>",
+        to: [to],
+        subject: "Household Budget: email alerts are on",
+        text: "This is a test. When an import contains suspicious transactions, you will get an email like this one.",
+      }),
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      throw new Error(`Resend refused the test email (${res.status}${body?.message ? `: ${body.message}` : ""})`);
+    }
+    await cf(token, "PUT", `/accounts/${accountId}/workers/scripts/${WORKER_NAME}/secrets`, { name: "RESEND_API_KEY", text: key, type: "secret_text" });
+  } catch (e) {
+    say(`Emails stay off: ${e.message}`);
+    say("Check the key and that the address is the one the Resend account was created with. You can try again with: npm run update-instance -- <name> --email");
+    return false;
+  }
+  state.suspiciousEmail = to;
+  saveState(slug, state);
+  say(`A test email was sent to ${to}. Emails about suspicious transactions are on.`);
   return true;
 }

@@ -14,6 +14,7 @@ import {
   configPath,
   instanceExists,
   loadState,
+  offerEmail,
   offerUpdateToken,
   run,
   saveState,
@@ -174,11 +175,14 @@ state.aud = app.aud;
 state.appId = app.id;
 saveState(slug, state);
 
-step(9, "Publishing the app with the login switched on");
+step(9, "Optional extras");
+await offerEmail({ slug, token, accountId, state });
+
+step(10, "Publishing the app with the login switched on");
 writeConfigFromState(slug, state);
 await run("npx", ["wrangler", "deploy", "--config", config], env);
 
-step(10, "Checking that it is protected");
+step(11, "Checking that it is protected");
 try {
   const res = await fetch(`${url}/api/me`, { redirect: "manual" });
   const where = res.headers.get("location") ?? "";
@@ -188,7 +192,7 @@ try {
   say(`Could not check (${e.message}). Open the address in a private window.`);
 }
 
-step(11, "Updates from the page");
+step(12, "Updates from the page");
 await offerUpdateToken({ slug, accountId, state });
 
 say(`\nDone. ${WORKER_NAME} is at:\n\n  ${url}\n`);
