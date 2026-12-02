@@ -26,6 +26,7 @@ import { SummaryTable, monthLabel, type SummaryRow } from "./SummaryTable";
 import { CashflowTable } from "./CashflowTable";
 import { CashChart } from "./CashChart";
 import { ForecastControls } from "./ForecastControls";
+import { UpdateCheck } from "./UpdateCheck";
 import { BankAccountsTable, LAST_TRANSACTIONS, type AccountBalance } from "./BankAccountsTable";
 import { BANK_ACCOUNTS, CATEGORIES, EditListDialog } from "./EditListDialog";
 import { runningCash } from "./cashflow";
@@ -665,6 +666,7 @@ export function App() {
         onClose={closeImport}
         onImported={imported}
       />
+      <UpdateCheck />
     </main>
   );
 }

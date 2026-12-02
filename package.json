@@ -1,5 +1,6 @@
 {
   "name": "personal-budget",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +10,8 @@
     "deploy": "npm run build && wrangler deploy",
     "db:migrate:local": "wrangler d1 migrations apply budget-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply budget-db --remote",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "release": "node scripts/release.mjs"
   },
   "dependencies": {
     "hono": "^4.13.19",
