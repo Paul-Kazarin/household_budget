@@ -121,19 +121,19 @@ npm run setup
 
 **Where things are stored.** The token is only in memory and in wrangler's environment; it is never written to disk or printed. Your computer keeps `instances/<name>.jsonc` (the Worker settings: account, database and Access ids; no secrets) and `instances/<name>.state.json` (the same ids and their email). The folder is git-ignored. Suspicious-transaction emails (Resend) are off; they can be added later. Afterwards ask them to delete the API token in their dashboard (My Profile > API Tokens), or keep it for the next update.
 
-**Updating their copy** (until the in-app Update button exists), next to them:
+**Updating their copy** by hand (the first time for each copy, or whenever the Update button is not available), next to them:
 
 ```
 npm run update-instance -- <name>
 ```
 
-It asks for their token again (same permissions), checks it belongs to the account the copy was set up for, builds, applies new migrations and publishes. Their data stays in their database.
+It asks for their token again (same permissions), checks it belongs to the account the copy was set up for, builds, applies new migrations and publishes. Their data stays in their database. If updates from the page are not on yet, it offers to switch them on.
 
 **More people.** To let another person into the same copy, they add that email to the Access policy in Zero Trust > Access > Applications > Household Budget. Each person sees only their own data.
 
 ## Versions and updates
 
-The page footer shows the installed **version** (the `version` in `package.json`, built into the page) and a **Check for updates** button. Nothing is contacted until the button is clicked. Then the browser reads `releases/latest.json` from this repository on GitHub (the only server involved, so nothing about the user is sent to anyone else) and shows either "You have the newest version", or the new version with its release notes, or an error. For now the dialog tells the user to ask the person who set the app up; installing an update is still done by that person (`npm run deploy`).
+The page footer shows the installed **version** (the `version` in `package.json`, built into the page) and a **Check for updates** button. Nothing is contacted until the button is clicked. Then the browser reads `releases/latest.json` from this repository on GitHub (the only server involved, so nothing about the user is sent to anyone else) and shows either "You have the newest version", or the new version with its release notes, or an error. When a newer version exists and this copy has updates from the page switched on, the person who set the copy up sees an **Update** button (see below). Everyone else is told to ask that person.
 
 **Releases are signed.** `releases/latest.json` holds the release notes as text plus an ECDSA P-256 / SHA-256 signature of that exact text. The page verifies it against the public key in `src/client/releaseKey.ts` and ignores anything that does not verify, so editing the file on GitHub, or a hijacked account, cannot make the app announce (and later, install) a fake release. The private key lives only on the maintainer's machine, in `~/.budget-release-key.json`, created once by `node scripts/make-release-key.mjs`. **Back it up.** If it is lost, a new key means shipping a new public key, which installed copies cannot trust by themselves.
 
@@ -141,11 +141,29 @@ To publish a version (commit your changes first; the script refuses to run on a 
 
 ```
 npm run release -- 1.1.0 "What changed, in plain words" "Another change"
+git push origin main v1.1.0
 npm run deploy
-git push && git push --tags
 ```
 
-The script bumps `package.json`, writes and signs `releases/latest.json`, commits both as "Release 1.1.0" and tags `v1.1.0`. Versions are `major.minor.patch` and must go up. The browser compares them as numbers (1.10.0 is newer than 1.9.0).
+The script bumps `package.json`, builds the page and the Worker, copies what an installed copy needs into `releases/1.1.0/` (`worker.js`, `assets/` and `migrations/`), lists every file with its SHA-256 in `releases/latest.json`, signs that list and commits and tags `v1.1.0`. **Push before anything else**: installed copies download the files from GitHub at the tag. Versions are `major.minor.patch` and must go up. The browser compares them as numbers (1.10.0 is newer than 1.9.0). Each release adds about 400 KB to the repository.
+
+**Rule for migrations:** a migration must keep the *previous* version working (add tables and columns; do not drop or rename what the old code reads). The updater changes the database first and publishes the code second, so if the second step fails the old version keeps running on the new database.
+
+## Updates from the page
+
+On a copy made by `npm run setup`, the person who set it up (`UPDATE_ADMIN_EMAIL`, the first email) sees an **Update to X.Y.Z** button in the Check for updates dialog. Nobody else does. What happens when it is clicked (`src/worker/update.ts`), in this order, stopping at the first problem:
+
+1. The Worker downloads `releases/latest.json` and checks its signature against the public key in the code. A bad signature, a list that is not a release, or a version that is not newer stops here.
+2. It downloads every file of the release from GitHub (at the release's tag) and checks each one's size and SHA-256 against the signed list. Only database changes it has not applied yet are downloaded.
+3. It notes the time (the **restore point**), then applies each new migration as one atomic batch together with its record in `d1_migrations`.
+4. It uploads the page files and the Worker code through the Cloudflare API as one new deployment. Variables are written again from the running Worker's own settings and the secret token is kept.
+5. The page waits for the new version to answer and reloads.
+
+Nothing is changed before step 3, so a tampered or half-downloaded release is refused without side effects. If step 4 fails after step 3, the message says the database was changed; the old version keeps working with it (see the migration rule). To undo a bad update, restore the database to the restore point with D1 Time Travel (kept 30 days): `npx wrangler d1 time-travel restore budget-db --timestamp=<restore point>` with the person's token, and publish the old version again with `npm run update-instance`.
+
+The Worker needs a Cloudflare token to do step 4. `npm run setup` (and `npm run update-instance -- <name>` for older copies) offers to store a second, narrow token (permission **Workers Scripts: Edit** only) as the Worker secret `CF_API_TOKEN` in the person's own account. Without it the button is not shown and updates are done with `npm run update-instance`. The same command with `--update-token` replaces the stored token. Settings the updater needs (`CF_ACCOUNT_ID`, `CF_SCRIPT_NAME`, `CF_DATABASE_ID`, `UPDATE_ADMIN_EMAIL`) are written into the copy's config by the scripts. `UPDATE_MANIFEST_URL`, `UPDATE_RAW_ORIGIN` and `CF_API_BASE` exist only for tests.
+
+Trust: an update runs your code on the person's data, so the person trusts every release you sign, not only the one they have now. The signature stops anyone else (including someone who takes over the GitHub account) from pushing code. The updater only installs when the person clicks.
 
 ## Categories
 
