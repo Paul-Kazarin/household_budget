@@ -209,7 +209,7 @@ Click a number in the Expenses or Income table to open the transactions behind i
 
 ## Importing transactions
 
-Use the "Import transactions" button, choose (or add) the bank account, and upload a bank CSV. These layouts are supported (the header row decides, so extra columns and the column order do not matter):
+Use the "Import transactions" button (top right of the Add transactions section), choose (or add) the bank account, and upload a bank CSV. These layouts are supported (the header row decides, so extra columns and the column order do not matter):
 
 - `Posted Date` (or `Posting Date` or `Date`), `Payee` or `Description` (or `Name`, used only when there is neither), `Amount`, and optionally `Reference Number`. This covers the **Chase checking activity** download (`Details, Posting Date, Description, Amount, Type, Balance, Check or Slip #`) and the **U.S. Bank** download (`Date, Transaction, Name, Memo, Amount`; the description is `Name`, the constant `Memo` is ignored). Dates may be `MM/DD/YYYY` or `YYYY-MM-DD`.
 - `Posted Date`, `Description` or `Payee`, `Debit`, `Credit` (card exports). Debits become expenses and credits become income. `Card No.` is used if present.

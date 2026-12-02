@@ -495,8 +495,8 @@ export function App() {
         }
       />
       <section aria-label="Add transactions" style={cardStyle}>
-      <h2 style={{ marginTop: 0 }}>Add transactions</h2>
-      <div style={{ marginBottom: 16 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
+        <h2 style={{ marginTop: 0 }}>Add transactions</h2>
         <button onClick={() => setStage("upload")}>Import transactions</button>
       </div>
       <form onSubmit={add} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
