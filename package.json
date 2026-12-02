@@ -11,7 +11,9 @@
     "db:migrate:local": "wrangler d1 migrations apply budget-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply budget-db --remote",
     "typecheck": "tsc --noEmit",
-    "release": "node scripts/release.mjs"
+    "release": "node scripts/release.mjs",
+    "setup": "node scripts/setup.mjs",
+    "update-instance": "node scripts/update-instance.mjs"
   },
   "dependencies": {
     "hono": "^4.13.19",

@@ -98,6 +98,39 @@ It follows the "Number of months for forecast" box. A future month where cash is
 
 Below it, the **Account flow** chart plots the Account flow row (the account chosen in the Cashflow dropdown, named next to the title) as a line, or the Balance row when you have no accounts. It starts some time in the past (up to 6 months, 104 weeks or 180 days, when there is data), marked by grey dots and a dashed line where the past ends, and runs from the current period through the forecast months: blue above zero, pink below, with the current month marked by a black dot. Hover a point to see its value.
 
+## Setting up a copy for someone else
+
+Every person gets their own copy in their own Cloudflare account: their own Worker, their own D1 database and their own login (Cloudflare Access). You never hold their data, and you cannot read it unless they add you to their account. You run the setup on your computer while sitting next to them:
+
+```
+npm run setup
+```
+
+(On a network that inspects HTTPS, as with Zscaler, use `NODE_OPTIONS=--use-system-ca npm run setup`.)
+
+**Before you sit down, they need:**
+1. A free Cloudflare account they can log in to (https://dash.cloudflare.com/sign-up).
+2. Zero Trust switched on in it: https://one.dash.cloudflare.com/ asks for a team name and the **Free** plan (free for up to 50 users; Cloudflare may ask for a card but does not charge it). The script stops with this instruction if it is missing.
+
+**What the script asks:**
+1. Their email (the only person allowed to log in at first) and a short name for the copy on your computer.
+2. A **Cloudflare API token**. The script shows a link; they open it in their own browser, click through (Continue to summary, Create Token) and copy the token. It needs, for their account only: Workers Scripts: Edit, D1: Edit, Access: Apps and Policies: Edit, Account Settings: Read. If the link does not fill the permissions in, they can create a custom token with those four. They paste it into your terminal (it is not shown).
+3. If they have no `workers.dev` name yet, a name for it (it becomes part of the address).
+
+**What it then does by itself**, each step only if not already done, so it is safe to run again after an error: checks the token, creates the database `budget-db`, creates the tables (all migrations), builds and publishes the Worker, creates the Access application for the Worker's address with a policy that allows only their email, publishes again with the login settings, and checks that an anonymous visitor is redirected to the login page. Then it prints the address. They open it, type their email and the one-time code Cloudflare emails them.
+
+**Where things are stored.** The token is only in memory and in wrangler's environment; it is never written to disk or printed. Your computer keeps `instances/<name>.jsonc` (the Worker settings: account, database and Access ids; no secrets) and `instances/<name>.state.json` (the same ids and their email). The folder is git-ignored. Suspicious-transaction emails (Resend) are off; they can be added later. Afterwards ask them to delete the API token in their dashboard (My Profile > API Tokens), or keep it for the next update.
+
+**Updating their copy** (until the in-app Update button exists), next to them:
+
+```
+npm run update-instance -- <name>
+```
+
+It asks for their token again (same permissions), checks it belongs to the account the copy was set up for, builds, applies new migrations and publishes. Their data stays in their database.
+
+**More people.** To let another person into the same copy, they add that email to the Access policy in Zero Trust > Access > Applications > Household Budget. Each person sees only their own data.
+
 ## Versions and updates
 
 The page footer shows the installed **version** (the `version` in `package.json`, built into the page) and a **Check for updates** button. Nothing is contacted until the button is clicked. Then the browser reads `releases/latest.json` from this repository on GitHub (the only server involved, so nothing about the user is sent to anyone else) and shows either "You have the newest version", or the new version with its release notes, or an error. For now the dialog tells the user to ask the person who set the app up; installing an update is still done by that person (`npm run deploy`).
