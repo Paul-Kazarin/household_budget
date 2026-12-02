@@ -114,7 +114,7 @@ npm run setup
 
 **What the script asks:**
 1. Their email (the only person allowed to log in at first) and a short name for the copy on your computer.
-2. A **Cloudflare API token**. The script shows a link; they open it in their own browser, click through (Continue to summary, Create Token) and copy the token. It needs, for their account only: Workers Scripts: Edit, D1: Edit, Access: Apps and Policies: Edit, Account Settings: Read. If the link does not fill the permissions in, they can create a custom token with those four. They paste it into your terminal (it is not shown).
+2. A **Cloudflare API token**. The script shows a link; they open it in their own browser, click through (Continue to summary, Create Token) and copy the token. It needs, for their account only: Workers Scripts: Edit, D1: Edit, Access: Apps and Policies: Edit, Access: Organizations, Identity Providers, and Groups: Read, Account Settings: Read. If the link does not fill the permissions in, they can create a custom token with those five. They paste it into your terminal (it is not shown).
 3. If they have no `workers.dev` name yet, a name for it (it becomes part of the address).
 
 **What it then does by itself**, each step only if not already done, so it is safe to run again after an error: checks the token, creates the database `budget-db`, creates the tables (all migrations), builds and publishes the Worker, creates the Access application for the Worker's address with a policy that allows only their email, publishes again with the login settings, and checks that an anonymous visitor is redirected to the login page. Then it prints the address. They open it, type their email and the one-time code Cloudflare emails them.

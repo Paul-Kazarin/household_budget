@@ -51,7 +51,7 @@ say("Ask them to open this link in a browser where they are logged in to THEIR C
 say(`  ${tokenUrl()}\n`);
 say("They click Continue to summary, then Create Token, and copy the token shown. If the link does not fill in the");
 say("permissions, create a custom token with these (Account level, their account only):");
-say("  Workers Scripts: Edit, D1: Edit, Access: Apps and Policies: Edit, Account Settings: Read.\n");
+say("  Workers Scripts: Edit, D1: Edit, Access: Apps and Policies: Edit,\n  Access: Organizations, Identity Providers, and Groups: Read, Account Settings: Read.\n");
 // Terminals can add invisible characters around pasted text (bracketed paste), which Cloudflare rejects as
 // "Invalid request headers". Real tokens only contain letters, digits, dashes and underscores.
 const token = cleanToken(await ask("Paste the token here (it will not be shown): ", { hidden: true }));
@@ -105,6 +105,13 @@ let org;
 try {
   org = await cf(token, "GET", `/accounts/${accountId}/access/organizations`);
 } catch (e) {
+  if (e.codes?.includes(10000)) {
+    die(
+      `The token is missing a permission (${e.message}).\n` +
+        'It needs "Access: Organizations, Identity Providers, and Groups: Read". Create a new token with the link above,\n' +
+        "or add that permission to this one (Cloudflare dashboard > My Profile > API Tokens > the token > Edit), then run this again."
+    );
+  }
   die(
     `Zero Trust is not ready in this account yet (${e.message}).\n` +
       "Ask them to open https://one.dash.cloudflare.com/, choose a team name and the Free plan, then run this again."

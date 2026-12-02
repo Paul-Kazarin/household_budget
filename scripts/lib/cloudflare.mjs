@@ -21,6 +21,7 @@ export const TOKEN_PERMISSIONS = [
   { key: "workers_scripts", type: "edit" },
   { key: "d1", type: "edit" },
   { key: "access", type: "edit" },
+  { key: "access_acct", type: "read" },
   { key: "account_settings", type: "read" },
 ];
 export const tokenUrl = () =>
@@ -28,6 +29,7 @@ export const tokenUrl = () =>
   new URLSearchParams({
     permissionGroupKeys: JSON.stringify(TOKEN_PERMISSIONS),
     accountId: "*",
+    zoneId: "all",
     name: "Household Budget setup",
   }).toString();
 
