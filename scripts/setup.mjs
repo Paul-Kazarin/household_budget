@@ -14,6 +14,7 @@ import {
   configPath,
   instanceExists,
   loadState,
+  offerUpdateToken,
   run,
   saveState,
   slugify,
@@ -21,7 +22,7 @@ import {
   validEmail,
   validSubdomain,
   workerUrl,
-  writeConfig,
+  writeConfigFromState,
 } from "./lib/cloudflare.mjs";
 
 const say = (s = "") => console.log(s);
@@ -133,7 +134,7 @@ else {
 const databaseId = db.uuid;
 state.databaseId = databaseId;
 saveState(slug, state);
-writeConfig(slug, { accountId, databaseId, teamDomain, aud: state.aud ?? "" });
+writeConfigFromState(slug, state);
 const config = configPath(slug);
 const env = { token, accountId };
 
@@ -174,7 +175,7 @@ state.appId = app.id;
 saveState(slug, state);
 
 step(9, "Publishing the app with the login switched on");
-writeConfig(slug, { accountId, databaseId, teamDomain, aud: app.aud });
+writeConfigFromState(slug, state);
 await run("npx", ["wrangler", "deploy", "--config", config], env);
 
 step(10, "Checking that it is protected");
@@ -186,6 +187,9 @@ try {
 } catch (e) {
   say(`Could not check (${e.message}). Open the address in a private window.`);
 }
+
+step(11, "Updates from the page");
+await offerUpdateToken({ slug, accountId, state });
 
 say(`\nDone. ${WORKER_NAME} is at:\n\n  ${url}\n`);
 say(`Tell them to open it, enter ${email}, and type the code Cloudflare emails them.`);

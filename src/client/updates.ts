@@ -9,6 +9,10 @@ export const UPDATE_MANIFEST_URL = "https://raw.githubusercontent.com/Paul-Kazar
 /** The file as published: `payload` is a JSON string, signed exactly as written, `signature` is base64. */
 export type SignedManifest = { payload: string; signature: string };
 export type Release = { version: string; published: string; notes: string[] };
+/** One file of a release bundle: `path` is relative to the release's folder, `sha256` is lowercase hex. */
+export type BundleFile = { path: string; sha256: string; size: number };
+/** What the signed payload says about the installable bundle (absent in releases that only announce). */
+export type Bundle = { version: string; base: string; files: BundleFile[]; mainModule: string; compatibilityDate: string };
 export type UpdateCheck =
   | { status: "current"; installed: string; latest: Release }
   | { status: "available"; installed: string; latest: Release }
@@ -58,6 +62,31 @@ export function parseRelease(payload: string): Release | null {
     if (typeof p.version !== "string" || !parts(p.version)) return null;
     const notes = Array.isArray(p.notes) ? p.notes.filter((n): n is string => typeof n === "string") : [];
     return { version: p.version, published: typeof p.published === "string" ? p.published : "", notes };
+  } catch {
+    return null;
+  }
+}
+
+const SAFE_PATH = /^(?!.*\.\.)[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/;
+/** The bundle a verified payload describes, or null when it has none or it is malformed (never trust a half-valid one). */
+export function parseBundle(payload: string): Bundle | null {
+  try {
+    const p = JSON.parse(payload) as Record<string, unknown>;
+    if (typeof p.version !== "string" || !parts(p.version)) return null;
+    if (typeof p.base !== "string" || !/^https:\/\/raw\.githubusercontent\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/releases\/[0-9.]+$/.test(p.base)) return null;
+    if (typeof p.mainModule !== "string" || !SAFE_PATH.test(p.mainModule)) return null;
+    if (typeof p.compatibilityDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(p.compatibilityDate)) return null;
+    if (!Array.isArray(p.files) || p.files.length === 0) return null;
+    const files: BundleFile[] = [];
+    for (const f of p.files as Record<string, unknown>[]) {
+      if (typeof f?.path !== "string" || !SAFE_PATH.test(f.path)) return null;
+      if (typeof f.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(f.sha256)) return null;
+      if (!Number.isInteger(f.size) || (f.size as number) < 0) return null;
+      files.push({ path: f.path, sha256: f.sha256, size: f.size as number });
+    }
+    if (new Set(files.map((f) => f.path)).size !== files.length) return null;
+    if (!files.some((f) => f.path === p.mainModule)) return null;
+    return { version: p.version, base: p.base, files, mainModule: p.mainModule, compatibilityDate: p.compatibilityDate };
   } catch {
     return null;
   }

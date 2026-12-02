@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { createRemoteJWKSet, jwtVerify } from "jose";
+import { INSTALLED_VERSION, UpdateError, runUpdate, updatesEnabled, type UpdateEnv } from "./update";
 
 type Env = {
   Bindings: {
@@ -11,7 +12,7 @@ type Env = {
     SUSPICIOUS_EMAIL_TO?: string; // where suspicious-transaction emails go
     EMAIL_FROM?: string; // defaults to Resend's sandbox sender
     DEV_USER_EMAIL?: string; // local development only (with DISABLE_AUTH): the signed-in user
-  };
+  } & Omit<UpdateEnv, "DB" | "ACCESS_TEAM_DOMAIN" | "ACCESS_AUD" | "SUSPICIOUS_EMAIL_TO">; // in-app updates, see update.ts
   Variables: { userId: number; userEmail: string };
 };
 
@@ -95,6 +96,25 @@ const isDate = (v: unknown): v is string => {
 app.get("/api/health", (c) => c.json({ ok: true }));
 // The signed-in user.
 app.get("/api/me", (c) => c.json({ email: c.get("userEmail") }));
+
+// In-app updates. Only the person who set the copy up (UPDATE_ADMIN_EMAIL) may install; everyone may see the version.
+const isUpdateAdmin = (c: { env: UpdateEnv; get: (k: "userEmail") => string }) =>
+  updatesEnabled(c.env) && c.get("userEmail").toLowerCase() === (c.env.UPDATE_ADMIN_EMAIL ?? "").toLowerCase();
+app.get("/api/update/status", (c) => c.json({ version: INSTALLED_VERSION, canUpdate: isUpdateAdmin(c), enabled: updatesEnabled(c.env) }));
+// Installs the newest signed release (see update.ts). The body is ignored: what to install is decided by the signed
+// release information, never by the caller.
+app.post("/api/update", async (c) => {
+  if (!isUpdateAdmin(c)) return c.json({ error: "Only the person who set this copy up can update it." }, 403);
+  // A custom header cannot be sent by another website without the browser asking this server first.
+  if (c.req.header("X-Update-Confirm") !== "1") return c.json({ error: "Missing confirmation." }, 400);
+  try {
+    return c.json(await runUpdate(c.env));
+  } catch (e) {
+    if (e instanceof UpdateError) return c.json({ error: e.message, migrated: e.migrated }, 502);
+    console.error("update failed", e);
+    return c.json({ error: "The update failed unexpectedly. Nothing else was changed." }, 500);
+  }
+});
 
 // Categories
 // "Uncategorized" is the label for rows without a category, so it cannot be a real category name.

@@ -24,17 +24,16 @@ export const TOKEN_PERMISSIONS = [
   { key: "access_acct", type: "read" },
   { key: "account_settings", type: "read" },
 ];
-export const tokenUrl = () =>
+const tokenLink = (permissions, name) =>
   "https://dash.cloudflare.com/profile/api-tokens?" +
-  new URLSearchParams({
-    permissionGroupKeys: JSON.stringify(TOKEN_PERMISSIONS),
-    accountId: "*",
-    zoneId: "all",
-    name: "Household Budget setup",
-  }).toString();
+  new URLSearchParams({ permissionGroupKeys: JSON.stringify(permissions), accountId: "*", zoneId: "all", name }).toString();
+export const tokenUrl = () => tokenLink(TOKEN_PERMISSIONS, "Household Budget setup");
+/** The second, narrow token the app keeps (as a Worker secret) to install updates: it can only edit Workers. */
+export const UPDATE_TOKEN_PERMISSIONS = [{ key: "workers_scripts", type: "edit" }];
+export const updateTokenUrl = () => tokenLink(UPDATE_TOKEN_PERMISSIONS, "Household Budget updates");
 
 /** Contents of instances/<slug>.jsonc. Paths are relative to that file. Secrets never go in it. */
-export function buildConfig({ accountId, databaseId, teamDomain, aud }) {
+export function buildConfig({ accountId, databaseId, teamDomain, aud, adminEmail }) {
   return (
     JSON.stringify(
       {
@@ -43,7 +42,16 @@ export function buildConfig({ accountId, databaseId, teamDomain, aud }) {
         main: "../src/worker/index.ts",
         compatibility_date: "2025-01-01",
         assets: { directory: "../dist", not_found_handling: "single-page-application", run_worker_first: ["/api/*"] },
-        vars: { SUSPICIOUS_EMAIL_TO: "", ACCESS_TEAM_DOMAIN: teamDomain ?? "", ACCESS_AUD: aud ?? "" },
+        vars: {
+          SUSPICIOUS_EMAIL_TO: "",
+          ACCESS_TEAM_DOMAIN: teamDomain ?? "",
+          ACCESS_AUD: aud ?? "",
+          // What the in-app updater needs to know about itself (see src/worker/update.ts). The token is a secret, set separately.
+          CF_ACCOUNT_ID: accountId,
+          CF_SCRIPT_NAME: WORKER_NAME,
+          CF_DATABASE_ID: databaseId,
+          UPDATE_ADMIN_EMAIL: adminEmail ?? "",
+        },
         d1_databases: [{ binding: "DB", database_name: DB_NAME, database_id: databaseId, migrations_dir: "../migrations" }],
       },
       null,
@@ -154,4 +162,35 @@ export function run(cmd, args, { token, accountId, show = true } = {}) {
     child.stderr.on("data", take);
     child.on("close", (code) => (code === 0 ? resolve(out) : reject(new Error(`${cmd} ${args.join(" ")} failed (exit ${code})`))));
   });
+}
+
+/** Writes instances/<slug>.jsonc from what is saved about the copy (so old copies pick up new settings). */
+export function writeConfigFromState(slug, state) {
+  writeConfig(slug, { accountId: state.accountId, databaseId: state.databaseId, teamDomain: state.teamDomain, aud: state.aud, adminEmail: state.email });
+}
+
+/**
+ * Optionally gives the app the narrow token it needs to install updates by itself, stored as a Worker secret in
+ * the person's account (never on this computer). Returns true when updates from the page are now on.
+ */
+export async function offerUpdateToken({ slug, accountId, state, say = console.log }) {
+  say("\nUpdates from the page (optional)");
+  say("With a second, narrow token (it can only edit Workers) the app can install new versions when the person clicks");
+  say("Update. Without it, you update with: npm run update-instance -- <name>. Link, to open in THEIR browser:\n");
+  say(`  ${updateTokenUrl()}\n`);
+  say('Permission: Workers Scripts: Edit (nothing else). Press Enter to skip.');
+  const token = cleanToken(await ask("Paste the update token (it will not be shown): ", { hidden: true }));
+  if (!token) return false;
+  try {
+    const v = await cf(token, "GET", "/user/tokens/verify");
+    if (v.status !== "active") throw new Error(`status ${v.status}`);
+    await cf(token, "PUT", `/accounts/${accountId}/workers/scripts/${WORKER_NAME}/secrets`, { name: "CF_API_TOKEN", text: token, type: "secret_text" });
+  } catch (e) {
+    say(`Could not store the update token: ${e.message}\nYou can try again later with: npm run update-instance -- <name> --update-token`);
+    return false;
+  }
+  state.updatesEnabled = true;
+  saveState(slug, state);
+  say("Updates from the page are on.");
+  return true;
 }

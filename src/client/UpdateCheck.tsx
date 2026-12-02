@@ -2,23 +2,54 @@ import { useState } from "react";
 import { Dialog } from "./Dialog";
 import { checkForUpdate, type UpdateCheck as Result } from "./updates";
 
-/** Page footer: the installed version and a "Check for updates" button. Nothing is contacted until it is clicked. */
+type Status = { version: string; canUpdate: boolean; enabled: boolean };
+type Install = { state: "idle" } | { state: "working" } | { state: "done"; to: string } | { state: "failed"; message: string };
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Page footer: the installed version, "Check for updates" and, when this copy allows it, "Update". Nothing is contacted until a click. */
 export function UpdateCheck() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
+  const [status, setStatus] = useState<Status | null>(null);
+  const [install, setInstall] = useState<Install>({ state: "idle" });
   const check = async () => {
     setOpen(true);
     setBusy(true);
     setResult(null);
-    setResult(await checkForUpdate(__APP_VERSION__));
+    setInstall({ state: "idle" });
+    const [r, s] = await Promise.all([
+      checkForUpdate(__APP_VERSION__),
+      fetch("/api/update/status").then((x) => (x.ok ? (x.json() as Promise<Status>) : null)).catch(() => null),
+    ]);
+    setStatus(s);
+    setResult(r);
     setBusy(false);
   };
+  const update = async () => {
+    setInstall({ state: "working" });
+    try {
+      const res = await fetch("/api/update", { method: "POST", headers: { "X-Update-Confirm": "1" } });
+      const body = (await res.json().catch(() => null)) as { error?: string; to?: string } | null;
+      if (!res.ok || !body?.to) return setInstall({ state: "failed", message: body?.error ?? "The update failed. Nothing else was changed." });
+      setInstall({ state: "done", to: body.to });
+      // The new code takes a few seconds to reach every server: wait until it answers with the new version, then reload.
+      for (let i = 0; i < 20; i++) {
+        await sleep(2000);
+        const s = await fetch("/api/update/status", { cache: "no-store" }).then((x) => (x.ok ? (x.json() as Promise<Status>) : null)).catch(() => null);
+        if (s?.version === body.to) break;
+      }
+      window.location.reload();
+    } catch {
+      setInstall({ state: "failed", message: "Lost the connection during the update. Reload the page and check the version shown at the bottom." });
+    }
+  };
+  const working = install.state === "working" || install.state === "done";
   return (
     <footer style={{ fontSize: 13, color: "#555", display: "flex", gap: 12, alignItems: "center", padding: "4px 0 16px" }}>
       <span>Version {__APP_VERSION__}</span>
       <button onClick={check}>Check for updates</button>
-      <Dialog open={open} onClose={() => setOpen(false)} title="Check for updates" width={520}>
+      <Dialog open={open} onClose={() => !working && setOpen(false)} title="Check for updates" width={520}>
         {busy || result === null ? (
           <p>Checking…</p>
         ) : result.status === "error" ? (
@@ -41,11 +72,29 @@ export function UpdateCheck() {
                 </ul>
               </>
             )}
-            <p>To update, ask the person who set this app up for you.</p>
+            {install.state === "idle" && status?.canUpdate && (
+              <>
+                <p>
+                  Updating takes about a minute. Your data stays as it is; if this version needs changes to the database, they are made first,
+                  and the page then reloads by itself.
+                </p>
+                <button onClick={update}>Update to {result.latest.version}</button>
+              </>
+            )}
+            {install.state === "idle" && !status?.canUpdate && (
+              <p>
+                {status?.enabled
+                  ? "Only the person who set this app up can install the update from here."
+                  : "To update, ask the person who set this app up for you."}
+              </p>
+            )}
+            {install.state === "working" && <p role="status">Installing… please keep this page open.</p>}
+            {install.state === "done" && <p role="status">Version {install.to} is installed. Reloading…</p>}
+            {install.state === "failed" && <p role="alert" style={{ color: "crimson" }}>{install.message}</p>}
           </>
         )}
         <div style={{ textAlign: "right" }}>
-          <button onClick={() => setOpen(false)}>Close</button>
+          <button disabled={working} onClick={() => setOpen(false)}>Close</button>
         </div>
       </Dialog>
     </footer>
