@@ -3,7 +3,7 @@
 // It bumps package.json, writes releases/latest.json (the notes, signed with your private key), commits both and
 // tags the commit. It does not push or deploy: do that yourself after looking at the commit.
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { webcrypto as crypto } from "node:crypto";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -31,9 +31,10 @@ try {
 const key = await crypto.subtle.importKey("jwk", privateJwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
 const payload = JSON.stringify({ version, published: new Date().toISOString().slice(0, 10), notes });
 const sig = Buffer.from(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(payload))).toString("base64");
+mkdirSync("releases", { recursive: true });
+writeFileSync("releases/latest.json", JSON.stringify({ payload, signature: sig }, null, 2) + "\n");
 pkg.version = version;
 writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
-writeFileSync("releases/latest.json", JSON.stringify({ payload, signature: sig }, null, 2) + "\n");
 git("add", "package.json", "releases/latest.json");
 git("commit", "-m", `Release ${version}`);
 git("tag", `v${version}`);
