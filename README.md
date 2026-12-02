@@ -209,12 +209,12 @@ Click a number in the Expenses or Income table to open the transactions behind i
 
 ## Importing transactions
 
-Use the "Import transactions" button, choose (or add) the bank account, and upload a bank CSV. Two layouts are supported:
+Use the "Import transactions" button, choose (or add) the bank account, and upload a bank CSV. These layouts are supported (the header row decides, so extra columns and the column order do not matter):
 
-- `Posted Date`, `Payee` or `Description`, `Amount`, and optionally `Reference Number`.
+- `Posted Date` (or `Posting Date` or `Date`), `Payee` or `Description` (or `Name`, used only when there is neither), `Amount`, and optionally `Reference Number`. This covers the **Chase checking activity** download (`Details, Posting Date, Description, Amount, Type, Balance, Check or Slip #`) and the **U.S. Bank** download (`Date, Transaction, Name, Memo, Amount`; the description is `Name`, the constant `Memo` is ignored). Dates may be `MM/DD/YYYY` or `YYYY-MM-DD`.
 - `Posted Date`, `Description` or `Payee`, `Debit`, `Credit` (card exports). Debits become expenses and credits become income. `Card No.` is used if present.
 
-Rows are dated by `Posted Date`. Already-imported rows are skipped on re-import: by the bank's reference number when the file has one, otherwise by a generated key built from the posted date, card number, description and amount.
+Rows are dated by the date column. Runs of spaces in a description (banks pad them to line up columns) are shown as a single space; the generated duplicate key still uses the text as the bank wrote it, so files imported before this change are still recognised. Already-imported rows are skipped on re-import: by the bank's reference number when the file has one, otherwise by a generated key built from the posted date, card number, description and amount.
 
 Then assign categories, tick "Suspicious" where needed, and import.
 
