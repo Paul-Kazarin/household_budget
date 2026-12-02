@@ -21,6 +21,7 @@ import {
 import { cardStyle, panelStyle } from "./cardStyle";
 import { headerButtonStyle } from "./buttonStyle";
 import { LoansDialog } from "./LoansDialog";
+import { CategoryFlowDialog, type FlowTarget } from "./CategoryFlowDialog";
 import { TransactionsDialog, type Detail, type Kind } from "./TransactionsDialog";
 import { SummaryTable, monthLabel, type SummaryRow } from "./SummaryTable";
 import { CashflowTable } from "./CashflowTable";
@@ -100,6 +101,7 @@ export function App() {
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const [detailsOf, setDetailsOf] = useState<FlowTarget | null>(null); // the category whose Details chart is open
   const [accountsOpen, setAccountsOpen] = useState(false);
   const [loansOpen, setLoansOpen] = useState(false);
   // Number of months to forecast: the text is what is typed, the number is the valid value in use.
@@ -556,6 +558,11 @@ export function App() {
         onEditForecast={editForecast("expense")}
         projectionSource="Spending - Recurring Payments"
         onSelect={select("expense")}
+        hasDetails={(name) => categories.some((c) => c.name === name)}
+        onCategory={(name) => {
+          const c = categories.find((x) => x.name === name);
+          if (c) setDetailsOf({ categoryId: c.id, categoryName: c.name });
+        }}
       />
       <SummaryTable
         title="Income"
@@ -573,6 +580,11 @@ export function App() {
         onEditForecast={editForecast("income")}
         projectionSource="the Earnings - Income (Net) table (paydays from each starting date)"
         onSelect={select("income")}
+        hasDetails={(name) => categories.some((c) => c.name === name)}
+        onCategory={(name) => {
+          const c = categories.find((x) => x.name === name);
+          if (c) setDetailsOf({ categoryId: c.id, categoryName: c.name });
+        }}
       />
       <CashflowTable
         controls={forecastControls("Cashflow")}
@@ -670,6 +682,7 @@ export function App() {
         onClose={closeImport}
         onImported={imported}
       />
+      <CategoryFlowDialog target={detailsOf} onClose={() => setDetailsOf(null)} />
       <UpdateCheck />
     </main>
   );

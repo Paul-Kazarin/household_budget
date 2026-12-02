@@ -64,6 +64,8 @@ export function SummaryTable({
   controls,
   currentItems = [],
   forecastItems = [],
+  onCategory,
+  hasDetails,
 }: {
   title: string;
   /** Expenses show their forecasted values as negative amounts, income as positive ones. */
@@ -88,6 +90,9 @@ export function SummaryTable({
   onEditForecast: (category: string, forecastCents: number | null) => Promise<void> | void;
   projectionSource: string;
   onSelect: (category: string | null, month: string) => void;
+  /** Opens the category's Details chart; `hasDetails` says whether the name is a real category ("Uncategorized" is not). */
+  onCategory?: (category: string) => void;
+  hasDetails?: (category: string) => boolean;
   /** "Number of months for forecast" and "Show by", shown in the heading. */
   controls?: ReactNode;
 }) {
@@ -258,7 +263,16 @@ export function SummaryTable({
             <tbody>
               {names.map((name) => (
                 <tr key={name}>
-                  <td style={td("left", undefined, true)} title={name}>{name}</td>
+                  <td style={td("left", undefined, true)} title={onCategory && hasDetails?.(name) ? `Details of ${name}` : name}>
+                    {onCategory && hasDetails?.(name) ? (
+                      // Opens the same "Details" chart as Edit categories > Details.
+                      <button type="button" data-category-details={name} style={{ ...linkButton, display: "block", width: "100%", textAlign: "left", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} onClick={() => onCategory(name)}>
+                        {name}
+                      </button>
+                    ) : (
+                      name
+                    )}
+                  </td>
                   {months.map((m) => {
                     const v = cell.get(`${name}|${m}`);
                     const projected = projectedMonths.has(m);
