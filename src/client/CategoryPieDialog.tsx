@@ -1,21 +1,20 @@
 import { useState } from "react";
 import { Dialog } from "./Dialog";
+import type { ForecastItem } from "./forecast";
 import { buildPie, percent, slicePath } from "./pie";
+import { SubcategoryPieDialog } from "./SubcategoryPieDialog";
 import { fmt } from "./tableStyles";
-
 /** One category's amount in cents as the table shows it (expenses negative). */
 export type PieAmount = { label: string; cents: number };
-
-type Mode = "fact" | "plan";
-
+export type Mode = "fact" | "plan";
 const CX = 130;
 const CY = 130;
 const R = 120;
-
 /**
  * Pie chart of the current month by category, for the Expenses or the Income table. It can show what is real so far
  * ("Fact") or what is expected for the whole month ("Fact + Plan", the same amounts as the row of that name). The
  * size of each slice is the size of the amount, so expenses (negative) and income (positive) both fill the pie.
+ * Clicking a category (its slice or its row in the list) opens the same kind of pie for its subcategories.
  */
 export function CategoryPieDialog({
   open,
@@ -24,6 +23,9 @@ export function CategoryPieDialog({
   kind,
   fact,
   plan,
+  month,
+  items,
+  isAdjusted,
 }: {
   open: boolean;
   onClose: () => void;
@@ -33,29 +35,102 @@ export function CategoryPieDialog({
   fact: PieAmount[];
   /** Expected amount per category for the whole month: the larger of real and forecast. */
   plan: PieAmount[];
+  /** The month shown (YYYY-MM) and its forecast items, for the subcategory pie opened by clicking a category. */
+  month: string;
+  items: ForecastItem[];
+  /** Whether the user adjusted this category's forecast (the subcategory split then uses the calculated one). */
+  isAdjusted: (category: string) => boolean;
 }) {
   return (
     <Dialog open={open} onClose={onClose} title={title} width={760}>
-      {open && <Body kind={kind} fact={fact} plan={plan} onClose={onClose} />}
+      {open && <Body kind={kind} fact={fact} plan={plan} month={month} items={items} isAdjusted={isAdjusted} onClose={onClose} />}
     </Dialog>
   );
 }
-
 // Rendered only while the dialog is open, so it always starts on "Fact".
-function Body({ kind, fact, plan, onClose }: { kind: "expense" | "income"; fact: PieAmount[]; plan: PieAmount[]; onClose: () => void }) {
+function Body({
+  kind,
+  fact,
+  plan,
+  month,
+  items,
+  isAdjusted,
+  onClose,
+}: {
+  kind: "expense" | "income";
+  fact: PieAmount[];
+  plan: PieAmount[];
+  month: string;
+  items: ForecastItem[];
+  isAdjusted: (category: string) => boolean;
+  onClose: () => void;
+}) {
   const [mode, setMode] = useState<Mode>("fact");
+  const [category, setCategory] = useState<string | null>(null);
+  return (
+    <>
+      <PieBody
+        kind={kind}
+        fact={fact}
+        plan={plan}
+        mode={mode}
+        onMode={setMode}
+        entity="Category"
+        plural="Categories"
+        onSelect={setCategory}
+        note="Click a category to see its subcategories."
+        onClose={onClose}
+      />
+      <SubcategoryPieDialog
+        category={category}
+        onClose={() => setCategory(null)}
+        kind={kind}
+        month={month}
+        mode={mode}
+        items={items}
+        adjusted={category !== null && isAdjusted(category)}
+      />
+    </>
+  );
+}
+/** The chart, its list and the Show choice. Shared by the category pie and the subcategory pie. */
+export function PieBody({
+  kind,
+  fact,
+  plan,
+  mode,
+  onMode,
+  entity,
+  plural,
+  onSelect,
+  note,
+  onClose,
+}: {
+  kind: "expense" | "income";
+  fact: PieAmount[];
+  plan: PieAmount[];
+  mode: Mode;
+  onMode: (m: Mode) => void;
+  /** "Category" or "Subcategory", and its plural, for the headings and notes. */
+  entity: string;
+  plural: string;
+  /** Called with a label when its list row or its own slice is clicked. */
+  onSelect?: (label: string) => void;
+  note?: string;
+  onClose: () => void;
+}) {
   const source = mode === "fact" ? fact : plan;
   const sign = kind === "expense" ? -1 : 1;
   const pie = buildPie(source.map((a) => ({ label: a.label, value: Math.max(0, kind === "expense" ? -a.cents : a.cents) })));
   const noun = kind === "expense" ? "expenses" : "income";
   const shown = (value: number) => fmt(sign * value);
   const amountColor = kind === "expense" ? "#b00020" : undefined;
-
+  const clickProps = (label: string) => (onSelect ? { onClick: () => onSelect(label), style: { cursor: "pointer" } } : {});
   return (
     <>
       <label style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12, fontSize: 14 }}>
         <strong>Show</strong>
-        <select aria-label="Pie amounts" value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
+        <select aria-label="Pie amounts" value={mode} onChange={(e) => onMode(e.target.value as Mode)}>
           <option value="fact">Fact: what is real so far</option>
           <option value="plan">Fact + Plan: what is expected for the month</option>
         </select>
@@ -73,18 +148,21 @@ function Body({ kind, fact, plan, onClose }: { kind: "expense" | "income"; fact:
             width={260}
             height={260}
             role="img"
-            aria-label={`${noun} by category, total ${shown(pie.total)}`}
+            aria-label={`${noun} by ${entity.toLowerCase()}, total ${shown(pie.total)}`}
             style={{ flex: "0 0 auto" }}
           >
             {pie.slices.map((s) => {
               const d = slicePath(CX, CY, R, s.start, s.end);
-              const tip = `${s.label}: ${shown(s.value)} (${percent(s.share)})`;
+              const own = onSelect && s.members.length === 0;
+              const tip = `${s.label}: ${shown(s.value)} (${percent(s.share)})${own ? ". Click to open." : ""}`;
+              // The grey "smaller" slice stands for several; its members are chosen in the list.
+              const props = s.members.length === 0 ? clickProps(s.label) : {};
               return d === null ? (
-                <circle key={s.label} data-slice={s.label} cx={CX} cy={CY} r={R} fill={s.color} stroke="#fff" strokeWidth={1.5}>
+                <circle key={s.label} data-slice={s.label} cx={CX} cy={CY} r={R} fill={s.color} stroke="#fff" strokeWidth={1.5} {...props}>
                   <title>{tip}</title>
                 </circle>
               ) : (
-                <path key={s.label} data-slice={s.label} d={d} fill={s.color} stroke="#fff" strokeWidth={1.5}>
+                <path key={s.label} data-slice={s.label} d={d} fill={s.color} stroke="#fff" strokeWidth={1.5} {...props}>
                   <title>{tip}</title>
                 </path>
               );
@@ -94,14 +172,21 @@ function Body({ kind, fact, plan, onClose }: { kind: "expense" | "income"; fact:
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
               <thead>
                 <tr style={{ textAlign: "left", position: "sticky", top: 0, background: "white" }}>
-                  <th style={{ padding: "3px 6px 3px 0" }}>Category</th>
+                  <th style={{ padding: "3px 6px 3px 0" }}>{entity}</th>
                   <th style={{ textAlign: "right", padding: "3px 8px" }}>Amount</th>
                   <th style={{ textAlign: "right", padding: "3px 0 3px 8px" }}>Share</th>
                 </tr>
               </thead>
               <tbody>
                 {pie.legend.map((l) => (
-                  <tr key={l.label} data-legend={l.label}>
+                  <tr
+                    key={l.label}
+                    data-legend={l.label}
+                    tabIndex={onSelect ? 0 : undefined}
+                    title={onSelect ? "Click to open" : undefined}
+                    onKeyDown={onSelect ? (e) => e.key === "Enter" && onSelect(l.label) : undefined}
+                    {...clickProps(l.label)}
+                  >
                     <td style={{ padding: "3px 6px 3px 0" }}>
                       <span
                         style={{ display: "inline-block", width: 12, height: 12, background: l.color, borderRadius: 2, marginRight: 8, verticalAlign: "-1px" }}
@@ -127,9 +212,10 @@ function Body({ kind, fact, plan, onClose }: { kind: "expense" | "income"; fact:
         </div>
       )}
       <p style={{ fontSize: 13, color: "#555", margin: "10px 0 0" }}>
-        Each slice is the size of a category's {noun} amount this month ({kind === "expense" ? "expenses are negative in the tables" : "income is positive"}). Transfers are not included.
-        {pie.slices.some((s) => s.members.length > 0) && " Categories under 2% of the total are added up in the grey slice; the list shows all of them."}
-        {" "}Hover a slice for its amount.
+        Each slice is the size of a {entity.toLowerCase()}'s {noun} amount this month (
+        {kind === "expense" ? "expenses are negative in the tables" : "income is positive"}). Transfers are not included.
+        {pie.slices.some((s) => s.members.length > 0) && ` ${plural} under 2% of the total are added up in the grey slice; the list shows all of them.`}
+        {" "}Hover a slice for its amount.{note ? ` ${note}` : ""}
       </p>
       <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
         <button onClick={onClose}>Close</button>

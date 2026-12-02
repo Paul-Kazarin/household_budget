@@ -1,4 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
+import type { ForecastItem } from "./forecast";
 import { UNCATEGORIZED, forecastFromRemaining, forecastedTotal, forecastedValue, monthExpectedTotal, spentOf } from "./forecast";
 import { toCents } from "./money";
 import { cardStyle } from "./cardStyle";
@@ -61,6 +62,7 @@ export function SummaryTable({
   projectionSource,
   onSelect,
   controls,
+  currentItems = [],
 }: {
   title: string;
   /** Expenses show their forecasted values as negative amounts, income as positive ones. */
@@ -74,6 +76,8 @@ export function SummaryTable({
   unit?: Unit;
   /** Forecast for the whole current month by category (signed sums, expenses negative). */
   currentForecast: Map<string, number>;
+  /** The calculated forecast items of the current month for this table (they have the subcategories). */
+  currentItems?: ForecastItem[];
   expectedExceedsIncome?: boolean;
   /** The same, as calculated from Monthly payments or Income, before the user's own adjustments. */
   calculatedForecast: Map<string, number>;
@@ -423,6 +427,9 @@ export function SummaryTable({
           kind={kind}
           fact={pieFact}
           plan={piePlan}
+          month={splitKey}
+          items={currentItems}
+          isAdjusted={isAdjusted}
         />
       )}
     </section>

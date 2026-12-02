@@ -549,6 +549,7 @@ export function App() {
         projectedMonths={projectedMonths}
         currentMonth={currentKey}
         unit={unit}
+        currentItems={currentItems.filter((i) => i.kind === "expense")}
         currentForecast={unit === "month" ? withoutTransfers(currentForecastBy("expense")) : NO_FORECAST}
         calculatedForecast={unit === "month" ? withoutTransfers(calculatedForecastBy("expense")) : NO_FORECAST}
         onEditForecast={editForecast("expense")}
@@ -564,6 +565,7 @@ export function App() {
         projectedMonths={projectedMonths}
         currentMonth={currentKey}
         unit={unit}
+        currentItems={currentItems.filter((i) => i.kind === "income")}
         currentForecast={unit === "month" ? withoutTransfers(currentForecastBy("income")) : NO_FORECAST}
         calculatedForecast={unit === "month" ? withoutTransfers(calculatedForecastBy("income")) : NO_FORECAST}
         onEditForecast={editForecast("income")}
