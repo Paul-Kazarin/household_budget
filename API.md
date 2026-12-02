@@ -328,7 +328,7 @@ Monthly payment object:
 
 The schedule works as for income sources: weekly and every 2 weeks step 7 and 14 days from `start_date`, twice a month uses the start day and the day 15 days away, monthly, quarterly, semiannual, yearly, biennial and triennial repeat the start day every 1, 3, 6, 12, 24 and 36 months (shortened in short months). Earlier versions had `day_of_month` and `last_payment_date` instead; they no longer exist.
 ### `GET /api/monthly-payments`
-Returns all monthly payments ordered by `start_date`, then id.
+Returns all monthly payments ordered by `start_date`, then id. (The page re-orders them by next payment date.)
 ### `POST /api/monthly-payments`
 Creates a monthly payment. `account_id`, `where_to`, `amount_cents`, `frequency` and `start_date` are required. `what_for`, `end_date`, `category_id` and `subcategory_id` are optional.
 Responses: `201` with the created payment, `400` `{ "error": "Invalid monthly payment" }`, `{ "error": "The end date is before the start date" }`, `{ "error": "Unknown account" }`, `{ "error": "Unknown category" }` or `{ "error": "Unknown subcategory" }`.
@@ -357,7 +357,7 @@ Expected income, shown in the "Income" table on the right of the page. This is s
 | `amount_cents` | integer | Greater than 0 |
 
 ### `GET /api/income-sources`
-Returns all income sources ordered by `start_date` (sources without one first), then id, like `GET /api/monthly-payments`.
+Returns all income sources ordered by `start_date` (sources without one first), then id, like `GET /api/monthly-payments`. (The page re-orders them by next payment date.)
 
 ### `POST /api/income-sources`
 Creates an income source. `who`, `where_from`, `frequency` and `amount_cents` are required. `category_id`, `start_date` and `account_id` are optional. A source without `start_date` is left out of the forecast. An unknown `account_id` returns `400` `{ "error": "Unknown account" }`.

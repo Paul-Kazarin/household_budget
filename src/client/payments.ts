@@ -26,6 +26,18 @@ export function paymentTiming(
   return dates.some((d) => d >= todayIso) ? "ahead" : "behind";
 }
 
+/**
+ * The rows in the order the tables show them: soonest next payment date first, rows without one (ended, or no start
+ * date) last. Ties keep the order they came in (the server sends them by start date, then id).
+ */
+export function sortByNextPayment<T extends { frequency: string; start_date: string | null }>(
+  rows: T[],
+  today: Date
+): T[] {
+  const keyed = rows.map((r, i) => ({ r, i, next: nextPaymentDate({ end_date: null, ...r }, today) }));
+  keyed.sort((a, b) => (a.next === b.next ? a.i - b.i : a.next === null ? 1 : b.next === null ? -1 : a.next < b.next ? -1 : 1));
+  return keyed.map((k) => k.r);
+}
 export const AHEAD_BG = "#ffc0cb"; // pink: a payment (or payday) this month is today or still to come
 export const BEHIND_BG = "#c8f0c8"; // green: this month's payments (or paydays) have all passed
 export const timingBg = (t: Timing) => (t === "ahead" ? AHEAD_BG : t === "behind" ? BEHIND_BG : undefined);

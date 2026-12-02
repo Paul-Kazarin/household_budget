@@ -6,7 +6,7 @@ import {
 } from "react";
 import { isTransfer } from "./transfer";
 import { AccountSelect, type Account } from "./AccountSelect";
-import { AHEAD_BG, BEHIND_BG, nextPaymentDate, paymentTiming, timingBg } from "./payments";
+import { AHEAD_BG, BEHIND_BG, nextPaymentDate, paymentTiming, sortByNextPayment, timingBg } from "./payments";
 import { FrequencySelect, frequencyLabel } from "./frequency";
 import { monthlyEquivalentCents } from "./income";
 import { CategorySelect } from "./CategorySelect";
@@ -224,7 +224,7 @@ export function MonthlyPayments({
                 <td style={{ ...td, ...noLine }} colSpan={12}>No monthly payments yet.</td>
               </tr>
             )}
-            {payments.map((p) =>
+            {sortByNextPayment(payments, today).map((p) =>
               editingId === p.id && draft ? (
                 <tr key={p.id} style={{ background: "#eef4ff" }} onKeyDown={onEditKeyDown}>
                   <td style={td}>

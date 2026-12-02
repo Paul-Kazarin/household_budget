@@ -1,5 +1,5 @@
 import { estimatedMonthlyTotalCents, monthlyEquivalentCents } from "./income";
-import { AHEAD_BG, BEHIND_BG, nextPaymentDate, paymentTiming, timingBg } from "./payments";
+import { AHEAD_BG, BEHIND_BG, nextPaymentDate, paymentTiming, sortByNextPayment, timingBg } from "./payments";
 import { isTransfer } from "./transfer";
 import { FrequencySelect, frequencyLabel } from "./frequency";
 import { CategorySelect } from "./CategorySelect";
@@ -199,7 +199,7 @@ export function IncomeSources({
                 <td style={td} colSpan={11}>No income yet.</td>
               </tr>
             )}
-            {sources.map((s) =>
+            {sortByNextPayment(sources, today).map((s) =>
               editingId === s.id && draft ? (
                 <tr key={s.id} style={{ background: "#eef4ff" }} onKeyDown={onEditKeyDown}>
                   <td style={td}>
