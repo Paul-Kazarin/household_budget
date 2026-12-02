@@ -26,6 +26,7 @@ export function CategoryPieDialog({
   month,
   items,
   isAdjusted,
+  note,
 }: {
   open: boolean;
   onClose: () => void;
@@ -33,8 +34,14 @@ export function CategoryPieDialog({
   kind: "expense" | "income";
   /** Real amount per category so far this month. */
   fact: PieAmount[];
-  /** Expected amount per category for the whole month: the larger of real and forecast. */
-  plan: PieAmount[];
+  /**
+   * Expected amount per category for the whole month: the larger of real and forecast. Only the current month has
+   * one; for every other month `fact` already is the month's amount (real, plus the forecast in a future month)
+   * and there is no Show choice.
+   */
+  plan?: PieAmount[];
+  /** Said under the chart (for example that a future month is a forecast). */
+  note?: string;
   /** The month shown (YYYY-MM) and its forecast items, for the subcategory pie opened by clicking a category. */
   month: string;
   items: ForecastItem[];
@@ -43,7 +50,7 @@ export function CategoryPieDialog({
 }) {
   return (
     <Dialog open={open} onClose={onClose} title={title} width={760}>
-      {open && <Body kind={kind} fact={fact} plan={plan} month={month} items={items} isAdjusted={isAdjusted} onClose={onClose} />}
+      {open && <Body kind={kind} fact={fact} plan={plan} month={month} items={items} isAdjusted={isAdjusted} note={note} onClose={onClose} />}
     </Dialog>
   );
 }
@@ -55,11 +62,13 @@ function Body({
   month,
   items,
   isAdjusted,
+  note,
   onClose,
 }: {
   kind: "expense" | "income";
   fact: PieAmount[];
-  plan: PieAmount[];
+  plan?: PieAmount[];
+  note?: string;
   month: string;
   items: ForecastItem[];
   isAdjusted: (category: string) => boolean;
@@ -78,7 +87,7 @@ function Body({
         entity="Category"
         plural="Categories"
         onSelect={setCategory}
-        note="Click a category to see its subcategories."
+        note={`Click a category to see its subcategories.${note ? ` ${note}` : ""}`}
         onClose={onClose}
       />
       <SubcategoryPieDialog
@@ -87,6 +96,7 @@ function Body({
         kind={kind}
         month={month}
         mode={mode}
+        combined={plan === undefined}
         items={items}
         adjusted={category !== null && isAdjusted(category)}
       />
@@ -108,7 +118,8 @@ export function PieBody({
 }: {
   kind: "expense" | "income";
   fact: PieAmount[];
-  plan: PieAmount[];
+  /** Without it there is only one set of amounts and no Show choice. */
+  plan?: PieAmount[];
   mode: Mode;
   onMode: (m: Mode) => void;
   /** "Category" or "Subcategory", and its plural, for the headings and notes. */
@@ -119,7 +130,7 @@ export function PieBody({
   note?: string;
   onClose: () => void;
 }) {
-  const source = mode === "fact" ? fact : plan;
+  const source = mode === "plan" && plan ? plan : fact;
   const sign = kind === "expense" ? -1 : 1;
   const pie = buildPie(source.map((a) => ({ label: a.label, value: Math.max(0, kind === "expense" ? -a.cents : a.cents) })));
   const noun = kind === "expense" ? "expenses" : "income";
@@ -128,18 +139,22 @@ export function PieBody({
   const clickProps = (label: string) => (onSelect ? { onClick: () => onSelect(label), style: { cursor: "pointer" } } : {});
   return (
     <>
-      <label style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12, fontSize: 14 }}>
-        <strong>Show</strong>
-        <select aria-label="Pie amounts" value={mode} onChange={(e) => onMode(e.target.value as Mode)}>
-          <option value="fact">Fact: what is real so far</option>
-          <option value="plan">Fact + Plan: what is expected for the month</option>
-        </select>
-      </label>
+      {plan && (
+        <label style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12, fontSize: 14 }}>
+          <strong>Show</strong>
+          <select aria-label="Pie amounts" value={mode} onChange={(e) => onMode(e.target.value as Mode)}>
+            <option value="fact">Fact: what is real so far</option>
+            <option value="plan">Fact + Plan: what is expected for the month</option>
+          </select>
+        </label>
+      )}
       {pie.total === 0 ? (
         <p data-empty>
-          {mode === "fact"
-            ? `No real ${noun} yet this month. Choose "Fact + Plan" to see what is expected.`
-            : `Nothing expected for this month yet.`}
+          {!plan
+            ? `No ${noun} in this month.`
+            : mode === "fact"
+              ? `No real ${noun} yet this month. Choose "Fact + Plan" to see what is expected.`
+              : `Nothing expected for this month yet.`}
         </p>
       ) : (
         <div style={{ display: "flex", gap: 24, alignItems: "flex-start", flexWrap: "wrap" }}>

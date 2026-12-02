@@ -28,6 +28,15 @@ export function subcategoryAmounts(
   };
 }
 
+/** Per subcategory: real transactions plus forecast items, signed (as a month column shows them). */
+export function subcategoryTotals(txs: Tx[], items: { amount_cents: number; subcategory?: string | null }[]): PieAmount[] {
+  const total = new Map<string, number>();
+  for (const x of [...txs, ...items.map((i) => ({ amount_cents: i.amount_cents, subcategory: i.subcategory ?? null }))]) {
+    total.set(x.subcategory ?? NO_SUBCATEGORY, (total.get(x.subcategory ?? NO_SUBCATEGORY) ?? 0) + x.amount_cents);
+  }
+  return [...total].sort(([a], [b]) => a.localeCompare(b)).map(([label, cents]) => ({ label, cents }));
+}
+
 /** The pie of one category's subcategories for the current month. Opens on top of the category pie. */
 export function SubcategoryPieDialog({
   category,
@@ -37,6 +46,7 @@ export function SubcategoryPieDialog({
   mode: startMode,
   items,
   adjusted,
+  combined = false,
 }: {
   /** The category clicked, or null when closed. */
   category: string | null;
@@ -47,10 +57,12 @@ export function SubcategoryPieDialog({
   mode: Mode;
   items: ForecastItem[];
   adjusted: boolean;
+  /** A month other than the current one: one set of amounts, real transactions plus any forecast in it. */
+  combined?: boolean;
 }) {
   return (
     <Dialog open={category !== null} onClose={onClose} title={category ? `${category} · subcategories` : ""} width={700}>
-      {category !== null && <Body category={category} kind={kind} month={month} startMode={startMode} items={items} adjusted={adjusted} onClose={onClose} />}
+      {category !== null && <Body category={category} kind={kind} month={month} startMode={startMode} items={items} adjusted={adjusted} combined={combined} onClose={onClose} />}
     </Dialog>
   );
 }
@@ -63,6 +75,7 @@ function Body({
   startMode,
   items,
   adjusted,
+  combined,
   onClose,
 }: {
   category: string;
@@ -71,6 +84,7 @@ function Body({
   startMode: Mode;
   items: ForecastItem[];
   adjusted: boolean;
+  combined: boolean;
   onClose: () => void;
 }) {
   const [mode, setMode] = useState<Mode>(startMode);
@@ -93,6 +107,8 @@ function Body({
   if (txs === null) return <p>Loading…</p>;
   const mine = items.filter((i) => i.category === category);
   const { fact, plan } = subcategoryAmounts(txs, mine, kind);
+  // Another month: what the table's cell shows is the real amount plus the forecast in it, added up per subcategory.
+  const summed = combined ? subcategoryTotals(txs, mine) : null;
   const notes = [
     adjusted ? "You adjusted this category's forecast, but adjustments are not split by subcategory: the Fact + Plan amounts here use the calculated forecast, so they may not add up to the category's amount." : "",
     txs.length >= MAX ? `Only the newest ${MAX} transactions are counted.` : "",
@@ -102,8 +118,8 @@ function Body({
   return (
     <PieBody
       kind={kind}
-      fact={fact}
-      plan={plan}
+      fact={summed ?? fact}
+      plan={combined ? undefined : plan}
       mode={mode}
       onMode={setMode}
       entity="Subcategory"

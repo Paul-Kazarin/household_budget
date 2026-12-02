@@ -63,6 +63,7 @@ export function SummaryTable({
   onSelect,
   controls,
   currentItems = [],
+  forecastItems = [],
 }: {
   title: string;
   /** Expenses show their forecasted values as negative amounts, income as positive ones. */
@@ -78,6 +79,8 @@ export function SummaryTable({
   currentForecast: Map<string, number>;
   /** The calculated forecast items of the current month for this table (they have the subcategories). */
   currentItems?: ForecastItem[];
+  /** The forecast items of all the future months for this table, for the subcategory pie of a future month. */
+  forecastItems?: ForecastItem[];
   expectedExceedsIncome?: boolean;
   /** The same, as calculated from Monthly payments or Income, before the user's own adjustments. */
   calculatedForecast: Map<string, number>;
@@ -104,7 +107,7 @@ export function SummaryTable({
   const nowBg = (m: string): CSSProperties => (unit !== "month" && m === currentMonth ? { background: NOW_BG } : {});
   const noun = unit === "month" ? "month" : unit;
   const hasRows = rows.length > 0 || currentForecast.size > 0;
-  const [pieOpen, setPieOpen] = useState(false);
+  const [pieMonth, setPieMonth] = useState<string | null>(null); // the month whose pie is open
   // The pie chart: per category, what is real so far, and what is expected for the whole month (Fact + Plan: the
   // larger of real and forecast, which adds up to the Fact + Plan row; a category over its forecast counts once).
   const pieFact: PieAmount[] = [];
@@ -117,6 +120,8 @@ export function SummaryTable({
     piePlan.push({ label: name, cents: sign * Math.max(spentOf(real, kind), Math.abs(forecast)) });
   }
 
+  // Any other month: one set of amounts, exactly what its column shows (real; plus the forecast in a future month).
+  const monthAmounts = (m: string): PieAmount[] => names.map((name) => ({ label: name, cents: cell.get(`${name}|${m}`) ?? 0 }));
   // Adjusting the current month's forecast: click a "forecasted" cell, type what is still expected.
   const [editing, setEditing] = useState<{ category: string; text: string } | null>(null);
   const [editError, setEditError] = useState("");
@@ -216,7 +221,7 @@ export function SummaryTable({
                           data-pie-button
                           title={`Pie chart of ${title.toLowerCase()} by category this month`}
                           style={{ ...headerButtonStyle, padding: "0 7px", fontSize: 12, fontWeight: "normal" }}
-                          onClick={() => setPieOpen(true)}
+                          onClick={() => setPieMonth(m)}
                         >
                           Chart
                         </button>
@@ -225,6 +230,19 @@ export function SummaryTable({
                     </th>
                   ) : (
                     <th key={m} data-month={m} rowSpan={splitKey ? 2 : 1} title={rangeText(m, unit)} style={{ ...th("right", false, projectedMonths.has(m)), ...nowBg(m) }}>
+                      {unit === "month" && (
+                        <div style={{ marginBottom: 4 }}>
+                          <button
+                            type="button"
+                            data-pie-button
+                            title={`Pie chart of ${title.toLowerCase()} by category in ${monthLabel(m, unit)}`}
+                            style={{ ...headerButtonStyle, padding: "0 7px", fontSize: 12, fontWeight: "normal" }}
+                            onClick={() => setPieMonth(m)}
+                          >
+                            Chart
+                          </button>
+                        </div>
+                      )}
                       {monthLabel(m, unit)}
                     </th>
                   )
@@ -419,17 +437,18 @@ export function SummaryTable({
           adjusted one; clear it to go back to the calculated forecast).
         </p>
       )}
-      {splitKey && (
+      {unit === "month" && (
         <CategoryPieDialog
-          open={pieOpen}
-          onClose={() => setPieOpen(false)}
-          title={`${title} · ${monthLabel(splitKey, unit)}`}
+          open={pieMonth !== null}
+          onClose={() => setPieMonth(null)}
+          title={`${title} · ${pieMonth ? monthLabel(pieMonth, unit) : ""}`}
           kind={kind}
-          fact={pieFact}
-          plan={piePlan}
-          month={splitKey}
-          items={currentItems}
-          isAdjusted={isAdjusted}
+          fact={pieMonth === splitKey || pieMonth === null ? pieFact : monthAmounts(pieMonth)}
+          plan={pieMonth === splitKey ? piePlan : undefined}
+          note={pieMonth !== null && pieMonth !== splitKey && projectedMonths.has(pieMonth) ? `This month is in the future: a forecast from ${projectionSource}, plus any transactions you have already dated in it.` : undefined}
+          month={pieMonth ?? ""}
+          items={pieMonth === splitKey ? currentItems : forecastItems.filter((i) => pieMonth !== null && i.date.startsWith(pieMonth))}
+          isAdjusted={pieMonth === splitKey ? isAdjusted : () => false}
         />
       )}
     </section>
