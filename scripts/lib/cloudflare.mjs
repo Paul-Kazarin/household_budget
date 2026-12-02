@@ -10,6 +10,8 @@ export const INSTANCES_DIR = "instances";
 
 /** "Sofia K." -> "sofia-k" (used for the instance file name). */
 export const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+/** Pasted text can carry invisible terminal codes (bracketed paste) that Cloudflare rejects. Real tokens are [A-Za-z0-9_-]. */
+export const cleanToken = (s) => s.replace(/\x1b\[20[01]~/g, "").replace(/[^A-Za-z0-9_-]/g, "");
 export const validEmail = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 export const validSubdomain = (s) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(s);
 export const workerUrl = (subdomain) => `https://${WORKER_NAME}.${subdomain}.workers.dev`;

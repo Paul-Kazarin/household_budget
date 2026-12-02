@@ -9,6 +9,7 @@ import {
   DB_NAME,
   WORKER_NAME,
   ask,
+  cleanToken,
   cf,
   configPath,
   instanceExists,
@@ -51,8 +52,11 @@ say(`  ${tokenUrl()}\n`);
 say("They click Continue to summary, then Create Token, and copy the token shown. If the link does not fill in the");
 say("permissions, create a custom token with these (Account level, their account only):");
 say("  Workers Scripts: Edit, D1: Edit, Access: Apps and Policies: Edit, Account Settings: Read.\n");
-const token = await ask("Paste the token here (it will not be shown): ", { hidden: true });
+// Terminals can add invisible characters around pasted text (bracketed paste), which Cloudflare rejects as
+// "Invalid request headers". Real tokens only contain letters, digits, dashes and underscores.
+const token = cleanToken(await ask("Paste the token here (it will not be shown): ", { hidden: true }));
 if (!token) die("No token entered.");
+say(`Received a token of ${token.length} characters.`);
 
 step(2, "Checking the token");
 let accounts;

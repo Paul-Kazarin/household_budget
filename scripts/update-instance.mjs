@@ -3,7 +3,7 @@
 // It needs the person's Cloudflare API token again (same permissions as at setup). It applies new database
 // migrations, then publishes. Do it next to them, like the setup.
 import { readdirSync } from "node:fs";
-import { DB_NAME, INSTANCES_DIR, ask, cf, configPath, instanceExists, loadState, run } from "./lib/cloudflare.mjs";
+import { DB_NAME, INSTANCES_DIR, ask, cleanToken, cf, configPath, instanceExists, loadState, run } from "./lib/cloudflare.mjs";
 const die = (msg) => {
   console.error(`\n${msg}`);
   process.exit(1);
@@ -15,7 +15,7 @@ if (!slug) {
 }
 if (!instanceExists(slug)) die(`No copy called "${slug}" in ${INSTANCES_DIR}/. Run npm run setup first.`);
 const state = loadState(slug);
-const token = await ask(`Paste the Cloudflare API token of ${state.email ?? slug} (it will not be shown): `, { hidden: true });
+const token = cleanToken(await ask(`Paste the Cloudflare API token of ${state.email ?? slug} (it will not be shown): `, { hidden: true }));
 if (!token) die("No token entered.");
 const accounts = await cf(token, "GET", "/accounts").catch((e) => die(`The token was not accepted: ${e.message}`));
 if (!accounts.some((a) => a.id === state.accountId)) die("This token belongs to a different Cloudflare account than the one set up for this copy. Nothing was changed.");
