@@ -76,8 +76,10 @@ async function sha256Hex(input: string): Promise<string> {
 }
 
 /**
- * Parses a bank CSV. Supported layouts:
+ * Parses a bank CSV. Supported layouts (the header row decides, so extra columns and column order do not matter):
  * - Posted Date, Payee (or Description), Amount, optional Reference Number
+ * - Chase checking activity: Details, Posting Date, Description, Amount, Type, Balance, Check or Slip #
+ * - U.S. Bank: Date, Transaction, Name, Memo, Amount
  * - Posted Date, Description (or Payee), Debit, Credit (card exports; debit = expense)
  * Rows without a bank reference number get a generated key (posted date, card number,
  * description, amount, and a counter for identical rows) so re-importing a file is safe.
@@ -88,11 +90,13 @@ export async function parseBankCsv(text: string): Promise<{ rows: ParsedRow[]; e
 
   const header = table[0].map((h) => h.trim().toLowerCase());
   const col = (...names: string[]) => header.findIndex((h) => names.includes(h));
-  const iDate = col("posted date", "date");
+  const iDate = col("posted date", "posting date", "date");
   const iAmount = col("amount");
   const iDebit = col("debit");
   const iCredit = col("credit");
-  const iPayee = col("payee", "description");
+  // "Name" is how U.S. Bank calls it; it only counts when there is no Payee or Description column.
+  let iPayee = col("payee", "description");
+  if (iPayee < 0) iPayee = col("name");
   const iRef = col("reference number", "reference");
   const iCard = col("card no.", "card no", "card number");
   const hasAmounts = iAmount >= 0 || iDebit >= 0 || iCredit >= 0;
@@ -100,7 +104,7 @@ export async function parseBankCsv(text: string): Promise<{ rows: ParsedRow[]; e
     return {
       rows: [],
       errors: [
-        "Missing columns. Expected Posted Date, Payee or Description, and either Amount or Debit/Credit.",
+        "Missing columns. Expected a date (Posted Date, Posting Date or Date), a description (Payee, Description or Name), and either Amount or Debit/Credit.",
       ],
     };
   }
@@ -127,7 +131,10 @@ export async function parseBankCsv(text: string): Promise<{ rows: ParsedRow[]; e
       errors.push(`Line ${line}: invalid date or amount, row skipped.`);
       continue;
     }
-    const description = (r[iPayee] ?? "").trim();
+    const raw = (r[iPayee] ?? "").trim();
+    // Banks pad descriptions with runs of spaces to line up columns; show them with single spaces. The generated key
+    // below still uses the text as the bank wrote it, so rows imported before this change keep their keys.
+    const description = raw.replace(/\s+/g, " ");
 
     let reference = iRef >= 0 ? (r[iRef] ?? "").trim() || null : null;
     if (reference) {
@@ -138,7 +145,7 @@ export async function parseBankCsv(text: string): Promise<{ rows: ParsedRow[]; e
       seenRefs.add(reference);
     } else {
       const card = iCard >= 0 ? (r[iCard] ?? "").trim() : "";
-      const base = [date, card, description.toUpperCase(), amount].join("|");
+      const base = [date, card, raw.toUpperCase(), amount].join("|");
       const n = (occurrences.get(base) ?? 0) + 1;
       occurrences.set(base, n);
       reference = `gen:${await sha256Hex(`${base}|${n}`)}`;

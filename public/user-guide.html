@@ -228,8 +228,10 @@
           <li>Click <strong>Import</strong>.</li>
         </ol>
         <p>
-          Two file layouts are understood: one with <code>Posted Date</code>, <code>Payee</code> (or <code>Description</code>) and
-          <code>Amount</code>, and one with <code>Debit</code> and <code>Credit</code> columns (card exports).
+          The app reads the column names in the first row, so these layouts work: <code>Posted Date</code> (or <code>Posting Date</code> or <code>Date</code>),
+          <code>Payee</code> (or <code>Description</code> or <code>Name</code>) and <code>Amount</code>; or <code>Debit</code> and <code>Credit</code> columns
+          (card exports). That covers the Chase checking activity download (<code>Details, Posting Date, Description, Amount, Type, Balance, Check or Slip #</code>)
+          and the U.S. Bank download (<code>Date, Transaction, Name, Memo, Amount</code>). Extra columns are ignored. Long runs of spaces in descriptions are shown as single spaces.
         </p>
         <ul>
           <li><strong>Importing the same file twice is safe.</strong> Rows that are already in the app are skipped.</li>
