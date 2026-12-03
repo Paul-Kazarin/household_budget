@@ -27,10 +27,10 @@ export const TOKEN_PERMISSIONS = [
 const tokenLink = (permissions, name) =>
   "https://dash.cloudflare.com/profile/api-tokens?" +
   new URLSearchParams({ permissionGroupKeys: JSON.stringify(permissions), accountId: "*", zoneId: "all", name }).toString();
-export const tokenUrl = () => tokenLink(TOKEN_PERMISSIONS, "Household Budget setup");
+export const tokenUrl = () => tokenLink(TOKEN_PERMISSIONS, "Financial Dashboard setup");
 /** The second, narrow token the app keeps (as a Worker secret) to install updates: it can only edit Workers. */
 export const UPDATE_TOKEN_PERMISSIONS = [{ key: "workers_scripts", type: "edit" }];
-export const updateTokenUrl = () => tokenLink(UPDATE_TOKEN_PERMISSIONS, "Household Budget updates");
+export const updateTokenUrl = () => tokenLink(UPDATE_TOKEN_PERMISSIONS, "Financial Dashboard updates");
 
 /** Contents of instances/<slug>.jsonc. Paths are relative to that file. Secrets never go in it. */
 export function buildConfig({ accountId, databaseId, teamDomain, aud, adminEmail, suspiciousEmail }) {
@@ -226,9 +226,9 @@ export async function offerEmail({ slug, token, accountId, state, say = console.
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: "Household Budget <onboarding@resend.dev>",
+        from: "Financial Dashboard <onboarding@resend.dev>",
         to: [to],
-        subject: "Household Budget: email alerts are on",
+        subject: "Financial Dashboard: email alerts are on",
         text: "This is a test. When an import contains suspicious transactions, you will get an email like this one.",
       }),
     });

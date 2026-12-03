@@ -499,7 +499,7 @@ export function App() {
       <div style={{ ...panelStyle, borderRight: "1px solid var(--border)" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         {/* The auto right margin pushes the four buttons to the right end of the left side. */}
-        <h1 style={{ margin: "0 auto 0 0", fontSize: 26 }}>Household Budget</h1>
+        <h1 style={{ margin: "0 auto 0 0", fontSize: 26 }}>Financial Dashboard</h1>
         <button onClick={() => setCategoriesOpen(true)} style={headerButtonStyle}>
           Categories
         </button>

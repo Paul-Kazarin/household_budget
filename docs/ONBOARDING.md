@@ -57,9 +57,9 @@ where it stopped.
 
 ### 4. Hand over
 - Tell them: the app is theirs, in their own Cloudflare account. You cannot see their data. Only people they
-  add can log in. Adding someone: Zero Trust > Access > Applications > Household Budget > Policies.
+  add can log in. Adding someone: Zero Trust > Access > Applications > Financial Dashboard > Policies (copies set up before the rename call it "Household Budget").
 - Ask them to **delete the setup token** in their Cloudflare dashboard (My Profile > API Tokens > the token named
-  "Household Budget setup"). Keep the "Household Budget updates" token: the app uses it.
+  "Financial Dashboard setup"; "Household Budget setup" on older copies). Keep the updates token: the app uses it.
 - Show them the user guide (the "User guide" link in the app).
 - Tell them how updates work: you will tell them when a new version exists. They open the app, click
   Check for updates, then Update, and wait about a minute.

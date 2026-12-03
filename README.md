@@ -1,4 +1,7 @@
-# Household Budget
+# Financial Dashboard
+
+*Formerly called Household Budget. The old name still appears in a few technical places that were left alone on purpose so nothing breaks: the Worker name and address (`household-budget`, `https://household-budget.<name>.workers.dev`), the GitHub repository `household_budget`, the `personal-budget` Worker of the maintainer's own copy, and the Cloudflare Access application and API tokens of copies set up before the rename.*
+
 
 React (Vite) frontend and Hono API on a single Cloudflare Worker, with D1 (SQLite) storage.
 
@@ -137,7 +140,7 @@ It asks for their token again (same permissions), checks it belongs to the accou
 
 **Emails about suspicious transactions (optional).** `npm run setup` asks for an email address and a Resend API key. The person needs a free Resend account (https://resend.com) with an API key (Sending access). Resend's free sender can only deliver to the email the Resend account was created with, so that is the address to give. The script sends a test email first; only if Resend accepts it, the key is stored as the Worker secret `RESEND_API_KEY` in the person's own Cloudflare account (never on your computer) and the address is saved as `SUSPICIOUS_EMAIL_TO`. If Resend refuses, emails stay off and setup carries on. To add or change it later: `npm run update-instance -- <name> --email`. In-app updates keep both settings. Alerts go only to the person who imported, and with the free sender only the address above can receive them.
 
-**More people.** To let another person into the same copy, they add that email to the Access policy in Zero Trust > Access > Applications > Household Budget. Each person sees only their own data.
+**More people.** To let another person into the same copy, they add that email to the Access policy in Zero Trust > Access > Applications > Financial Dashboard. Each person sees only their own data.
 
 ## Colour themes
 

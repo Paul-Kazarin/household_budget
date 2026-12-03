@@ -33,7 +33,7 @@ const die = (msg) => {
   process.exit(1);
 };
 
-say("Household Budget: set up a copy in another person's Cloudflare account\n");
+say("Financial Dashboard: set up a copy in another person's Cloudflare account\n");
 say("Before you start, the person needs:");
 say("  - a Cloudflare account (free, https://dash.cloudflare.com/sign-up) they can log in to right now;");
 say("  - Zero Trust switched on in it (free plan; https://one.dash.cloudflare.com/ asks for a team name,");
@@ -152,7 +152,7 @@ let app = (await cf(token, "GET", `/accounts/${accountId}/access/apps`)).find((a
 if (app) say("The login protection already exists.");
 else {
   app = await cf(token, "POST", `/accounts/${accountId}/access/apps`, {
-    name: "Household Budget",
+    name: "Financial Dashboard",
     domain,
     type: "self_hosted",
     session_duration: "24h",
