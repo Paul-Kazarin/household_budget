@@ -89,12 +89,20 @@ try {
 }
 if (!subdomain) {
   say("They have no workers.dev name yet. It becomes part of the address, like https://household-budget.NAME.workers.dev");
-  const wanted = (await ask("A name for them (letters, digits and dashes, e.g. their first name): ")).toLowerCase();
-  if (!validSubdomain(wanted)) die("Use only letters, digits and dashes.");
-  try {
-    subdomain = (await cf(token, "PUT", `/accounts/${accountId}/workers/subdomain`, { subdomain: wanted })).subdomain;
-  } catch (e) {
-    die(`Could not create the name: ${e.message}\nIt may be taken. Run again and choose another.`);
+  // Names are shared by every Cloudflare user, so a short first name is often taken: ask again instead of stopping.
+  for (let attempt = 1; !subdomain; attempt++) {
+    const wanted = (await ask("A name for them (letters, digits and dashes, e.g. first name and last initial): ")).toLowerCase();
+    if (!validSubdomain(wanted)) {
+      say("Use only letters, digits and dashes.");
+    } else {
+      try {
+        subdomain = (await cf(token, "PUT", `/accounts/${accountId}/workers/subdomain`, { subdomain: wanted })).subdomain;
+      } catch (e) {
+        say(`"${wanted}" did not work: ${e.message}`);
+        say("It is probably taken by someone else. Try another, for example with a number or a last name added.");
+      }
+    }
+    if (!subdomain && attempt >= 5) die("Giving up after 5 tries. Run npm run setup again when you have a name in mind.");
   }
 }
 const url = workerUrl(subdomain);
