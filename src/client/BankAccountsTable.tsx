@@ -7,6 +7,8 @@ export type AccountBalance = {
   type: string | null;
   initial_balance_cents: number;
   balance_cents: number;
+  /** Day of the month the statement closes (1 to 31), null when not set. */
+  statement_day: number | null;
 };
 export const LAST_TRANSACTIONS = 10;
 /**
@@ -17,6 +19,8 @@ export const SAVINGS_TYPES = ["cryptocurrency", "retirement", "saving", "stock"]
 export const isSavingsAccount = (b: { type: string | null }) => SAVINGS_TYPES.includes((b.type ?? "").trim().toLowerCase());
 /** Accounts with a balance of exactly 0.00 are not listed. */
 export const hasBalance = (b: { balance_cents: number }) => b.balance_cents !== 0;
+// The third column is narrow: its header wraps onto three lines so the table still fits in the half-width card.
+const STATEMENT_CELL = { minWidth: 0, padding: "4px 6px" } as const;
 function BalancesCard({
   title,
   empty,
@@ -52,7 +56,8 @@ function BalancesCard({
           <thead>
             <tr>
               <th style={th("left")}>Bank account</th>
-              <th style={{ ...th("right"), whiteSpace: "normal" }}>Current balance</th>
+              <th style={{ ...th("right"), minWidth: 0, whiteSpace: "normal" }}>Current balance</th>
+              <th style={{ ...th("right"), ...STATEMENT_CELL, fontSize: 12, whiteSpace: "normal" }}>Statement's Day of Month</th>
             </tr>
           </thead>
           <tbody>
@@ -71,6 +76,7 @@ function BalancesCard({
                     {fmt(b.balance_cents)}
                   </button>
                 </td>
+                <td style={{ ...td("right"), ...STATEMENT_CELL }}>{b.statement_day ?? ""}</td>
               </tr>
             ))}
           </tbody>
@@ -78,6 +84,7 @@ function BalancesCard({
             <tr>
               <td style={{ ...td("left"), fontWeight: "bold", borderTop: "2px solid var(--text2)" }}>Total</td>
               <td style={cell(total, true)}>{fmt(total)}</td>
+              <td style={{ ...td("right"), ...STATEMENT_CELL, borderTop: "2px solid var(--text2)" }} />
             </tr>
           </tfoot>
         </table>

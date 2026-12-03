@@ -14,6 +14,7 @@ type Row = {
   initial_balance_cents?: number;
   type_id?: number | null;
   type?: string | null;
+  statement_day?: number | null;
 };
 
 // "12.50" -> 1250. Blank counts as 0. Null when it is not a usable number.
@@ -24,6 +25,13 @@ function toCents(text: string): number | null {
   return Math.round(n * 100);
 }
 
+// "15" -> 15, "" -> null (not set). `undefined` when it is not a whole number from 1 to 31.
+function toStatementDay(text: string): number | null | undefined {
+  if (text.trim() === "") return null;
+  const n = Number(text);
+  return Number.isInteger(n) && n >= 1 && n <= 31 ? n : undefined;
+}
+const STATEMENT_LABEL = "Statement's Day of Month";
 /** What differs between the lists this dialog can edit (categories, bank accounts). */
 export type ListConfig = {
   title: string;
@@ -34,6 +42,8 @@ export type ListConfig = {
   blockDeleteWhenUsed: boolean;
   /** Shows and edits an "Initial balance" for each row (bank accounts). */
   balanceField: boolean;
+  /** Shows and edits the "Statement's Day of Month" of each row (bank accounts). */
+  statementField?: boolean;
   /** Shows and edits the "Type" of each row (bank accounts), chosen from the user's own account types. */
   typeField: boolean;
   /** Clicking a row opens its subcategories (categories); renaming then has its own button. */
@@ -60,10 +70,11 @@ export const BANK_ACCOUNTS: ListConfig = {
   title: "Bank accounts",
   endpoint: "/api/accounts",
   singular: "bank account",
-  hint: "Click an account to change its name, type or initial balance. Enter saves, Esc cancels. An account that transactions, monthly payments or income use cannot be deleted. Use Account types to add, rename or delete the types.",
+  hint: "Click an account to change its name, type, initial balance or statement day. Enter saves, Esc cancels. An account that transactions, monthly payments or income use cannot be deleted. Use Account types to add, rename or delete the types.",
   blockDeleteWhenUsed: true,
   balanceField: true,
   typeField: true,
+  statementField: true,
   deleteWarning: () => "",
 };
 
@@ -82,7 +93,7 @@ export function EditListDialog({
   onChanged: () => void;
 }) {
   return (
-    <Dialog open={open} onClose={onClose} title={config.title} width={config.balanceField ? 880 : 560}>
+    <Dialog open={open} onClose={onClose} title={config.title} width={config.balanceField ? 980 : 560}>
       <ListEditor config={config} onClose={onClose} onChanged={onChanged} />
     </Dialog>
   );
@@ -103,6 +114,8 @@ function ListEditor({
   const [error, setError] = useState("");
   const [newName, setNewName] = useState("");
   const [newBalance, setNewBalance] = useState("");
+  const [newStatement, setNewStatement] = useState("");
+  const [draftStatement, setDraftStatement] = useState("");
   const [types, setTypes] = useState<AccountType[]>([]);
   const [newType, setNewType] = useState<number | null>(null);
   const [draftType, setDraftType] = useState<number | null>(null);
@@ -151,12 +164,19 @@ function ListEditor({
     if (!name) return setError(`Enter a ${singular} name.`);
     const balance = config.balanceField ? toCents(newBalance) : 0;
     if (balance === null) return setError("Enter a valid initial balance.");
+    const statement = config.statementField ? toStatementDay(newStatement) : null;
+    if (statement === undefined) return setError(`${STATEMENT_LABEL} must be a whole number from 1 to 31, or empty.`);
     const res = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(
         config.balanceField
-          ? { name, initial_balance_cents: balance, ...(config.typeField && newType !== null ? { type_id: newType } : {}) }
+          ? {
+              name,
+              initial_balance_cents: balance,
+              ...(config.typeField && newType !== null ? { type_id: newType } : {}),
+              ...(statement !== null ? { statement_day: statement } : {}),
+            }
           : { name }
       ),
     });
@@ -164,6 +184,7 @@ function ListEditor({
     setError("");
     setNewName("");
     setNewBalance("");
+    setNewStatement("");
     await load();
     onChanged();
   };
@@ -173,6 +194,7 @@ function ListEditor({
     setDraft(r.name);
     setDraftBalance(fmt(r.initial_balance_cents ?? 0));
     setDraftType(r.type_id ?? null);
+    setDraftStatement(r.statement_day == null ? "" : String(r.statement_day));
     setError("");
   };
 
@@ -187,7 +209,7 @@ function ListEditor({
     const name = draft.trim();
     if (!name) return setError(`Enter a ${singular} name.`);
     // Send only what changed.
-    const changes: { name?: string; initial_balance_cents?: number; type_id?: number | null } = {};
+    const changes: { name?: string; initial_balance_cents?: number; type_id?: number | null; statement_day?: number | null } = {};
     if (name !== row.name) changes.name = name;
     if (config.balanceField) {
       const balance = toCents(draftBalance);
@@ -195,6 +217,11 @@ function ListEditor({
       if (balance !== (row.initial_balance_cents ?? 0)) changes.initial_balance_cents = balance;
     }
     if (config.typeField && draftType !== (row.type_id ?? null)) changes.type_id = draftType;
+    if (config.statementField) {
+      const statement = toStatementDay(draftStatement);
+      if (statement === undefined) return setError(`${STATEMENT_LABEL} must be a whole number from 1 to 31, or empty.`);
+      if (statement !== (row.statement_day ?? null)) changes.statement_day = statement;
+    }
     if (Object.keys(changes).length === 0) return cancelEdit();
     const res = await fetch(`${endpoint}/${row.id}`, {
       method: "PATCH",
@@ -268,6 +295,19 @@ function ListEditor({
             style={{ width: 130 }}
           />
         )}
+        {config.statementField && (
+          <input
+            aria-label={STATEMENT_LABEL}
+            placeholder={STATEMENT_LABEL}
+            type="number"
+            min={1}
+            max={31}
+            step={1}
+            value={newStatement}
+            onChange={(e) => setNewStatement(e.target.value)}
+            style={{ width: 175 }}
+          />
+        )}
         <button>Add</button>
       </form>
       {error && <p style={{ color: "var(--err)", margin: "0 0 8px" }}>{error}</p>}
@@ -283,6 +323,7 @@ function ListEditor({
                 <th>Name</th>
                 {config.typeField && <th>Type</th>}
                 {config.balanceField && <th style={{ textAlign: "right" }}>Initial balance</th>}
+                {config.statementField && <th style={{ textAlign: "right" }}>{STATEMENT_LABEL}</th>}
                 {config.subcategories && <th style={{ textAlign: "right" }}>Subcategories</th>}
                 <th style={{ textAlign: "right" }}>Used by</th>
                 <th />
@@ -328,6 +369,20 @@ function ListEditor({
                         />
                       </td>
                     )}
+                    {config.statementField && (
+                      <td style={{ textAlign: "right" }}>
+                        <input
+                          aria-label={STATEMENT_LABEL}
+                          type="number"
+                          min={1}
+                          max={31}
+                          step={1}
+                          value={draftStatement}
+                          style={{ width: 70, textAlign: "right" }}
+                          onChange={(e) => setDraftStatement(e.target.value)}
+                        />
+                      </td>
+                    )}
                     {config.subcategories && <td style={{ textAlign: "right" }}>{r.subcategories ?? 0}</td>}
                     <td style={{ textAlign: "right" }}>{r.uses}</td>
                     <td style={{ textAlign: "right", whiteSpace: "nowrap", position: "sticky", right: 0, background: "var(--edit)", boxShadow: "-8px 0 8px -8px rgba(0,0,0,0.35)" }}>
@@ -361,6 +416,7 @@ function ListEditor({
                         {fmt(r.initial_balance_cents ?? 0)}
                       </td>
                     )}
+                    {config.statementField && <td style={{ textAlign: "right" }}>{r.statement_day ?? ""}</td>}
                     {config.subcategories && <td style={{ textAlign: "right", color: "var(--muted)" }}>{r.subcategories ?? 0}</td>}
                     <td style={{ textAlign: "right", color: "var(--muted)" }}>{r.uses}</td>
                     <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>

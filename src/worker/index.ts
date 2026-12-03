@@ -343,7 +343,7 @@ const accountTypeExists = async (db: D1Database, userId: number, id: number) =>
 app.get("/api/accounts", async (c) => {
   // `uses` counts everything that points at the account, so the UI can show why it cannot be deleted.
   const { results } = await c.env.DB.prepare(
-    `SELECT a.id, a.name, a.type_id, ty.name AS type, a.initial_balance_cents,
+    `SELECT a.id, a.name, a.type_id, ty.name AS type, a.initial_balance_cents, a.statement_day,
             (SELECT COUNT(*) FROM transactions t WHERE t.account_id = a.id)
           + (SELECT COUNT(*) FROM monthly_payments p WHERE p.account_id = a.id)
           + (SELECT COUNT(*) FROM income_sources s WHERE s.account_id = a.id) AS uses
@@ -354,6 +354,8 @@ app.get("/api/accounts", async (c) => {
     .all();
   return c.json(results);
 });
+// Day of the month the statement closes: a whole number from 1 to 31.
+const isStatementDay = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 31;
 // Opening balance in cents. Optional; may be negative.
 const isCents = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v);
 app.post("/api/accounts", async (c) => {
@@ -362,6 +364,9 @@ app.post("/api/accounts", async (c) => {
   if (!name || name.length > 100) return c.json({ error: "Invalid name" }, 400);
   if (body.initial_balance_cents != null && !isCents(body.initial_balance_cents)) {
     return c.json({ error: "Invalid initial balance" }, 400);
+  }
+  if (body.statement_day != null && !isStatementDay(body.statement_day)) {
+    return c.json({ error: "Invalid statement day (1 to 31)" }, 400);
   }
   let typeId: number | null;
   if (body.type_id != null) {
@@ -380,17 +385,17 @@ app.post("/api/accounts", async (c) => {
   }
   try {
     const row = await c.env.DB.prepare(
-      `INSERT INTO bank_accounts (user_id, name, initial_balance_cents, type_id) VALUES (?, ?, ?, ?)
-       RETURNING id, name, type_id, initial_balance_cents`
+      `INSERT INTO bank_accounts (user_id, name, initial_balance_cents, type_id, statement_day) VALUES (?, ?, ?, ?, ?)
+       RETURNING id, name, type_id, initial_balance_cents, statement_day`
     )
-      .bind(c.get("userId"), name, body.initial_balance_cents ?? 0, typeId)
+      .bind(c.get("userId"), name, body.initial_balance_cents ?? 0, typeId, body.statement_day ?? null)
       .first();
     return c.json(row, 201);
   } catch {
     return c.json({ error: "Bank account already exists" }, 409);
   }
 });
-// Send the fields to change: `name`, `initial_balance_cents` and/or `type_id`.
+// Send the fields to change: `name`, `initial_balance_cents`, `type_id` and/or `statement_day` (null clears it).
 app.patch("/api/accounts/:id", async (c) => {
   const body = await c.req.json().catch(() => null);
   if (!body || typeof body !== "object") return c.json({ error: "Invalid account" }, 400);
@@ -416,6 +421,13 @@ app.patch("/api/accounts/:id", async (c) => {
     }
     sets.push("type_id = ?");
     vals.push(body.type_id);
+  }
+  if ("statement_day" in body) {
+    if (body.statement_day !== null && !isStatementDay(body.statement_day)) {
+      return c.json({ error: "Invalid statement day (1 to 31)" }, 400);
+    }
+    sets.push("statement_day = ?");
+    vals.push(body.statement_day);
   }
   if (sets.length === 0) return c.json({ error: "Nothing to change" }, 400);
   try {
@@ -455,7 +467,7 @@ app.get("/api/balances", async (c) => {
     return c.json({ error: "Invalid date" }, 400);
   }
   const { results } = await c.env.DB.prepare(
-    `SELECT a.id, a.name, ty.name AS type, a.initial_balance_cents,
+    `SELECT a.id, a.name, ty.name AS type, a.initial_balance_cents, a.statement_day,
             COALESCE(SUM(t.amount_cents), 0) AS transactions_cents,
             a.initial_balance_cents + COALESCE(SUM(t.amount_cents), 0) AS balance_cents
      FROM bank_accounts a
@@ -465,7 +477,7 @@ app.get("/api/balances", async (c) => {
         AND (?1 IS NULL OR t.date >= ?1)
         AND (?2 IS NULL OR t.date <= ?2)
      WHERE a.user_id = ?3
-     GROUP BY a.id, a.name, ty.name, a.initial_balance_cents
+     GROUP BY a.id, a.name, ty.name, a.initial_balance_cents, a.statement_day
      ORDER BY a.name`
   )
     .bind(from, to, c.get("userId"))

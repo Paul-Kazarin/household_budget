@@ -120,18 +120,18 @@ Account type object: `{ "id": number, "name": string }`. `GET` also returns `use
 
 ## Bank accounts
 
-Bank account object: `{ "id": number, "name": string, "type_id": number | null, "type": string | null, "initial_balance_cents": number }`. `type` is the name of the account type (see Account types). `GET` also returns `uses`. `POST` returns `type_id` only. `initial_balance_cents` is the opening balance in cents (may be negative, default 0).
+Bank account object: `{ "id": number, "name": string, "type_id": number | null, "type": string | null, "initial_balance_cents": number, "statement_day": number | null }`. `statement_day` is the day of the month the bank's statement closes, a whole number from 1 to 31, or `null` when not set. `type` is the name of the account type (see Account types). `GET` also returns `uses`. `POST` returns `type_id` only. `initial_balance_cents` is the opening balance in cents (may be negative, default 0).
 
 ### `GET /api/accounts`
 Returns all bank accounts sorted by name. `uses` is how many transactions, monthly payments and income sources point at the account.
 
 ### `POST /api/accounts`
-Request: `{ "name": "Chase", "type_id": 1, "initial_balance_cents": 150025 }`. `name` is 1 to 100 characters and unique. `type_id` is optional and must be one of your account types (default: `Debit`, or your first type if you deleted it); an unknown id returns `400` `{ "error": "Unknown account type" }`. `initial_balance_cents` is optional (default 0) and must be an integer.
+Request: `{ "name": "Chase", "type_id": 1, "initial_balance_cents": 150025, "statement_day": 15 }`. `statement_day` is optional (`400` `{ "error": "Invalid statement day (1 to 31)" }` when it is not a whole number from 1 to 31). `name` is 1 to 100 characters and unique. `type_id` is optional and must be one of your account types (default: `Debit`, or your first type if you deleted it); an unknown id returns `400` `{ "error": "Unknown account type" }`. `initial_balance_cents` is optional (default 0) and must be an integer.
 
 Responses: `201` with the created account, `400` for an invalid name, initial balance or type, `409` `{ "error": "Bank account already exists" }`.
 
 ### `PATCH /api/accounts/:id`
-Changes a bank account. Send the fields to change, `name`, `type_id` (an account type id, or `null` for none) and/or `initial_balance_cents`, with the same rules as `POST`. Everything that uses the account follows a new name.
+Changes a bank account. Send the fields to change, `name`, `type_id` (an account type id, or `null` for none) and/or `initial_balance_cents` and/or `statement_day` (`null` clears it), with the same rules as `POST`. Everything that uses the account follows a new name.
 
 Request examples: `{ "name": "Chase Checking" }`, `{ "initial_balance_cents": 250000 }`.
 
@@ -160,6 +160,7 @@ Response `200`:
     "name": "Bank of America",
     "type": "Checking",
     "initial_balance_cents": 100000,
+    "statement_day": 15,
     "transactions_cents": -10000,
     "balance_cents": 90000
   }
