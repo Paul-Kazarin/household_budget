@@ -17,6 +17,16 @@ export const LAST_TRANSACTIONS = 10;
  */
 export const SAVINGS_TYPES = ["cryptocurrency", "retirement", "saving", "stock"];
 export const isSavingsAccount = (b: { type: string | null }) => SAVINGS_TYPES.includes((b.type ?? "").trim().toLowerCase());
+/**
+ * The order of the accounts in the Cash accounts and Savings tables: by Statement's Day of Month, earliest first;
+ * accounts without one last. Accounts with the same day (or none) are in name order.
+ */
+export function sortByStatementDay<T extends { name: string; statement_day: number | null }>(accounts: T[]): T[] {
+  return [...accounts].sort(
+    (a, b) =>
+      (a.statement_day ?? Infinity) - (b.statement_day ?? Infinity) || a.name.localeCompare(b.name) || 0
+  );
+}
 /** Accounts with a balance of exactly 0.00 are not listed. */
 export const hasBalance = (b: { balance_cents: number }) => b.balance_cents !== 0;
 // The third column is narrow: its header wraps onto three lines so the table still fits in the half-width card.
@@ -37,7 +47,7 @@ function BalancesCard({
   accounts: AccountBalance[];
   onSelect: (account: AccountBalance) => void;
 }) {
-  const balances = accounts.filter(hasBalance);
+  const balances = sortByStatementDay(accounts.filter(hasBalance));
   // The zero-balance accounts add nothing, so the total is the same with or without them.
   const total = balances.reduce((sum, b) => sum + b.balance_cents, 0);
   const cell = (cents: number, bold = false) => ({
