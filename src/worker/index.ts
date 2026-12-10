@@ -1217,10 +1217,11 @@ const INCOME_FIELDS: Record<string, (v: unknown) => IncomeValue | undefined> = {
   amount_cents: (v) => (Number.isInteger(v) && (v as number) > 0 ? (v as number) : undefined),
   category_id: (v) => (v === null || Number.isInteger(v) ? (v as number | null) : undefined),
   start_date: (v) => (v === null || isDate(v) ? (v as string | null) : undefined),
+  end_date: (v) => (v === null || isDate(v) ? (v as string | null) : undefined),
   account_id: (v) => (v === null || Number.isInteger(v) ? (v as number | null) : undefined),
   subcategory_id: (v) => (v === null || Number.isInteger(v) ? (v as number | null) : undefined),
 };
-const OPTIONAL_INCOME_FIELDS = new Set(["category_id", "subcategory_id", "start_date", "account_id"]);
+const OPTIONAL_INCOME_FIELDS = new Set(["category_id", "subcategory_id", "start_date", "end_date", "account_id"]);
 
 // Returns the validated fields, or null if invalid. With requireAll=false only the sent fields are checked.
 function parseIncome(b: any, requireAll: boolean): Record<string, IncomeValue> | null {
@@ -1240,7 +1241,7 @@ function parseIncome(b: any, requireAll: boolean): Record<string, IncomeValue> |
 
 app.get("/api/income-sources", async (c) => {
   const { results } = await c.env.DB.prepare(
-    `SELECT s.id, s.who, s.where_from, s.frequency, s.amount_cents, s.start_date, s.category_id,
+    `SELECT s.id, s.who, s.where_from, s.frequency, s.amount_cents, s.start_date, s.end_date, s.category_id,
             c.name AS category, s.subcategory_id, sc.name AS subcategory, s.account_id, a.name AS account
      FROM income_sources s
        LEFT JOIN categories c ON c.id = s.category_id
@@ -1267,12 +1268,15 @@ app.post("/api/income-sources", async (c) => {
   }
   const subcategoryId = await newSubcategory(c.env.DB, c.get("userId"), f.subcategory_id, categoryId);
   if (subcategoryId === undefined) return c.json({ error: "Unknown subcategory" }, 400);
+  if (f.end_date != null && f.start_date != null && (f.end_date as string) < (f.start_date as string)) {
+    return c.json({ error: "The end date is before the start date" }, 400);
+  }
   const row = await c.env.DB.prepare(
-    `INSERT INTO income_sources (user_id, who, where_from, frequency, amount_cents, category_id, subcategory_id, start_date, account_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-     RETURNING id, who, where_from, frequency, amount_cents, category_id, subcategory_id, start_date, account_id`
+    `INSERT INTO income_sources (user_id, who, where_from, frequency, amount_cents, category_id, subcategory_id, start_date, end_date, account_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     RETURNING id, who, where_from, frequency, amount_cents, category_id, subcategory_id, start_date, end_date, account_id`
   )
-    .bind(c.get("userId"), f.who, f.where_from, f.frequency, f.amount_cents, categoryId, subcategoryId, f.start_date ?? null, accountId)
+    .bind(c.get("userId"), f.who, f.where_from, f.frequency, f.amount_cents, categoryId, subcategoryId, f.start_date ?? null, f.end_date ?? null, accountId)
     .first();
   return c.json(row, 201);
 });
@@ -1292,6 +1296,16 @@ app.patch("/api/income-sources/:id", async (c) => {
   }
   if (f.account_id != null && !(await accountExists(c.env.DB, f.account_id as number, c.get("userId")))) {
     return c.json({ error: "Unknown account" }, 400);
+  }
+  // The two dates are only compared when one of them is being changed (as for recurring payments).
+  if ("start_date" in f || "end_date" in f) {
+    const existing = await c.env.DB.prepare("SELECT start_date, end_date FROM income_sources WHERE id = ? AND user_id = ?")
+      .bind(Number(c.req.param("id")), c.get("userId"))
+      .first<{ start_date: string | null; end_date: string | null }>();
+    if (!existing) return c.json({ error: "Not found" }, 404);
+    const start = "start_date" in f ? (f.start_date as string | null) : existing.start_date;
+    const end = "end_date" in f ? (f.end_date as string | null) : existing.end_date;
+    if (start && end && end < start) return c.json({ error: "The end date is before the start date" }, 400);
   }
   const keys = Object.keys(f); // fixed whitelist from INCOME_FIELDS, safe to interpolate
   const res = await c.env.DB.prepare(

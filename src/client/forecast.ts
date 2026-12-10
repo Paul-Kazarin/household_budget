@@ -37,6 +37,7 @@ type SourceLike = {
   frequency: string;
   amount_cents: number;
   start_date: string | null; // first payday; every later payday follows from it
+  end_date?: string | null; // last possible payday: nothing is forecast after this date
   category: string | null;
   subcategory?: string | null;
   account: string | null; // bank account that receives the money
@@ -123,8 +124,12 @@ export function paydays(
   return out;
 }
 
-/** The dates a payment falls on between rangeStart and rangeEnd (inclusive): its schedule, up to its end date. */
-export function paymentDates(p: PaymentLike, rangeStart: string, rangeEnd: string): string[] {
+/** The dates a payment (or income source) falls on between rangeStart and rangeEnd (inclusive): its schedule, up to its end date. */
+export function paymentDates(
+  p: { frequency: string; start_date: string | null; end_date?: string | null },
+  rangeStart: string,
+  rangeEnd: string
+): string[] {
   const last = p.end_date && p.end_date < rangeEnd ? p.end_date : rangeEnd;
   return last < rangeStart ? [] : paydays(p, rangeStart, last);
 }
@@ -172,7 +177,7 @@ export function currentMonthForecast(args: {
     for (const date of paymentDates(p, first, last)) items.push(expenseItem(p, date));
   }
   for (const s of args.sources) {
-    for (const date of paydays(s, first, last)) items.push(incomeItem(s, date));
+    for (const date of paymentDates(s, first, last)) items.push(incomeItem(s, date));
   }
   return items.sort((a, b) => a.date.localeCompare(b.date) || a.description.localeCompare(b.description));
 }
@@ -306,7 +311,7 @@ export function generateForecast(args: {
       unscheduledSources++;
       continue;
     }
-    for (const date of paydays(s, rangeStart, rangeEnd)) items.push(incomeItem(s, date));
+    for (const date of paymentDates(s, rangeStart, rangeEnd)) items.push(incomeItem(s, date));
   }
 
   items.sort((a, b) => a.date.localeCompare(b.date) || a.description.localeCompare(b.description));

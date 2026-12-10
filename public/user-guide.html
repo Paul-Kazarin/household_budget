@@ -410,15 +410,16 @@
           <tr><td>Category, Subcategory</td><td>Where it appears in the Income table.</td></tr>
           <tr><td>Bank account</td><td>The account that receives it.</td></tr>
           <tr><td>Frequency</td><td>Weekly, every 2 weeks, twice a month, monthly, quarterly, twice a year, yearly, every 2 years or every 3 years.</td></tr>
-          <tr><td>Starting date</td><td>The first payday. Every later payday follows from it. Income without a starting date cannot be forecast.</td></tr>
-          <tr><td>Next payment date</td><td>Calculated: the first payday dated today or later (a payday today counts), or your starting date if it has not arrived yet. Blank when there is no starting date.</td></tr>
+          <tr><td>Start Date</td><td>The first payday. Every later payday follows from it. Income without a start date cannot be forecast.</td></tr>
+          <tr><td>End Date</td><td>Optional. The last day a payday can fall on. Nothing is expected after it, and the row shows no next payment date once it has passed. Leave it empty for income that goes on.</td></tr>
+          <tr><td>Next payment date</td><td>Calculated: the first payday dated today or later (a payday today counts), or your start date if it has not arrived yet. Blank when there is no starting date.</td></tr>
           <tr><td>Amount, Per month</td><td>The amount per payday, and its monthly equivalent (a weekly amount × 52 ÷ 12, a yearly one ÷ 12, an every-3-years one ÷ 36, and so on).</td></tr>
         </table>
         <p>
           Add, edit and delete work as in Spending - Recurring Payments. Rows are listed with the soonest next payment date first and coloured the same way: pink while a payday this month is today or still to come, green once they have all passed, no colour when none is due this month. <strong>Estimated monthly total</strong> adds up the “Per month” column.
         </p>
         <div class="tip">
-          Income is never expected before its starting date: a source that starts next month adds nothing to this month's forecast, cash or charts.
+          Income is never expected before its start date or after its end date: a source that starts next month adds nothing to this month's forecast, cash or charts.
         </div>
 
         <h2 id="cashflow">12. Cashflow and Account flow</h2>

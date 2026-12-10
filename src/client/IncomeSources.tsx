@@ -25,6 +25,7 @@ export type Source = {
   subcategory_id: number | null;
   subcategory: string | null;
   start_date: string | null;
+  end_date: string | null;
   account_id: number | null;
   account: string | null;
 };
@@ -37,19 +38,22 @@ type Draft = {
   frequency: string;
   amount: string;
   start: string;
+  end: string;
   account_id: number | null;
 };
 
 const fmt = (cents: number) => (cents / 100).toFixed(2);
 const th: CSSProperties = {
   textAlign: "left",
-  padding: "6px 3px",
+  padding: "6px 2px",
   fontSize: 12,
   borderBottom: "1px solid var(--line)",
   verticalAlign: "bottom",
 };
-const td: CSSProperties = { padding: "4px 3px", fontSize: 13, borderBottom: "1px solid var(--rowline)", verticalAlign: "top" };
+const td: CSSProperties = { padding: "4px 2px", fontSize: 13, borderBottom: "1px solid var(--rowline)", verticalAlign: "top" };
 const tdNoWrap: CSSProperties = { ...td, whiteSpace: "nowrap" };
+// The three date columns are a little smaller so the table, now with an End Date column, still fits its card.
+const tdDate: CSSProperties = { ...tdNoWrap, fontSize: 12 };
 
 export function IncomeSources({
   categories,
@@ -91,6 +95,7 @@ export function IncomeSources({
         subcategory_id: subcategoryId,
         frequency: f.get("frequency"),
         start_date: f.get("start") || null,
+        end_date: f.get("end") || null,
         account_id: accountId,
         amount_cents: Math.round(Number(f.get("amount")) * 100),
       }),
@@ -115,6 +120,7 @@ export function IncomeSources({
       frequency: s.frequency,
       amount: fmt(s.amount_cents),
       start: s.start_date ?? "",
+      end: s.end_date ?? "",
       account_id: s.account_id,
     });
   };
@@ -136,6 +142,7 @@ export function IncomeSources({
         subcategory_id: draft.subcategory_id,
         frequency: draft.frequency,
         start_date: draft.start || null,
+        end_date: draft.end || null,
         account_id: draft.account_id,
         amount_cents: Math.round(Number(draft.amount) * 100),
       }),
@@ -186,7 +193,8 @@ export function IncomeSources({
               <th style={th}>Sub&shy;category</th>
               <th style={th}>Bank account</th>
               <th style={th}>Frequency</th>
-              <th style={th}>Starting date</th>
+              <th style={th}>Start Date</th>
+              <th style={th}>End Date</th>
               <th style={th}>Next payment date</th>
               <th style={{ ...th, textAlign: "right" }}>Amount</th>
               <th style={{ ...th, textAlign: "right" }}>Per month</th>
@@ -196,7 +204,7 @@ export function IncomeSources({
           <tbody>
             {sources.length === 0 && (
               <tr>
-                <td style={td} colSpan={11}>No income yet.</td>
+                <td style={td} colSpan={12}>No income yet.</td>
               </tr>
             )}
             {sortByNextPayment(sources, today).map((s) =>
@@ -250,10 +258,19 @@ export function IncomeSources({
                   </td>
                   <td style={tdNoWrap}>
                     <input
-                      aria-label="Starting date"
+                      aria-label="Start Date"
                       type="date"
                       value={draft.start}
                       onChange={(e) => setDraft({ ...draft, start: e.target.value })}
+                    />
+                  </td>
+                  <td style={tdNoWrap}>
+                    <input
+                      aria-label="End Date"
+                      type="date"
+                      value={draft.end}
+                      min={draft.start || undefined}
+                      onChange={(e) => setDraft({ ...draft, end: e.target.value })}
                     />
                   </td>
                   <td style={tdNoWrap} />
@@ -285,7 +302,7 @@ export function IncomeSources({
                     if (e.key === "Enter" && e.target === e.currentTarget && editingId === null) startEdit(s);
                   }}
                   style={{
-                    background: timingBg(paymentTiming({ ...s, end_date: null }, today)),
+                    background: timingBg(paymentTiming(s, today)),
                     cursor: editingId === null ? "pointer" : "default",
                   }}
                 >
@@ -295,8 +312,9 @@ export function IncomeSources({
                   <td style={td}>{s.subcategory ?? ""}</td>
                   <td style={td}>{s.account ?? ""}</td>
                   <td style={td}>{frequencyLabel(s.frequency)}</td>
-                  <td style={tdNoWrap}>{s.start_date ?? ""}</td>
-                  <td style={tdNoWrap}>{nextPaymentDate({ ...s, end_date: null }, today) ?? ""}</td>
+                  <td style={tdDate}>{s.start_date ?? ""}</td>
+                  <td style={tdDate}>{s.end_date ?? ""}</td>
+                  <td style={tdDate}>{nextPaymentDate(s, today) ?? ""}</td>
                   <td style={{ ...tdNoWrap, textAlign: "right" }}>{fmt(s.amount_cents)}</td>
                   <td style={{ ...tdNoWrap, textAlign: "right" }}>
                     {fmt(monthlyEquivalentCents(s.amount_cents, s.frequency))}
@@ -319,7 +337,7 @@ export function IncomeSources({
           {sources.length > 0 && (
             <tfoot>
               <tr style={{ fontWeight: "bold" }}>
-                <td style={{ ...td, borderTop: "2px solid var(--text2)" }} colSpan={9}>Estimated monthly total</td>
+                <td style={{ ...td, borderTop: "2px solid var(--text2)" }} colSpan={10}>Estimated monthly total</td>
                 <td style={{ ...tdNoWrap, textAlign: "right", borderTop: "2px solid var(--text2)" }}>
                   {fmt(estimatedMonthlyTotalCents(sources.filter((s) => !isTransfer(s.category))))}
                 </td>
@@ -331,8 +349,8 @@ export function IncomeSources({
       </div>
       {sources.length > 0 && (
         <p style={{ fontSize: 13, margin: "8px 0 0", color: "var(--muted)" }}>
-          Click a row to edit it. Enter saves, Esc cancels. The forecast starts on the starting date and
-          repeats at the frequency. Nothing is expected before the starting date.
+          Click a row to edit it. Enter saves, Esc cancels. The forecast starts on the start date and
+          repeats at the frequency until the end date, if there is one. Nothing is expected before the start date or after the end date.
         </p>
       )}
       {sources.length > 0 && (
@@ -344,7 +362,7 @@ export function IncomeSources({
       )}
       {sources.some((s) => !s.start_date) && (
         <p style={{ fontSize: 13, margin: "8px 0 0", color: "var(--warn)" }}>
-          {sources.filter((s) => !s.start_date).length} income source(s) have no starting date, so they
+          {sources.filter((s) => !s.start_date).length} income source(s) have no start date, so they
           are not in the forecast.
         </p>
       )}
@@ -382,7 +400,10 @@ export function IncomeSources({
         />
         <FrequencySelect name="frequency" />
         <label>
-          Starting date <input name="start" type="date" required />
+          Start Date <input name="start" type="date" required />
+        </label>
+        <label>
+          End Date <input name="end" type="date" />
         </label>
         <input name="amount" type="number" step="0.01" min="0.01" placeholder="Amount" required style={{ width: 90 }} />
         <button>Add</button>
