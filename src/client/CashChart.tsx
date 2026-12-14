@@ -4,6 +4,7 @@ import { buildChart, type ChartLayout } from "./chart";
 import { type Unit } from "./period";
 import { NEGATIVE_FUTURE_VALUE, PROJECTED_LABEL, PROJECTED_VALUE, fmt, monthLabel } from "./tableStyles";
 import { SectionTitle, useSection } from "./sections";
+import { CASH_ACCOUNTS } from "./CashflowTable";
 
 const LAYOUT: ChartLayout = { width: 720, height: 300, left: 72, right: 30, top: 14, bottom: 40 };
 // How far back the line starts, when there is data: 36 months, 104 weeks or 365 days before the current one.
@@ -20,6 +21,10 @@ export function CashChart({
   cash,
   currentMonth,
   accountName,
+  accounts = [],
+  cashOption = false,
+  accountId = null,
+  onAccountChange,
   unit = "month",
   controls,
 }: {
@@ -29,11 +34,38 @@ export function CashChart({
   unit?: Unit;
   /** The account the line shows (or all accounts). */
   accountName: string;
+  /** What the account name's dropdown offers (the same choices as the Account flow row of the Cashflow table). */
+  accounts?: { id: number; name: string }[];
+  cashOption?: boolean;
+  accountId?: number | typeof CASH_ACCOUNTS | null;
+  onAccountChange?: (id: number | typeof CASH_ACCOUNTS) => void;
   /** "Number of months for forecast" and "Show by", shown in the heading. */
   controls: ReactNode;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const { id, open, toggle } = useSection("Account flow");
+  // The account shown, as a dropdown (it and the one in the Cashflow table are the same choice).
+  const picker =
+    onAccountChange && accounts.length > 0 ? (
+      <span style={{ fontSize: 16, fontWeight: "normal", marginLeft: 8 }}>
+        <span style={{ color: "var(--muted)" }}>· </span>
+        <select
+          aria-label="Account shown in the chart"
+          value={accountId ?? ""}
+          onChange={(e) => onAccountChange(e.target.value === CASH_ACCOUNTS ? CASH_ACCOUNTS : Number(e.target.value))}
+          style={{ fontSize: 14, maxWidth: 220 }}
+        >
+          {cashOption && <option value={CASH_ACCOUNTS}>Cash accounts</option>}
+          {accounts.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name}
+            </option>
+          ))}
+        </select>
+      </span>
+    ) : (
+      <span style={{ fontSize: 16, fontWeight: "normal", color: "var(--muted)", marginLeft: 8 }}>· {accountName}</span>
+    );
   // Some past periods, the current one, then every future one.
   const past = months.filter((m) => m < currentMonth).slice(-PAST[unit]);
   const data = [...past, ...months.filter((m) => m >= currentMonth)].map((m) => ({ month: m, value: cash.get(m) ?? 0 }));
@@ -44,8 +76,8 @@ export function CashChart({
     return (
       <section aria-label="Account flow" style={cardStyle}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap", marginBottom: open ? 8 : 0 }}>
-        <SectionTitle id={id} open={open} onToggle={toggle} style={{ margin: 0 }}>
-          Account flow <span style={{ fontSize: 16, fontWeight: "normal", color: "var(--muted)" }}>· {accountName}</span>
+        <SectionTitle id={id} open={open} onToggle={toggle} style={{ margin: 0 }} extra={picker}>
+          Account flow
         </SectionTitle>
         {open && controls}
       </div>
@@ -67,8 +99,8 @@ export function CashChart({
   return (
     <section aria-label="Account flow" style={cardStyle}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap", marginBottom: open ? 8 : 0 }}>
-        <SectionTitle id={id} open={open} onToggle={toggle} style={{ margin: 0 }}>
-          Account flow <span style={{ fontSize: 16, fontWeight: "normal", color: "var(--muted)" }}>· {accountName}</span>
+        <SectionTitle id={id} open={open} onToggle={toggle} style={{ margin: 0 }} extra={picker}>
+          Account flow
         </SectionTitle>
         {open && controls}
       </div>

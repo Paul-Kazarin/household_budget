@@ -668,7 +668,7 @@ export function App() {
 
       </div>
       <div style={panelStyle}>
-      <CashChart months={months} cash={flowCash ?? cash} accountName={flowLabel} currentMonth={currentKey} unit={unit} controls={forecastControls("Account flow")} />
+      <CashChart months={months} cash={flowCash ?? cash} accountName={flowLabel} accounts={accounts} cashOption={cashAccounts.length > 0} accountId={flowId} onAccountChange={chooseFlowAccount} currentMonth={currentKey} unit={unit} controls={forecastControls("Account flow")} />
         <MonthlyPayments
           subcategories={subcategories}
           accounts={accounts}

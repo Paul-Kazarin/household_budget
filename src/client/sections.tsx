@@ -51,6 +51,7 @@ export function SectionTitle({
   onToggle,
   children,
   style,
+  extra,
 }: {
   id: string;
   open: boolean;
@@ -58,6 +59,8 @@ export function SectionTitle({
   children: ReactNode;
   /** The heading's own margins; the space under it is dropped while the section is closed. */
   style?: CSSProperties;
+  /** Shown right of the title, outside the toggle button (for example a dropdown). */
+  extra?: ReactNode;
 }) {
   return (
     <h2 style={{ ...style, ...(open ? {} : { marginBottom: 0 }) }}>
@@ -74,6 +77,7 @@ export function SectionTitle({
         </span>
         <span>{children}</span>
       </button>
+      {extra}
     </h2>
   );
 }
