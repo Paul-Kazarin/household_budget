@@ -103,7 +103,7 @@ The Cashflow table under Income has two rows with the same month columns: **Bala
 
 It follows the "Number of months for forecast" box. A future month where cash is below zero is shown in pink. The current month's Balance is the starting point plus the month's Income and Expenses **Fact + Plan** (expenses negative), so it recalculates when you add transactions or adjust forecasted values, and a payment dated later this month is already in it, while the Bank accounts table only counts transactions through today.
 
-Below it, the **Account flow** chart plots the Account flow row (the account chosen in the Cashflow dropdown, named next to the title) as a line, or the Balance row when you have no accounts. It starts some time in the past (up to 36 months, 104 weeks or 365 days, when there is data), marked by grey dots and a dashed line where the past ends, and runs from the current period through the forecast months: blue above zero, pink below, with the current month marked by a black dot. Hover a point to see its value.
+The **Account flow** chart, at the top of the right side above Spending - Recurring Payments, plots the Account flow row (the account chosen in the Cashflow dropdown, named next to the title) as a line, or the Balance row when you have no accounts. It starts some time in the past (up to 36 months, 104 weeks or 365 days, when there is data), marked by grey dots and a dashed line where the past ends, and runs from the current period through the forecast months: blue above zero, pink below, with the current month marked by a black dot. Hover a point to see its value.
 
 ## Setting up a copy for someone else
 
@@ -141,6 +141,10 @@ It asks for their token again (same permissions), checks it belongs to the accou
 **Emails about suspicious transactions (optional).** `npm run setup` asks for an email address and a Resend API key. The person needs a free Resend account (https://resend.com) with an API key (Sending access). Resend's free sender can only deliver to the email the Resend account was created with, so that is the address to give. The script sends a test email first; only if Resend accepts it, the key is stored as the Worker secret `RESEND_API_KEY` in the person's own Cloudflare account (never on your computer) and the address is saved as `SUSPICIOUS_EMAIL_TO`. If Resend refuses, emails stay off and setup carries on. To add or change it later: `npm run update-instance -- <name> --email`. In-app updates keep both settings. Alerts go only to the person who imported, and with the free sender only the address above can receive them.
 
 **More people.** To let another person into the same copy, they add that email to the Access policy in Zero Trust > Access > Applications > Financial Dashboard. Each person sees only their own data.
+
+## Collapsible sections
+
+Every section (Cash accounts, Savings, Add transactions, Expenses, Income, Cashflow, Account flow, Spending - Recurring Payments, Earnings - Income (Net)) has a title that is a button with an arrow: click it to open or close the section. A closed section shows only its title (its table, form and controls are not rendered at all, so it costs nothing, and it starts fresh, scrolled to the current month, when it is opened). By default only **Cash accounts**, **Add transactions** and **Account flow** are open; the choice is remembered per browser (`localStorage`, key `sectionsOpen`, a map from section id to true/false; ids are the lower-cased titles with dashes, such as `cash-accounts` and `earnings-income-net`). The defaults are in `DEFAULT_OPEN` in `src/client/sections.tsx`; a new section calls `useSection(title)` and uses `SectionTitle`. The Account flow chart sits at the top of the right side, above Spending - Recurring Payments.
 
 ## Colour themes
 

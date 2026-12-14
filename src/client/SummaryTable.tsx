@@ -7,6 +7,7 @@ import { MonthColumns, monthTableWidth } from "./MonthColumns";
 import { CategoryPieDialog, type PieAmount } from "./CategoryPieDialog";
 import { headerButtonStyle } from "./buttonStyle";
 import { MAX_FORECAST_DAYS, MAX_FORECAST_WEEKS, rangeText, type Unit } from "./period";
+import { SectionTitle, useSection } from "./sections";
 import {
   NEGATIVE_FUTURE_VALUE,
   PROJECTED_LABEL,
@@ -115,6 +116,7 @@ export function SummaryTable({
   const nowBg = (m: string): CSSProperties => (unit !== "month" && m === currentMonth ? { background: NOW_BG } : {});
   const noun = unit === "month" ? "month" : unit;
   const hasRows = rows.length > 0 || currentForecast.size > 0;
+  const { id: sectionKey, open, toggle } = useSection(title);
   const [pieMonth, setPieMonth] = useState<string | null>(null); // the month whose pie is open
   // The pie chart: per category, what is real so far, and what is expected for the whole month (Fact + Plan: the
   // larger of real and forecast, which adds up to the Fact + Plan row; a category over its forecast counts once).
@@ -191,11 +193,11 @@ export function SummaryTable({
 
   return (
     <section aria-label={title} style={cardStyle}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap", marginBottom: 8 }}>
-        <h2 style={{ margin: 0 }}>{title}</h2>
-        {controls}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap", marginBottom: open ? 8 : 0 }}>
+        <SectionTitle id={sectionKey} open={open} onToggle={toggle} style={{ margin: 0 }}>{title}</SectionTitle>
+        {open && controls}
       </div>
-      {!hasRows ? (
+      {!open ? null : !hasRows ? (
         <p>No {title.toLowerCase()} yet.</p>
       ) : (
         <div ref={scrollRef} style={{ overflowX: "auto" }}>
@@ -442,19 +444,19 @@ export function SummaryTable({
           </table>
         </div>
       )}
-      {hasRows && unit !== "month" && (
+      {open && hasRows && unit !== "month" && (
         <p style={{ fontSize: 13, margin: "6px 0 0", color: PROJECTED_LABEL }}>
           By {unit}: the forecast covers up to {unit === "day" ? `${MAX_FORECAST_DAYS} days` : `${MAX_FORECAST_WEEKS} weeks`} from
           today (or the months chosen, if fewer). Adjusting the current month's forecast is available by months.
         </p>
       )}
-      {hasRows && projectedMonths.size > 0 && (
+      {open && hasRows && projectedMonths.size > 0 && (
         <p style={{ fontSize: 13, margin: "6px 0 0", color: PROJECTED_LABEL }}>
           Blue {noun === "month" ? "months" : `${noun}s`} are in the future: a forecast from {projectionSource}, plus any transactions you
           have already dated there. Click a cell for the details.
         </p>
       )}
-      {hasRows && currentForecast.size > 0 && (
+      {open && hasRows && currentForecast.size > 0 && (
         <p style={{ fontSize: 13, margin: "6px 0 0", color: PROJECTED_LABEL }}>
           The current month is split: <strong>fact</strong> is what was added or imported{kind === "expense" ? " (a positive amount in any category except Salary and Rewards is a refund and is subtracted here)" : ""},{" "}
           <strong>plan</strong> is the month's forecast minus fact{kind === "expense" ? " (shown negative, like the other expense amounts)" : ""}.{" "}

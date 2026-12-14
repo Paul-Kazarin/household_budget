@@ -1,5 +1,6 @@
 import { cardStyle } from "./cardStyle";
 import { PROJECTED_LABEL, fmt, td, th } from "./tableStyles";
+import { SectionTitle, useSection } from "./sections";
 export type AccountBalance = {
   id: number;
   name: string;
@@ -52,6 +53,7 @@ function BalancesCard({
   /** Cash accounts only: shown next to the Total while the total is not above zero. */
   positive?: PositiveForecast;
 }) {
+  const { id, open, toggle } = useSection(title);
   const balances = sortByStatementDay(accounts.filter(hasBalance));
   // The zero-balance accounts add nothing, so the total is the same with or without them.
   const total = balances.reduce((sum, b) => sum + b.balance_cents, 0);
@@ -61,8 +63,8 @@ function BalancesCard({
   });
   return (
     <section aria-label={title} style={{ ...cardStyle, minWidth: 0 }}>
-      <h2 style={{ marginTop: 0 }}>{title}</h2>
-      {accounts.length === 0 ? (
+      <SectionTitle id={id} open={open} onToggle={toggle} style={{ marginTop: 0 }}>{title}</SectionTitle>
+      {!open ? null : accounts.length === 0 ? (
         <p>{empty}</p>
       ) : balances.length === 0 ? (
         <p>{allZero}</p>

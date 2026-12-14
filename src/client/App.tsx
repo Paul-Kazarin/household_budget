@@ -48,6 +48,7 @@ import {
   type Unit,
 } from "./period";
 import { ReviewDialog, UploadDialog, type Category, type ImportResult } from "./ImportDialogs";
+import { SectionTitle, useSection } from "./sections";
 
 
 type ForecastOverride = {
@@ -112,6 +113,7 @@ export function App() {
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [theme, setTheme] = useState<ThemeId>(loadTheme);
+  const addSection = useSection("Add transactions");
   const [totalsOpen, setTotalsOpen] = useState(false);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [detailsOf, setDetailsOf] = useState<FlowTarget | null>(null); // the category whose Details chart is open
@@ -556,9 +558,10 @@ export function App() {
       />
       <section aria-label="Add transactions" style={cardStyle}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
-        <h2 style={{ marginTop: 0 }}>Add transactions</h2>
+        <SectionTitle id={addSection.id} open={addSection.open} onToggle={addSection.toggle} style={{ marginTop: 0 }}>Add transactions</SectionTitle>
         <button onClick={() => setStage("upload")}>Import transactions</button>
       </div>
+      {addSection.open && (
       <form onSubmit={add} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <AccountSelect
           accounts={accounts}
@@ -600,6 +603,7 @@ export function App() {
         />
         <button>Add</button>
       </form>
+      )}
       </section>
       <SummaryTable
         title="Expenses"
@@ -661,10 +665,10 @@ export function App() {
         currentMonth={currentKey}
         unit={unit}
       />
-      <CashChart months={months} cash={flowCash ?? cash} accountName={flowLabel} currentMonth={currentKey} unit={unit} controls={forecastControls("Account flow")} />
 
       </div>
       <div style={panelStyle}>
+      <CashChart months={months} cash={flowCash ?? cash} accountName={flowLabel} currentMonth={currentKey} unit={unit} controls={forecastControls("Account flow")} />
         <MonthlyPayments
           subcategories={subcategories}
           accounts={accounts}

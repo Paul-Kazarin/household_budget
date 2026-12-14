@@ -63,6 +63,7 @@ a{color:var(--link);}
 dialog{background:var(--card);color:var(--text);}
 dialog::backdrop{background:rgba(0,0,0,.45);}
 button:not([style]){background:var(--btn-bg);color:var(--btn-text);border:1px solid var(--btn-border);border-radius:4px;padding:1px 6px;font:inherit;font-size:13.3333px;cursor:pointer;}
+button[data-section-toggle]:focus-visible{outline:2px solid var(--link);outline-offset:2px;}
 button:not([style]):disabled{opacity:.5;cursor:default;}
 input:not([type=checkbox]):not([type=radio]),select,textarea{border:1px solid var(--line);border-radius:3px;background:var(--card);color:var(--text);}
 `;

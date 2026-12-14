@@ -13,6 +13,7 @@ import { CategorySelect } from "./CategorySelect";
 import { SubcategorySelect, type Subcategory } from "./SubcategorySelect";
 import { cardStyle } from "./cardStyle";
 import type { Category } from "./ImportDialogs";
+import { SectionTitle, useSection } from "./sections";
 
 export type Payment = {
   id: number;
@@ -186,6 +187,7 @@ export function MonthlyPayments({
   };
 
   const today = new Date();
+  const { id: sectionKey, open, toggle } = useSection("Spending - Recurring Payments");
   // Payments in the Transfer category move money between your own accounts, so they are not counted. Every
   // payment counts by its monthly equivalent (a weekly one is x 52 / 12, as in the Income table).
   const total = payments.reduce(
@@ -198,7 +200,9 @@ export function MonthlyPayments({
       aria-label="Spending - Recurring Payments"
       style={cardStyle}
     >
-      <h2 style={{ marginTop: 0 }}>Spending - Recurring Payments</h2>
+      <SectionTitle id={sectionKey} open={open} onToggle={toggle} style={{ marginTop: 0 }}>Spending - Recurring Payments</SectionTitle>
+      {open && (
+        <>
       {error && <p style={{ color: "var(--err)" }}>{error}</p>}
       <div style={{ overflowX: "auto" }}>
         <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 13 }}>
@@ -424,6 +428,8 @@ export function MonthlyPayments({
         </label>
         <button>Add</button>
       </form>
+        </>
+      )}
     </section>
   );
 }

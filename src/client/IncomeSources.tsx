@@ -7,6 +7,7 @@ import { SubcategorySelect, type Subcategory } from "./SubcategorySelect";
 import { cardStyle } from "./cardStyle";
 import { AccountSelect, type Account } from "./AccountSelect";
 import type { Category } from "./ImportDialogs";
+import { SectionTitle, useSection } from "./sections";
 import {
   useState,
   type CSSProperties,
@@ -73,6 +74,7 @@ export function IncomeSources({
   onCategoriesChanged: () => Promise<void> | void;
 }) {
   const today = new Date();
+  const { id: sectionKey, open, toggle } = useSection("Earnings - Income (Net)");
   const [error, setError] = useState("");
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [subcategoryId, setSubcategoryId] = useState<number | null>(null);
@@ -181,7 +183,9 @@ export function IncomeSources({
       aria-label="Earnings - Income (Net)"
       style={cardStyle}
     >
-      <h2 style={{ marginTop: 0 }}>Earnings - Income (Net)</h2>
+      <SectionTitle id={sectionKey} open={open} onToggle={toggle} style={{ marginTop: 0 }}>Earnings - Income (Net)</SectionTitle>
+      {open && (
+        <>
       {error && <p style={{ color: "var(--err)" }}>{error}</p>}
       <div style={{ overflowX: "auto" }}>
         <table style={{ borderCollapse: "collapse", width: "100%" }}>
@@ -408,6 +412,8 @@ export function IncomeSources({
         <input name="amount" type="number" step="0.01" min="0.01" placeholder="Amount" required style={{ width: 90 }} />
         <button>Add</button>
       </form>
+        </>
+      )}
     </section>
   );
 }

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { cardStyle } from "./cardStyle";
 import { MonthColumns, monthTableWidth } from "./MonthColumns";
 import { rangeText, type Unit } from "./period";
+import { SectionTitle, useSection } from "./sections";
 import {
   NEGATIVE_FUTURE_VALUE,
   NOW_BG,
@@ -47,14 +48,14 @@ export function CashflowTable({
   const scrollRef = useCenterOnMonth(currentMonth, months.length > 0, months.join(","));
   // Same column layout as Expenses and Income: in the Months view the current month is double width here.
   const splitMonth = unit === "month" ? currentMonth : null;
-
+  const { id, open, toggle } = useSection("Cashflow");
   return (
     <section aria-label="Cashflow" style={cardStyle}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap", marginBottom: 8 }}>
-        <h2 style={{ margin: 0 }}>Cashflow</h2>
-        {controls}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap", marginBottom: open ? 8 : 0 }}>
+        <SectionTitle id={id} open={open} onToggle={toggle} style={{ margin: 0 }}>Cashflow</SectionTitle>
+        {open && controls}
       </div>
-      {months.length === 0 ? (
+      {!open ? null : months.length === 0 ? (
         <p>No data yet.</p>
       ) : (
         <div ref={scrollRef} style={{ overflowX: "auto" }}>
@@ -120,6 +121,7 @@ export function CashflowTable({
           </table>
         </div>
       )}
+      {open && (
       <p style={{ fontSize: 13, margin: "6px 0 0", color: PROJECTED_LABEL }}>
         {unit !== "month" && (
           <>
@@ -133,6 +135,7 @@ export function CashflowTable({
         its expenses (forecast plus real transactions dated in it). Earlier months are worked out backwards
         from the start. Pink means the forecast is below zero. Account flow is the same calculation for the account you choose in its dropdown, or for "Cash accounts", the total of every account that is not Savings (its initial balance, its transactions and the payments and income assigned to it; adjusted forecasts are not applied to it). Your last choice is remembered.
       </p>
+      )}
     </section>
   );
 }
