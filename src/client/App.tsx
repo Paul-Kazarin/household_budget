@@ -25,6 +25,7 @@ import { CategoryFlowDialog, type FlowTarget } from "./CategoryFlowDialog";
 import { TotalsDialog } from "./TotalsDialog";
 import { firstPositiveDate } from "./cashForecast";
 import { isSavingsAccount } from "./BankAccountsTable";
+import { CASH_ACCOUNTS } from "./CashflowTable";
 import { TransactionsDialog, type Detail, type Kind } from "./TransactionsDialog";
 import { SummaryTable, monthLabel, type SummaryRow } from "./SummaryTable";
 import { CashflowTable } from "./CashflowTable";
@@ -69,12 +70,15 @@ export function App() {
   const [flowRows, setFlowRows] = useState<SummaryRow[]>([]);
   const [flowLoaded, setFlowLoaded] = useState("");
   // The account chosen in the Account flow dropdown; the last choice is remembered in this browser.
-  const [flowChoice, setFlowChoice] = useState<number | null>(() => {
-    const saved = Number(localStorage.getItem("accountFlowId"));
+  // It is an account id, or CASH_ACCOUNTS for the total of all the cash accounts (everything except Savings).
+  const [flowChoice, setFlowChoice] = useState<number | typeof CASH_ACCOUNTS | null>(() => {
+    const raw = localStorage.getItem("accountFlowId");
+    if (raw === CASH_ACCOUNTS) return CASH_ACCOUNTS;
+    const saved = Number(raw);
     return Number.isInteger(saved) && saved > 0 ? saved : null;
   });
   const summary = summaryUnit === (unit === "month" ? "month" : "day") ? summaryRows : [];
-  const flowKey = (u: Unit, id: number | null) => `${u === "month" ? "month" : "day"}:${id}`;
+  const flowKey = (u: Unit, id: number | typeof CASH_ACCOUNTS | null) => `${u === "month" ? "month" : "day"}:${id}`;
   const [payments, setPayments] = useState<Payment[]>([]);
   const [balances, setBalances] = useState<AccountBalance[]>([]);
   // Balances at the end of the previous month: the cash at the start of the current month.
@@ -83,12 +87,15 @@ export function App() {
   const [incomeSources, setIncomeSources] = useState<Source[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   // The saved choice if that account still exists, otherwise Chase (if there is one), otherwise the first account.
-  const flowId =
-    accounts.find((a) => a.id === flowChoice)?.id ??
+  const cashAccounts = accounts.filter((a) => !isSavingsAccount({ type: a.type ?? null }));
+  const flowId: number | typeof CASH_ACCOUNTS | null =
+    flowChoice === CASH_ACCOUNTS && cashAccounts.length > 0
+      ? CASH_ACCOUNTS
+      : accounts.find((a) => a.id === flowChoice)?.id ??
     accounts.find((a) => a.name.trim().toLowerCase() === "chase")?.id ??
     accounts[0]?.id ??
     null;
-  const chooseFlowAccount = (id: number) => {
+  const chooseFlowAccount = (id: number | typeof CASH_ACCOUNTS) => {
     setFlowChoice(id);
     localStorage.setItem("accountFlowId", String(id));
   };
@@ -131,7 +138,11 @@ export function App() {
       fetch(`/api/summary?${period}`),
       fetch(`/api/balances?to=${w.to}`),
       fetch(`/api/balances?to=${w.before}`),
-      flowId === null ? null : fetch(`/api/summary?account_id=${flowId}&${period}`),
+      flowId === null
+        ? null
+        : flowId === CASH_ACCOUNTS
+          ? fetch(`/api/summary?account_ids=${cashAccounts.map((a) => a.id).join(",")}&${period}`)
+          : fetch(`/api/summary?account_id=${flowId}&${period}`),
     ]);
     if (!sum.ok || !bal.ok || !startBal.ok) return setError("Failed to load data");
     if (flow?.ok) {
@@ -398,8 +409,9 @@ export function App() {
   // Cash at the start of the current month: the balances at the end of the previous month.
   const startCash = startBalances.reduce((sum, b) => sum + b.balance_cents, 0);
   // Cash at the end of each period for one set of real rows: all accounts (`account` null) or one account.
-  const cashFor = (realRows: SummaryRow[], account: string | null, start: number): Map<string, number> => {
-    const mine = (i: { account: string | null }) => account === null || i.account === account;
+  const cashFor = (realRows: SummaryRow[], accountNames: Set<string> | null, start: number): Map<string, number> => {
+    const account = accountNames; // null = all accounts
+    const mine = (i: { account: string | null }) => account === null || (i.account !== null && account.has(i.account));
     if (unit === "month") {
       const rows = mergeRows(realRows, summarizeForecast(forecast.items.filter(mine)));
       // The current month's change is its Income plus Expenses "Fact + Plan" (expenses are negative),
@@ -439,14 +451,18 @@ export function App() {
     return new Map(months.map((k) => [k, byDay.get(lastDayOf(k, unit)) ?? start]));
   };
   const cash = cashFor(summary, null, startCash);
-  const flowAccount = accounts.find((a) => a.id === flowId);
-  const flowCash = flowAccount
-    ? cashFor(
-        flowLoaded === flowKey(unit, flowId) ? flowRows : [],
-        flowAccount.name,
-        startBalances.find((b) => b.id === flowId)?.balance_cents ?? 0
-      )
+  // The account (or the group of cash accounts) behind the Account flow row and chart.
+  const flowAccount = flowId === CASH_ACCOUNTS ? null : accounts.find((a) => a.id === flowId);
+  const flowNames =
+    flowId === CASH_ACCOUNTS ? new Set(cashAccounts.map((a) => a.name)) : flowAccount ? new Set([flowAccount.name]) : null;
+  const flowStart =
+    flowId === CASH_ACCOUNTS
+      ? startBalances.filter((b) => cashAccounts.some((a) => a.id === b.id)).reduce((s, b) => s + b.balance_cents, 0)
+      : (startBalances.find((b) => b.id === flowId)?.balance_cents ?? 0);
+  const flowCash = flowNames
+    ? cashFor(flowLoaded === flowKey(unit, flowId) ? flowRows : [], flowNames, flowStart)
     : null;
+  const flowLabel = flowId === CASH_ACCOUNTS ? "Cash accounts" : (flowAccount?.name ?? "All accounts");
   // Forecast items behind the clicked cell when it has any (real ones are loaded by the dialog).
   const forecastDetail = (() => {
     if (!detail || detail.accountId !== undefined) return null;
@@ -638,13 +654,14 @@ export function App() {
         balance={cash}
         accountFlow={flowCash}
         accounts={accounts}
+        cashOption={cashAccounts.length > 0}
         accountId={flowId}
         onAccountChange={chooseFlowAccount}
         projectedMonths={projectedMonths}
         currentMonth={currentKey}
         unit={unit}
       />
-      <CashChart months={months} cash={flowCash ?? cash} accountName={flowAccount?.name ?? "All accounts"} currentMonth={currentKey} unit={unit} controls={forecastControls("Account flow")} />
+      <CashChart months={months} cash={flowCash ?? cash} accountName={flowLabel} currentMonth={currentKey} unit={unit} controls={forecastControls("Account flow")} />
 
       </div>
       <div style={panelStyle}>

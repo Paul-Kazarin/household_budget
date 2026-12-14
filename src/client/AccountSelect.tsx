@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-export type Account = { id: number; name: string };
+export type Account = { id: number; name: string; /** Name of the account type (Saving, Debit, ...), null when none. */ type?: string | null };
 
 const ADD_NEW = "__new";
 

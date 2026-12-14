@@ -13,11 +13,14 @@ import {
   useCenterOnMonth,
 } from "./tableStyles";
 
+/** The Account flow dropdown's value for "Cash accounts": the total of all accounts that are not Savings. */
+export const CASH_ACCOUNTS = "cash" as const;
 export function CashflowTable({
   months,
   balance,
   accountFlow,
   accounts,
+  cashOption = false,
   accountId,
   onAccountChange,
   projectedMonths,
@@ -31,8 +34,10 @@ export function CashflowTable({
   /** Account flow: the account chosen in the dropdown; null when there are no accounts. */
   accountFlow: Map<string, number> | null;
   accounts: { id: number; name: string }[];
-  accountId: number | null;
-  onAccountChange: (id: number) => void;
+  /** Whether to offer "Cash accounts" (the total of every account that is not Savings) in the dropdown. */
+  cashOption?: boolean;
+  accountId: number | typeof CASH_ACCOUNTS | null;
+  onAccountChange: (id: number | typeof CASH_ACCOUNTS) => void;
   projectedMonths: Set<string>;
   currentMonth: string;
   unit?: Unit;
@@ -78,9 +83,10 @@ export function CashflowTable({
                       <select
                         aria-label="Account flow"
                         value={accountId ?? ""}
-                        onChange={(e) => onAccountChange(Number(e.target.value))}
+                        onChange={(e) => onAccountChange(e.target.value === CASH_ACCOUNTS ? CASH_ACCOUNTS : Number(e.target.value))}
                         style={{ maxWidth: 140, fontWeight: "normal" }}
                       >
+                        {cashOption && <option value={CASH_ACCOUNTS}>Cash accounts</option>}
                         {accounts.map((a) => (
                           <option key={a.id} value={a.id}>
                             {a.name}
@@ -125,7 +131,7 @@ export function CashflowTable({
         Balance starts from the total of the accounts' balances at the end of last month (the cash at the start of the current
         month) and adds this month's Income and Expenses "Fact + Plan" (so it updates as you add transactions or adjust forecasts). Each blue month then adds its income and subtracts
         its expenses (forecast plus real transactions dated in it). Earlier months are worked out backwards
-        from the start. Pink means the forecast is below zero. Account flow is the same calculation for the account you choose in its dropdown (its initial balance, its transactions and the payments and income assigned to it; adjusted forecasts are not applied to it). Your last choice is remembered.
+        from the start. Pink means the forecast is below zero. Account flow is the same calculation for the account you choose in its dropdown, or for "Cash accounts", the total of every account that is not Savings (its initial balance, its transactions and the payments and income assigned to it; adjusted forecasts are not applied to it). Your last choice is remembered.
       </p>
     </section>
   );

@@ -806,7 +806,7 @@ const KIND_SQL = `CASE WHEN t.amount_cents < 0 THEN 'expense'
        WHEN lower(trim(c.name)) IN ('salary', 'rewards', 'transfer') THEN 'income'
        ELSE 'expense' END`;
 // Totals per category, month and kind (see KIND_SQL).
-// ?account_id=<id> limits it to one bank account. With ?period=day the "month" field holds the day (YYYY-MM-DD) instead of YYYY-MM.
+// ?account_id=<id> limits it to one bank account, ?account_ids=1,2,3 to several (up to 500). With ?period=day the "month" field holds the day (YYYY-MM-DD) instead of YYYY-MM.
 app.get("/api/summary", async (c) => {
   const period = c.req.query("period") ?? "month";
   if (period !== "month" && period !== "day") return c.json({ error: "Invalid period" }, 400);
@@ -814,13 +814,20 @@ app.get("/api/summary", async (c) => {
   const accountParam = c.req.query("account_id") ?? null;
   const accountId = accountParam === null ? null : Number(accountParam);
   if (accountId !== null && !Number.isInteger(accountId)) return c.json({ error: "Invalid account_id" }, 400);
+  const listParam = c.req.query("account_ids") ?? null;
+  const accountIds = listParam === null ? null : listParam.split(",").map(Number);
+  if (accountIds !== null && (accountIds.length === 0 || accountIds.length > 500 || !accountIds.every((n) => Number.isInteger(n) && n > 0))) {
+    return c.json({ error: "Invalid account_ids" }, 400);
+  }
+  // The ids are validated whole numbers, so they are safe to write into the query; everything else is bound.
+  const inList = accountIds === null ? "" : ` AND t.account_id IN (${accountIds.join(",")})`;
   const { results } = await c.env.DB.prepare(
     `SELECT COALESCE(c.name, 'Uncategorized') AS category,
             substr(t.date, 1, ?1) AS month,
             ${KIND_SQL} AS kind,
             SUM(t.amount_cents) AS total_cents
      FROM transactions t LEFT JOIN categories c ON c.id = t.category_id
-     WHERE t.user_id = ?3 AND (?2 IS NULL OR t.account_id = ?2)
+     WHERE t.user_id = ?3 AND (?2 IS NULL OR t.account_id = ?2)${inList}
      GROUP BY category, month, kind
      ORDER BY month, category`
   )
