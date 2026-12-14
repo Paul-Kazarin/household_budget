@@ -23,6 +23,8 @@ import { headerButtonStyle } from "./buttonStyle";
 import { LoansDialog } from "./LoansDialog";
 import { CategoryFlowDialog, type FlowTarget } from "./CategoryFlowDialog";
 import { TotalsDialog } from "./TotalsDialog";
+import { firstPositiveDate } from "./cashForecast";
+import { isSavingsAccount } from "./BankAccountsTable";
 import { TransactionsDialog, type Detail, type Kind } from "./TransactionsDialog";
 import { SummaryTable, monthLabel, type SummaryRow } from "./SummaryTable";
 import { CashflowTable } from "./CashflowTable";
@@ -340,6 +342,18 @@ export function App() {
     unit === "month" && key === currentKey
       ? expectedOf(kind)
       : allRows.filter((r) => r.kind === kind && r.month === key && !isTransfer(r.category)).reduce((s, r) => s + r.total_cents, 0);
+  // When the Cash accounts total gets above zero: today's total plus the forecast items dated after today that belong to
+  // those accounts (the rest of this month, then the forecast months).
+  const cashNames = new Set(balances.filter((b) => !isSavingsAccount(b)).map((b) => b.name));
+  const cashTotal = balances.filter((b) => !isSavingsAccount(b)).reduce((s, b) => s + b.balance_cents, 0);
+  const positiveForecast = {
+    date: firstPositiveDate(
+      cashTotal,
+      [...currentItems, ...forecast.items].filter((i) => i.account !== null && cashNames.has(i.account)),
+      todayStr
+    ),
+    months: forecastMonths,
+  };
   const currentForecastBy = (kind: "expense" | "income") =>
     applyForecastOverrides(
       calculatedForecastBy(kind),
@@ -517,6 +531,7 @@ export function App() {
       {notice && <p style={{ background: "var(--notice)", padding: 8, margin: 0 }}>{notice}</p>}
       {error && <p style={{ color: "var(--err)", margin: 0 }}>{error}</p>}
       <BankAccountsTable
+        positive={positiveForecast}
         balances={balances}
         to={balanceWindow().to}
         onSelect={(a) =>

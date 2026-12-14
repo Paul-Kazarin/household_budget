@@ -31,12 +31,15 @@ export function sortByStatementDay<T extends { name: string; statement_day: numb
 export const hasBalance = (b: { balance_cents: number }) => b.balance_cents !== 0;
 // The third column is narrow: its header wraps onto three lines so the table still fits in the half-width card.
 const STATEMENT_CELL = { minWidth: 0, padding: "4px 6px" } as const;
+/** What the Cash accounts total is expected to do: the day it first gets above zero (null: not within the forecast). */
+export type PositiveForecast = { date: string | null; months: number };
 function BalancesCard({
   title,
   empty,
   allZero,
   accounts,
   onSelect,
+  positive,
 }: {
   title: string;
   /** Shown when the card has no accounts at all. */
@@ -46,6 +49,8 @@ function BalancesCard({
   /** All the accounts that belong in this card; the zero-balance ones are left out of the list. */
   accounts: AccountBalance[];
   onSelect: (account: AccountBalance) => void;
+  /** Cash accounts only: shown next to the Total while the total is not above zero. */
+  positive?: PositiveForecast;
 }) {
   const balances = sortByStatementDay(accounts.filter(hasBalance));
   // The zero-balance accounts add nothing, so the total is the same with or without them.
@@ -94,7 +99,17 @@ function BalancesCard({
             <tr>
               <td style={{ ...td("left"), fontWeight: "bold", borderTop: "2px solid var(--text2)" }}>Total</td>
               <td style={cell(total, true)}>{fmt(total)}</td>
-              <td style={{ ...td("right"), ...STATEMENT_CELL, borderTop: "2px solid var(--text2)" }} />
+              <td
+                data-positive-on={positive?.date ?? (positive ? "none" : undefined)}
+                style={{ ...td("right"), ...STATEMENT_CELL, whiteSpace: "normal", fontSize: 11, fontWeight: "normal", color: "var(--fc)", borderTop: "2px solid var(--text2)" }}
+                title={
+                  positive && total <= 0
+                    ? "Starting from the current total and adding the forecast payments and income dated after today (Spending - Recurring Payments and Earnings - Income (Net)) for the cash accounts, this is the first day the total is above zero. Real transactions dated in the future are not included."
+                    : undefined
+                }
+              >
+                {positive && total <= 0 ? (positive.date ? `Positive on ${positive.date}` : `Not positive within ${positive.months} months`) : ""}
+              </td>
             </tr>
           </tfoot>
         </table>
@@ -107,12 +122,15 @@ export function BankAccountsTable({
   balances,
   to,
   onSelect,
+  positive,
 }: {
   balances: AccountBalance[];
   /** Last day (YYYY-MM-DD): today. */
   to: string;
   /** Opens the account's newest transactions (editable). */
   onSelect: (account: AccountBalance) => void;
+  /** When the Cash accounts total gets above zero, from the forecast. */
+  positive?: PositiveForecast;
 }) {
   const hidden = balances.filter((b) => !hasBalance(b)).length;
   return (
@@ -123,6 +141,7 @@ export function BankAccountsTable({
         allZero="All cash accounts have a zero balance."
         accounts={balances.filter((b) => !isSavingsAccount(b))}
         onSelect={onSelect}
+        positive={positive}
       />
       <BalancesCard
         title="Savings"
