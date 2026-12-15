@@ -20,6 +20,7 @@ export function CashflowTable({
   months,
   balance,
   accountFlow,
+  saldo,
   accounts,
   cashOption = false,
   accountId,
@@ -34,6 +35,8 @@ export function CashflowTable({
   balance: Map<string, number>;
   /** Account flow: the account chosen in the dropdown; null when there are no accounts. */
   accountFlow: Map<string, number> | null;
+  /** Saldo: the period's total income minus its total expenses (expenses are negative, so it is their sum). */
+  saldo: Map<string, number>;
   accounts: { id: number; name: string }[];
   /** Whether to offer "Cash accounts" (the total of every account that is not Savings) in the dropdown. */
   cashOption?: boolean;
@@ -75,6 +78,7 @@ export function CashflowTable({
               {[
                 { label: "Balance", values: balance },
                 ...(accountFlow ? [{ label: "Account flow", values: accountFlow }] : []),
+                { label: "Saldo", values: saldo },
               ].map(({ label, values }) => (
               <tr key={label} style={{ fontWeight: "bold" }}>
                 <td style={td("left", undefined, true)}>
@@ -95,6 +99,8 @@ export function CashflowTable({
                         ))}
                       </select>
                     </>
+                  ) : label === "Saldo" ? (
+                    <span title="Total income minus total expenses of the period (the two Total rows of the Income and Expenses tables; the current period is Fact + Plan). Transfers are not included.">Saldo</span>
                   ) : (
                     label
                   )}
@@ -133,7 +139,7 @@ export function CashflowTable({
         Balance starts from the total of the accounts' balances at the end of last month (the cash at the start of the current
         month) and adds this month's Income and Expenses "Fact + Plan" (so it updates as you add transactions or adjust forecasts). Each blue month then adds its income and subtracts
         its expenses (forecast plus real transactions dated in it). Earlier months are worked out backwards
-        from the start. Pink means the forecast is below zero. Account flow is the same calculation for the account you choose in its dropdown, or for "Cash accounts", the total of every account that is not Savings (its initial balance, its transactions and the payments and income assigned to it; adjusted forecasts are not applied to it). Your last choice is remembered.
+        from the start. Pink means the forecast is below zero. Account flow is the same calculation for the account you choose in its dropdown, or for "Cash accounts", the total of every account that is not Savings (its initial balance, its transactions and the payments and income assigned to it; adjusted forecasts are not applied to it). Your last choice is remembered. Saldo is the total income minus the total expenses of each period (so it is negative when you spend more than you earn): it is what Income and Expenses add up to, not the cash in the bank.
       </p>
       )}
     </section>

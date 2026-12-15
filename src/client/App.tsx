@@ -501,6 +501,8 @@ export function App() {
   const flowCash = flowNames
     ? cashFor(flowLoaded === flowKey(unit, flowId) ? flowRows : [], flowNames, flowStart)
     : null;
+  // Saldo: total income minus total expenses of each period (expenses are negative, so their sum).
+  const saldo = new Map(months.map((k) => [k, totalOf("income", k) + totalOf("expense", k)]));
   const flowLabel = flowId === CASH_ACCOUNTS ? "Cash accounts" : (flowAccount?.name ?? "All accounts");
   // Forecast items behind the clicked cell when it has any (real ones are loaded by the dialog).
   const forecastDetail = (() => {
@@ -694,6 +696,7 @@ export function App() {
         months={months}
         balance={cash}
         accountFlow={flowCash}
+        saldo={saldo}
         accounts={accounts}
         cashOption={cashAccounts.length > 0}
         accountId={flowId}
