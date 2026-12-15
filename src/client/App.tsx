@@ -386,6 +386,22 @@ export function App() {
     const realTotal = [...reals.values()].reduce((sum, v) => sum + v, 0);
     return monthExpectedTotal(forecastedTotal(withoutTransfers(currentForecastBy(kind)), reals, kind), realTotal).cents;
   };
+  // The same Fact + Plan per category (they add up to expectedOf), for the Annual summary.
+  const expectedByCategory = (kind: "expense" | "income", rows: SummaryRow[]) => {
+    const reals = new Map<string, number>();
+    for (const r of rows) {
+      if (r.kind === kind && r.month === currentMonth && !isTransfer(r.category))
+        reals.set(r.category, (reals.get(r.category) ?? 0) + r.total_cents);
+    }
+    const forecasts = withoutTransfers(currentForecastBy(kind));
+    const out = new Map<string, number>();
+    for (const category of new Set([...reals.keys(), ...forecasts.keys()])) {
+      const real = reals.get(category) ?? 0;
+      const f = forecasts.get(category);
+      out.set(category, real + (f === undefined ? 0 : forecastedTotal(new Map([[category, f]]), new Map([[category, real]]), kind)));
+    }
+    return out;
+  };
   // The Expenses or Income total of one period, as the tables' Total row (Transfers left out). The current month is
   // Fact + Plan (the cell under the Total row); a current day or week already holds the real amounts plus the rest.
   const totalOf = (kind: "expense" | "income", key: string) =>
@@ -732,7 +748,8 @@ export function App() {
           payments={payments}
           sources={incomeSources}
           version={summaryRows}
-          currentExpected={(kind, monthlyRows) => expectedOf(kind, monthlyRows as SummaryRow[])}
+          currentItems={currentItems}
+          currentByCategory={(kind, monthlyRows) => expectedByCategory(kind, monthlyRows as SummaryRow[])}
         />
       </div>
 

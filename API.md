@@ -236,8 +236,8 @@ Returns the sum of all transactions per category, month and kind. `?account_id=<
 Response `200`:
 ```json
 [
-  { "category": "Dining", "month": "2026-11", "kind": "expense", "total_cents": -1250 },
-  { "category": "Uncategorized", "month": "2026-11", "kind": "income", "total_cents": 5000 }
+  { "category": "Dining", "subcategory": null, "month": "2026-11", "kind": "expense", "total_cents": -1250 },
+  { "category": "Uncategorized", "subcategory": null, "month": "2026-11", "kind": "income", "total_cents": 5000 }
 ]
 ```
 

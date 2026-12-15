@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { cardStyle } from "./cardStyle";
 import { SectionTitle, useSection } from "./sections";
-import { buildAnnual } from "./annual";
-import { generateForecast, monthKey, type ForecastRow } from "./forecast";
+import { buildAnnual, type AnnualNode, type RealRow } from "./annual";
+import { generateForecast, monthKey, type ForecastItem } from "./forecast";
 import { fmt, NOW_BG, th, td } from "./tableStyles";
 
 type Props = {
@@ -10,29 +10,41 @@ type Props = {
   sources: Parameters<typeof generateForecast>[0]["sources"];
   /** Changes whenever the page's data is reloaded, so the real totals are fetched again. */
   version: unknown;
-  /** The current month's Fact + Plan for one table, from the real monthly rows. */
-  currentExpected: (kind: "expense" | "income", monthlyRows: ForecastRow[]) => number;
+  /** The whole current month's calculated forecast. */
+  currentItems: ForecastItem[];
+  /** The current month's Fact + Plan per category for one table, from the real monthly rows. */
+  currentByCategory: (kind: "expense" | "income", monthlyRows: RealRow[]) => Map<string, number>;
 };
 
 const YEARS_AHEAD = 6;
-const LABELS = [
-  "Total year Income",
-  "Total year expenses",
-  "Total year saldo",
-  "Average monthly income of the year",
-  "Average monthly expenses of the year",
-  "Average monthly saldo of the year",
+const LABEL_W = 250;
+type Line = { label: string; node: (a: { income: AnnualNode; expense: AnnualNode }) => AnnualNode | null; average: boolean; saldo?: boolean };
+const LINES: Line[] = [
+  { label: "Total year Income", node: (a) => a.income, average: false },
+  { label: "Total year expenses", node: (a) => a.expense, average: false },
+  { label: "Total year saldo", node: () => null, average: false, saldo: true },
+  { label: "Average monthly income of the year", node: (a) => a.income, average: true },
+  { label: "Average monthly expenses of the year", node: (a) => a.expense, average: true },
+  { label: "Average monthly saldo of the year", node: () => null, average: true, saldo: true },
 ];
 
-export function AnnualSummary({ payments, sources, version, currentExpected }: Props) {
+export function AnnualSummary({ payments, sources, version, currentItems, currentByCategory }: Props) {
   const { id, open, toggle } = useSection("Annual summary");
-  const [rows, setRows] = useState<ForecastRow[] | null>(null);
+  const [rows, setRows] = useState<RealRow[] | null>(null);
   const [error, setError] = useState("");
-  // Real totals per month, whatever the page's Show by unit is. Only loaded while the section is open.
+  // Which lines are opened up: "<line>" or "<line>|<category>".
+  const [opened, setOpened] = useState<Set<string>>(new Set());
+  const flip = (key: string) =>
+    setOpened((s) => {
+      const n = new Set(s);
+      if (!n.delete(key)) n.add(key);
+      return n;
+    });
+  // Real totals per month, category and subcategory, whatever the page's Show by unit is. Only loaded while open.
   useEffect(() => {
     if (!open) return;
     let live = true;
-    fetch("/api/summary").then(async (res) => {
+    fetch("/api/summary?subcategories=1").then(async (res) => {
       if (!live) return;
       if (!res.ok) return setError("Could not load the annual summary.");
       setError("");
@@ -43,8 +55,8 @@ export function AnnualSummary({ payments, sources, version, currentExpected }: P
     };
   }, [open, version]);
 
-  const years = useMemo(() => {
-    if (!open || !rows) return [];
+  const annual = useMemo(() => {
+    if (!open || !rows) return null;
     const today = new Date();
     const lastYear = today.getFullYear() + YEARS_AHEAD;
     const count = (lastYear - today.getFullYear()) * 12 + 12 - today.getMonth() - 1;
@@ -52,21 +64,96 @@ export function AnnualSummary({ payments, sources, version, currentExpected }: P
     return buildAnnual({
       realRows: rows,
       forecastItems: forecast.items,
+      currentItems,
       currentMonth: monthKey(today),
-      current: { income: currentExpected("income", rows), expense: currentExpected("expense", rows) },
+      currentByCategory: { income: currentByCategory("income", rows), expense: currentByCategory("expense", rows) },
       lastYear,
     });
-  }, [open, rows, payments, sources, currentExpected]);
+  }, [open, rows, payments, sources, currentItems, currentByCategory]);
 
-  const avg = (cents: number, months: number) => Math.round(cents / months);
-  const cells = (y: (typeof years)[number]) => [
-    y.income,
-    y.expense,
-    y.income + y.expense,
-    avg(y.income, y.months),
-    avg(y.expense, y.months),
-    avg(y.income + y.expense, y.months),
-  ];
+  const columns = annual?.columns ?? [];
+  const shade = (i: number) => (columns[i].current ? { background: NOW_BG } : {});
+  const cell = (line: Line, value: number, i: number, bold = false, key?: string) => {
+    const c = columns[i];
+    const shown = line.average ? Math.round(value / c.months) : value;
+    return (
+      <td
+        key={key ?? c.key}
+        title={line.average ? `Over ${c.months} month${c.months === 1 ? "" : "s"}` : undefined}
+        style={{ ...td("right", shown, false, c.projected), ...shade(i), fontWeight: bold ? 600 : undefined }}
+      >
+        {fmt(shown)}
+      </td>
+    );
+  };
+  const arrow = (isOpen: boolean) => (
+    <span aria-hidden style={{ display: "inline-block", width: 14, color: "var(--muted, #888)" }}>{isOpen ? "▾" : "▸"}</span>
+  );
+  const labelCell = (text: string, depth: number, toggleKey: string | null, isOpen: boolean) => {
+    const style = { ...td("left", undefined, true), minWidth: LABEL_W, width: LABEL_W, maxWidth: LABEL_W, paddingLeft: 10 + depth * 16 };
+    return toggleKey ? (
+      <td style={style} title={text}>
+        <button
+          type="button"
+          data-annual-toggle={toggleKey}
+          aria-expanded={isOpen}
+          onClick={() => flip(toggleKey)}
+          style={{ all: "unset", cursor: "pointer", display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+        >
+          {arrow(isOpen)}
+          {text}
+        </button>
+      </td>
+    ) : (
+      <td style={style} title={text}>
+        <span style={{ display: "inline-block", width: depth > 0 ? 14 : 0 }} />
+        {text}
+      </td>
+    );
+  };
+  const renderLine = (line: Line, a: NonNullable<typeof annual>) => {
+    const root = line.node(a);
+    const lineOpen = opened.has(line.label);
+    const out = [];
+    if (line.saldo) {
+      out.push(
+        <tr key={line.label}>
+          {labelCell(line.label, 0, null, false)}
+          {columns.map((c, i) => cell(line, a.income.values[i] + a.expense.values[i], i))}
+        </tr>
+      );
+      return out;
+    }
+    out.push(
+      <tr key={line.label}>
+        {labelCell(line.label, 0, root!.children.length > 0 ? line.label : null, lineOpen)}
+        {columns.map((c, i) => cell(line, root!.values[i], i))}
+      </tr>
+    );
+    if (lineOpen) {
+      for (const cat of root!.children) {
+        const catKey = `${line.label}|${cat.name}`;
+        const catOpen = opened.has(catKey);
+        out.push(
+          <tr key={catKey}>
+            {labelCell(cat.name, 1, cat.children.length > 0 ? catKey : null, catOpen)}
+            {columns.map((c, i) => cell(line, cat.values[i], i))}
+          </tr>
+        );
+        if (catOpen) {
+          for (const sub of cat.children) {
+            out.push(
+              <tr key={`${catKey}|${sub.name}`}>
+                {labelCell(sub.name, 2, null, false)}
+                {columns.map((c, i) => cell(line, sub.values[i], i))}
+              </tr>
+            );
+          }
+        }
+      }
+    }
+    return out;
+  };
   return (
     <section aria-label="Annual summary" style={cardStyle}>
       <SectionTitle id={id} open={open} onToggle={toggle} style={{ marginTop: 0 }}>Annual summary</SectionTitle>
@@ -77,35 +164,19 @@ export function AnnualSummary({ payments, sources, version, currentExpected }: P
             <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 13 }}>
               <thead>
                 <tr>
-                  <th style={{ ...th("left", true), minWidth: 190, width: 190, maxWidth: 190 }} />
-                  {years.map((y) => (
-                    <th key={y.year} style={{ ...th("right", false, y.projected), ...(y.current ? { background: NOW_BG } : {}) }}>
-                      {y.year}
+                  <th style={{ ...th("left", true), minWidth: LABEL_W, width: LABEL_W, maxWidth: LABEL_W }} />
+                  {columns.map((c, i) => (
+                    <th
+                      key={c.key}
+                      title={c.kind === "fact" ? "Everything real (fact) up to now, all time" : undefined}
+                      style={{ ...th("right", false, c.projected), ...shade(i), ...(c.kind === "fact" ? { borderLeft: "1px solid var(--line)", borderRight: "1px solid var(--line)" } : {}) }}
+                    >
+                      {c.label}
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody>
-                {LABELS.map((label, row) => (
-                  <tr key={label}>
-                    <td style={{ ...td("left", undefined, true), minWidth: 190, width: 190, maxWidth: 190 }} title={label}>
-                      {label}
-                    </td>
-                    {years.map((y) => {
-                      const value = cells(y)[row];
-                      return (
-                        <td
-                          key={y.year}
-                          title={row >= 3 ? `Over ${y.months} month${y.months === 1 ? "" : "s"}` : undefined}
-                          style={{ ...td("right", value, false, y.projected), ...(y.current ? { background: NOW_BG } : {}) }}
-                        >
-                          {fmt(value)}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
+              <tbody>{annual && LINES.map((line) => <Fragment key={line.label}>{renderLine(line, annual)}</Fragment>)}</tbody>
             </table>
           </div>
         </>
