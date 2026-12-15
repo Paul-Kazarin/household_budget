@@ -6,7 +6,7 @@ import { cardStyle } from "./cardStyle";
 import { MonthColumns, monthTableWidth } from "./MonthColumns";
 import { CategoryPieDialog, type PieAmount } from "./CategoryPieDialog";
 import { headerButtonStyle } from "./buttonStyle";
-import { MAX_FORECAST_DAYS, MAX_FORECAST_WEEKS, rangeText, type Unit } from "./period";
+import { MAX_PERIODS, rangeText, type Unit } from "./period";
 import { SectionTitle, useSection } from "./sections";
 import {
   NEGATIVE_FUTURE_VALUE,
@@ -97,7 +97,7 @@ export function SummaryTable({
   /** Opens the chart of the Expenses and Income totals per period (the "Total" label is the link). */
   onTotals?: () => void;
   hasDetails?: (category: string) => boolean;
-  /** "Number of months for forecast" and "Show by", shown in the heading. */
+  /** "Number of periods for forecast" and "Show by", shown in the heading. */
   controls?: ReactNode;
 }) {
   const names = [...new Set([...rows.map((r) => r.category), ...currentForecast.keys()])].sort((a, b) =>
@@ -446,8 +446,8 @@ export function SummaryTable({
       )}
       {open && hasRows && unit !== "month" && (
         <p style={{ fontSize: 13, margin: "6px 0 0", color: PROJECTED_LABEL }}>
-          By {unit}: the forecast covers up to {unit === "day" ? `${MAX_FORECAST_DAYS} days` : `${MAX_FORECAST_WEEKS} weeks`} from
-          today (or the months chosen, if fewer). Adjusting the current month's forecast is available by months.
+          By {unit}: the forecast covers the "Number of periods for forecast" {unit}s from today (up to {MAX_PERIODS[unit]}).
+          Adjusting the current month's forecast is available by months.
         </p>
       )}
       {open && hasRows && projectedMonths.size > 0 && (

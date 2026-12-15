@@ -10,8 +10,16 @@ export const UNITS: { value: Unit; label: string }[] = [
   { value: "month", label: "Months" },
 ];
 /** Longest forecast shown by day or by week, counted from today, so the tables stay readable. */
-export const MAX_FORECAST_DAYS = 365;
-export const MAX_FORECAST_WEEKS = 104;
+/** The default number of periods of forecast for each way of showing, and the most one can ask for. */
+export const DEFAULT_PERIODS: Record<Unit, number> = { month: 36, week: 104, day: 365 };
+export const MAX_PERIODS: Record<Unit, number> = { month: 60, week: 260, day: 730 };
+/** Periods of the past the Account flow chart shows unless told otherwise: a quarter of the forecast, at least 1. */
+export const defaultPast = (forecastPeriods: number) => Math.max(1, Math.round(forecastPeriods * 0.25));
+/** The most periods of the past one can ask for. */
+export const MAX_PAST: Record<Unit, number> = { month: 120, week: 520, day: 730 };
+/** The months of forecast items needed to cover `periods` periods of a unit (generateForecast works in months). */
+export const monthsFor = (periods: number, unit: Unit) =>
+  unit === "month" ? periods : Math.ceil((periods * (unit === "week" ? 7 : 1)) / 30) + 1;
 const pad = (n: number) => String(n).padStart(2, "0");
 const ymd = (dt: Date) => `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())}`;
 const utc = (iso: string) => {
@@ -71,13 +79,11 @@ export function rangeText(key: string, unit: Unit): string {
   return unit === "week" ? `${short(key, true)} to ${short(addDays(key, 6), true)}` : labelOf(key, unit);
 }
 /**
- * The last day shown: the end of the forecast (`months` months after the current one), but at most
- * 365 days (days) or 104 weeks (weeks) from today, extended to the end of its period.
+ * The last day shown: the end of the forecast, `periods` periods after the current one (months, weeks or days
+ * according to `unit`), extended to the end of its period.
  */
-export function horizonEnd(todayDate: Date, months: number, unit: Unit): string {
-  const monthsEnd = ymd(new Date(Date.UTC(todayDate.getFullYear(), todayDate.getMonth() + months + 1, 0)));
-  if (unit === "month") return monthsEnd;
+export function horizonEnd(todayDate: Date, periods: number, unit: Unit): string {
+  if (unit === "month") return ymd(new Date(Date.UTC(todayDate.getFullYear(), todayDate.getMonth() + periods + 1, 0)));
   const today = todayIso(todayDate);
-  const cap = addDays(today, unit === "day" ? MAX_FORECAST_DAYS : MAX_FORECAST_WEEKS * 7);
-  return lastDayOf(keyOf(monthsEnd < cap ? monthsEnd : cap, unit), unit);
+  return lastDayOf(keyOf(addDays(today, unit === "day" ? periods : periods * 7), unit), unit);
 }

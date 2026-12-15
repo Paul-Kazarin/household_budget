@@ -42,7 +42,7 @@ export function CashflowTable({
   projectedMonths: Set<string>;
   currentMonth: string;
   unit?: Unit;
-  /** "Number of months for forecast" and "Show by", shown in the heading. */
+  /** "Number of periods for forecast" and "Show by", shown in the heading. */
   controls?: ReactNode;
 }) {
   const scrollRef = useCenterOnMonth(currentMonth, months.length > 0, months.join(","));

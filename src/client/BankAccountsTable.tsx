@@ -33,7 +33,7 @@ export const hasBalance = (b: { balance_cents: number }) => b.balance_cents !== 
 // The third column is narrow: its header wraps onto three lines so the table still fits in the half-width card.
 const STATEMENT_CELL = { minWidth: 0, padding: "4px 6px" } as const;
 /** What the Cash accounts total is expected to do: the day it first gets above zero (null: not within the forecast). */
-export type PositiveForecast = { date: string | null; months: number };
+export type PositiveForecast = { date: string | null; horizon: string };
 function BalancesCard({
   title,
   empty,
@@ -110,7 +110,7 @@ function BalancesCard({
                     : undefined
                 }
               >
-                {positive && total <= 0 ? (positive.date ? `Positive on ${positive.date}` : `Not positive within ${positive.months} months`) : ""}
+                {positive && total <= 0 ? (positive.date ? `Positive on ${positive.date}` : `Not positive within ${positive.horizon}`) : ""}
               </td>
             </tr>
           </tfoot>

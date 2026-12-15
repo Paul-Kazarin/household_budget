@@ -182,7 +182,7 @@ function Body({
             Over these {rows.length} {noun}s: income {fmt(sumI)}, expenses {fmt(sumE)}, net {fmt(sumI + sumE)}. Past {noun}s are what really happened. The
             current {noun} (grey band) is Fact + Plan. Lighter columns are plan: the forecast from Spending - Recurring Payments and Earnings - Income (Net),
             plus anything already dated there. Both are drawn by size so you can compare them; hover a pair for the exact amounts (expenses are negative).
-            How far forward you can go follows "Number of months for forecast".
+            How far forward you can go follows "Number of periods for forecast".
           </p>
         </>
       )}

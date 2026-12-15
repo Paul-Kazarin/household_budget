@@ -7,8 +7,6 @@ import { SectionTitle, useSection } from "./sections";
 import { CASH_ACCOUNTS } from "./CashflowTable";
 
 const LAYOUT: ChartLayout = { width: 720, height: 300, left: 72, right: 30, top: 14, bottom: 40 };
-// How far back the line starts, when there is data: 36 months, 104 weeks or 365 days before the current one.
-const PAST = { month: 36, week: 104, day: 365 };
 const MAX_DOTS = 40; // beyond this the dots are hidden (hover targets stay)
 
 const axisLabel = (cents: number, step: number) =>
@@ -26,12 +24,15 @@ export function CashChart({
   accountId = null,
   onAccountChange,
   unit = "month",
+  pastPeriods,
   controls,
 }: {
   months: string[];
   cash: Map<string, number>;
   currentMonth: string;
   unit?: Unit;
+  /** How many periods before the current one to show (as far back as there is data). */
+  pastPeriods: number;
   /** The account the line shows (or all accounts). */
   accountName: string;
   /** What the account name's dropdown offers (the same choices as the Account flow row of the Cashflow table). */
@@ -39,7 +40,7 @@ export function CashChart({
   cashOption?: boolean;
   accountId?: number | typeof CASH_ACCOUNTS | null;
   onAccountChange?: (id: number | typeof CASH_ACCOUNTS) => void;
-  /** "Number of months for forecast" and "Show by", shown in the heading. */
+  /** "Number of periods for forecast" and "Show by", shown in the heading. */
   controls: ReactNode;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
@@ -67,7 +68,7 @@ export function CashChart({
       <span style={{ fontSize: 16, fontWeight: "normal", color: "var(--muted)", marginLeft: 8 }}>· {accountName}</span>
     );
   // Some past periods, the current one, then every future one.
-  const past = months.filter((m) => m < currentMonth).slice(-PAST[unit]);
+  const past = months.filter((m) => m < currentMonth).slice(pastPeriods > 0 ? -pastPeriods : months.length);
   const data = [...past, ...months.filter((m) => m >= currentMonth)].map((m) => ({ month: m, value: cash.get(m) ?? 0 }));
   const nowIndex = past.length;
   const future = data.filter((d) => d.month > currentMonth);

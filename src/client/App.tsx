@@ -6,7 +6,6 @@ import { SubcategorySelect, type Subcategory } from "./SubcategorySelect";
 import { MonthlyPayments, type Payment } from "./MonthlyPayments";
 import { IncomeSources, type Source } from "./IncomeSources";
 import {
-  DEFAULT_FORECAST_MONTHS,
   currentMonthForecast,
   MAX_FORECAST_MONTHS,
   generateForecast,
@@ -45,6 +44,11 @@ import {
   lastDayOf,
   todayIso,
   addDays,
+  DEFAULT_PERIODS,
+  MAX_PERIODS,
+  MAX_PAST,
+  defaultPast,
+  monthsFor,
   type Unit,
 } from "./period";
 import { ReviewDialog, UploadDialog, type Category, type ImportResult } from "./ImportDialogs";
@@ -119,9 +123,13 @@ export function App() {
   const [detailsOf, setDetailsOf] = useState<FlowTarget | null>(null); // the category whose Details chart is open
   const [accountsOpen, setAccountsOpen] = useState(false);
   const [loansOpen, setLoansOpen] = useState(false);
-  // Number of months to forecast: the text is what is typed, the number is the valid value in use.
-  const [forecastMonths, setForecastMonths] = useState(DEFAULT_FORECAST_MONTHS);
-  const [forecastText, setForecastText] = useState(String(DEFAULT_FORECAST_MONTHS));
+  // The forecast length in periods, one number for each way of showing (months, weeks, days). `…Typing` holds what is
+  // being typed while it is not yet a usable number; it is null when the box just shows the number in use.
+  const [forecastBy, setForecastBy] = useState<Record<Unit, number>>({ ...DEFAULT_PERIODS });
+  const [forecastTyping, setForecastTyping] = useState<string | null>(null);
+  // Periods of the past the Account flow chart shows; null = automatic (25% of the forecast).
+  const [pastBy, setPastBy] = useState<Record<Unit, number | null>>({ month: null, week: null, day: null });
+  const [pastTyping, setPastTyping] = useState<string | null>(null);
 
   // Balances count every transaction through today (local date). `before` is the last day of the previous
   // month: the balances on that day are the cash at the start of the current month (for the Cashflow table).
@@ -254,17 +262,40 @@ export function App() {
     load();
   };
 
-  // Typing in either "Number of months" box: more than the maximum snaps to it, a valid whole number is used
-  // straight away, anything else (empty, half-typed) waits and the last valid number stays in use.
+  const forecastPeriods = forecastBy[unit];
+  const pastAuto = defaultPast(forecastPeriods);
+  const pastPeriods = pastBy[unit] ?? pastAuto;
+  // Typing in the forecast or the past box: more than the maximum snaps to it, a valid whole number is used straight
+  // away, anything else (empty, half-typed) waits and the last valid number stays in use.
   const changeForecastText = (text: string) => {
     const n = Number(text);
-    if (text !== "" && Number.isInteger(n) && n > MAX_FORECAST_MONTHS) {
-      setForecastText(String(MAX_FORECAST_MONTHS));
-      setForecastMonths(MAX_FORECAST_MONTHS);
+    if (text !== "" && Number.isInteger(n) && n > MAX_PERIODS[unit]) {
+      setForecastTyping(null);
+      setForecastBy({ ...forecastBy, [unit]: MAX_PERIODS[unit] });
       return;
     }
-    setForecastText(text);
-    if (text !== "" && Number.isInteger(n) && n >= 1) setForecastMonths(n);
+    setForecastTyping(text);
+    if (text !== "" && Number.isInteger(n) && n >= 1) setForecastBy({ ...forecastBy, [unit]: n });
+  };
+  const changePastText = (text: string) => {
+    const n = Number(text);
+    if (text !== "" && Number.isInteger(n) && n > MAX_PAST[unit]) {
+      setPastTyping(null);
+      setPastBy({ ...pastBy, [unit]: MAX_PAST[unit] });
+      return;
+    }
+    setPastTyping(text);
+    if (text !== "" && Number.isInteger(n) && n >= 0) setPastBy({ ...pastBy, [unit]: n });
+  };
+  // Leaving the past box empty goes back to the automatic 25% of the forecast.
+  const finishPastText = () => {
+    if (pastTyping === "") setPastBy({ ...pastBy, [unit]: null });
+    setPastTyping(null);
+  };
+  const changeUnit = (u: Unit) => {
+    setUnit(u);
+    setForecastTyping(null);
+    setPastTyping(null);
   };
   // The Transfer category turns the form into a transfer between two accounts: the "To" dropdown appears.
   const isTransferForm = isTransfer(categories.find((c) => c.id === manualCategoryId)?.name);
@@ -272,11 +303,16 @@ export function App() {
   const forecastControls = (where: string) => (
     <ForecastControls
       where={where}
-      text={forecastText}
+      text={forecastTyping ?? String(forecastPeriods)}
       onTextChange={changeForecastText}
-      onBlur={() => setForecastText(String(forecastMonths))}
+      onBlur={() => setForecastTyping(null)}
       unit={unit}
-      onUnitChange={setUnit}
+      onUnitChange={changeUnit}
+      past={
+        where === "Account flow"
+          ? { text: pastTyping ?? String(pastPeriods), onTextChange: changePastText, onBlur: finishPastText, max: MAX_PAST[unit], auto: pastAuto }
+          : undefined
+      }
     />
   );
   const closeImport = () => {
@@ -308,7 +344,7 @@ export function App() {
   const forecast = generateForecast({
     payments,
     sources: incomeSources,
-    count: forecastMonths,
+    count: Math.min(MAX_FORECAST_MONTHS, monthsFor(forecastPeriods, unit)),
     today,
   });
   // The whole current month's forecast by category: the tables compare it with the real amounts.
@@ -317,7 +353,7 @@ export function App() {
   const currentKey = keyOf(todayStr, unit); // the current month, day or week
   // Days and weeks: what is still expected after today (the rest of this month, then the forecast),
   // up to the end of the forecast shown. Real transactions come from the per-day totals.
-  const end = horizonEnd(today, forecastMonths, unit);
+  const end = horizonEnd(today, forecastPeriods, unit);
   const planned =
     unit === "month"
       ? []
@@ -365,7 +401,7 @@ export function App() {
       [...currentItems, ...forecast.items].filter((i) => i.account !== null && cashNames.has(i.account)),
       todayStr
     ),
-    months: forecastMonths,
+    horizon: `${forecastPeriods} ${unit}${forecastPeriods === 1 ? "" : "s"}`,
   };
   const currentForecastBy = (kind: "expense" | "income") =>
     applyForecastOverrides(
@@ -396,7 +432,8 @@ export function App() {
   };
   // Columns. Months: those with data plus the forecast months. Days and weeks: every period from the
   // earliest real transaction (at most a year back for days, two years for weeks) to the end of the forecast.
-  const pastStart = addDays(todayStr, unit === "day" ? -365 : -728);
+  // The columns reach back at least a year (days) or two years (weeks), and further when the chart is asked for more.
+  const pastStart = addDays(todayStr, unit === "day" ? -Math.max(365, pastPeriods) : -Math.max(728, pastPeriods * 7));
   const firstData = summary.reduce((min, r) => (r.month < min ? r.month : min), todayStr);
   const months =
     unit === "month"
@@ -668,7 +705,7 @@ export function App() {
 
       </div>
       <div style={panelStyle}>
-      <CashChart months={months} cash={flowCash ?? cash} accountName={flowLabel} accounts={accounts} cashOption={cashAccounts.length > 0} accountId={flowId} onAccountChange={chooseFlowAccount} currentMonth={currentKey} unit={unit} controls={forecastControls("Account flow")} />
+      <CashChart months={months} cash={flowCash ?? cash} accountName={flowLabel} pastPeriods={pastPeriods} accounts={accounts} cashOption={cashAccounts.length > 0} accountId={flowId} onAccountChange={chooseFlowAccount} currentMonth={currentKey} unit={unit} controls={forecastControls("Account flow")} />
         <MonthlyPayments
           subcategories={subcategories}
           accounts={accounts}

@@ -1,5 +1,4 @@
 export const UNCATEGORIZED = "Uncategorized";
-export const DEFAULT_FORECAST_MONTHS = 36;
 export const MAX_FORECAST_MONTHS = 60; // 5 years after the current month
 
 export type ForecastItem = {

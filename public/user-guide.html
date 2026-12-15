@@ -362,8 +362,12 @@
         <table>
           <tr><th>Setting</th><th>What it does</th></tr>
           <tr>
-            <td><strong>Number of months for forecast</strong></td>
-            <td>How many months ahead the tables and charts go. 36 by default, 1 to 60.</td>
+            <td><strong>Number of periods for forecast</strong></td>
+            <td>How many periods ahead the tables and charts go. A period is a month, a week or a day, whichever <em>Show by</em> says. Each keeps its own number: 36 months by default (1 to 60), 104 weeks (1 to 260), 365 days (1 to 730).</td>
+          </tr>
+          <tr>
+            <td><strong>Number of periods for the past</strong></td>
+            <td>Only on the Account flow chart: how many periods before now it shows. Leave it empty for a quarter (25%) of the forecast number.</td>
           </tr>
           <tr>
             <td><strong>Show by</strong></td>
@@ -445,7 +449,7 @@
         </p>
         <h3>Account flow chart</h3>
         <p>
-          The chart (at the top of the right side) has a list next to its title: choose the account to show, or <strong>Cash accounts</strong>. It is the same list as in the Cashflow table, so changing one changes the other. The chart plots the Account flow row of the Cashflow table as a line: blue above zero, pink below. It starts in the past (up to 36 months, 104 weeks or 365 days, when there is data; grey dots,
+          The chart (at the top of the right side) has a list next to its title: choose the account to show, or <strong>Cash accounts</strong>. It is the same list as in the Cashflow table, so changing one changes the other. The chart plots the Account flow row of the Cashflow table as a line: blue above zero, pink below. It starts in the past (as many periods as you set in <em>Number of periods for the past</em>, when there is data; grey dots,
           with a dashed line where the past ends), the black dot is the current period, and the line continues through the forecast. Hover a point to see its
           value.
         </p>
