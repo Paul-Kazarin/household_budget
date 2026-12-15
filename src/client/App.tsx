@@ -5,6 +5,7 @@ import { CategorySelect } from "./CategorySelect";
 import { SubcategorySelect, type Subcategory } from "./SubcategorySelect";
 import { MonthlyPayments, type Payment } from "./MonthlyPayments";
 import { IncomeSources, type Source } from "./IncomeSources";
+import { AnnualSummary } from "./AnnualSummary";
 import {
   currentMonthForecast,
   MAX_FORECAST_MONTHS,
@@ -376,9 +377,9 @@ export function App() {
   const withoutTransfers = (m: Map<string, number>) => new Map([...m].filter(([category]) => !isTransfer(category)));
   // With the user's own adjustments applied.
   // Current month's "Fact + Plan" for one table (same sum the table shows).
-  const expectedOf = (kind: "expense" | "income") => {
+  const expectedOf = (kind: "expense" | "income", rows: SummaryRow[] = allRows) => {
     const reals = new Map<string, number>();
-    for (const r of allRows) {
+    for (const r of rows) {
       if (r.kind === kind && r.month === currentMonth && !isTransfer(r.category))
         reals.set(r.category, (reals.get(r.category) ?? 0) + r.total_cents);
     }
@@ -726,6 +727,12 @@ export function App() {
           reload={loadIncomeSources}
           accounts={accounts}
           onAccountsChanged={loadAccounts}
+        />
+        <AnnualSummary
+          payments={payments}
+          sources={incomeSources}
+          version={summaryRows}
+          currentExpected={(kind, monthlyRows) => expectedOf(kind, monthlyRows as SummaryRow[])}
         />
       </div>
 
