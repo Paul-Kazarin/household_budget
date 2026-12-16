@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cardStyle } from "./cardStyle";
 import { SectionTitle, useSection } from "./sections";
 import { buildAnnual, type AnnualNode, type RealRow } from "./annual";
@@ -72,6 +72,25 @@ export function AnnualSummary({ payments, sources, version, currentItems, curren
   }, [open, rows, payments, sources, currentItems, currentByCategory]);
 
   const columns = annual?.columns ?? [];
+  // Scroll so the current year is in the middle when the table first appears (not again on later updates, which would
+  // undo the user's own scrolling).
+  const scroller = useRef<HTMLDivElement>(null);
+  const centered = useRef(false);
+  useLayoutEffect(() => {
+    if (!annual) {
+      centered.current = false;
+      return;
+    }
+    const box = scroller.current;
+    const head = box?.querySelector<HTMLElement>("th[data-current-year]");
+    if (!box || !head || centered.current) return;
+    centered.current = true;
+    const boxRect = box.getBoundingClientRect();
+    const headRect = head.getBoundingClientRect();
+    // the first column stays in place, so the middle is that of the space to its right
+    const label = box.querySelector<HTMLElement>("thead th")?.getBoundingClientRect().width ?? LABEL_W;
+    box.scrollLeft += headRect.left - boxRect.left - (label + (boxRect.width - label - headRect.width) / 2);
+  }, [annual]);
   const shade = (i: number) => (columns[i].current ? { background: NOW_BG } : {});
   const cell = (line: Line, value: number, i: number, bold = false, key?: string) => {
     const c = columns[i];
@@ -160,7 +179,7 @@ export function AnnualSummary({ payments, sources, version, currentItems, curren
       {open && (
         <>
           {error && <p style={{ color: "var(--err)" }}>{error}</p>}
-          <div style={{ overflowX: "auto" }}>
+          <div ref={scroller} style={{ overflowX: "auto" }}>
             <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 13 }}>
               <thead>
                 <tr>
@@ -168,6 +187,7 @@ export function AnnualSummary({ payments, sources, version, currentItems, curren
                   {columns.map((c, i) => (
                     <th
                       key={c.key}
+                      data-current-year={c.current ? "" : undefined}
                       title={c.kind === "fact" ? "Everything real (fact) up to now, all time" : undefined}
                       style={{ ...th("right", false, c.projected), ...shade(i), ...(c.kind === "fact" ? { borderLeft: "1px solid var(--line)", borderRight: "1px solid var(--line)" } : {}) }}
                     >
