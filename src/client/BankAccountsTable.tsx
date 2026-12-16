@@ -106,7 +106,7 @@ function BalancesCard({
                 style={{ ...td("right"), ...STATEMENT_CELL, whiteSpace: "normal", fontSize: 11, fontWeight: "normal", color: "var(--fc)", borderTop: "2px solid var(--text2)" }}
                 title={
                   positive && total <= 0
-                    ? "Starting from the current total and adding the forecast payments and income dated after today (Spending - Recurring Payments and Earnings - Income (Net)) for the cash accounts, this is the first day the total is above zero. Real transactions dated in the future are not included."
+                    ? "Starting from the current total and adding the forecast payments and income dated after today (Spending - Recurring Payments and Earnings - Income (Net)) for the cash accounts, this is the first day from which the total stays above zero (a day it goes above zero and then falls back does not count). Real transactions dated in the future are not included."
                     : undefined
                 }
               >
