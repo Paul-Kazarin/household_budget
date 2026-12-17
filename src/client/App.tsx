@@ -64,7 +64,7 @@ type ForecastOverride = {
 };
 
 const NO_FORECAST = new Map<string, number>();
-export function App() {
+export function Dashboard() {
   // Real totals. In Days and Weeks they are loaded per day and grouped here; `summaryUnit` says which
   // load the rows belong to, so rows of another unit are never shown for a moment after switching.
   const [summaryRows, setSummary] = useState<SummaryRow[]>([]);
