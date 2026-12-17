@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Dashboard } from "./App";
+import { THEMES, applyTheme, loadTheme, type ThemeId } from "./themes";
 
 /** The page's tabs. Only the Dashboard has content so far; the others are empty for now. */
 export const TABS = [
@@ -16,6 +17,14 @@ const fromHash = (): TabId => TABS.find((t) => `#${t.id}` === window.location.ha
 
 export function App() {
   const [tab, setTab] = useState<TabId>(fromHash);
+  const [me, setMe] = useState<string | null>(null);
+  const [theme, setTheme] = useState<ThemeId>(loadTheme);
+  useEffect(() => {
+    fetch("/api/me")
+      .then((r): Promise<{ email: string } | null> => (r.ok ? r.json() : Promise.resolve(null)))
+      .then((d) => setMe(d?.email ?? null))
+      .catch(() => setMe(null));
+  }, []);
   useEffect(() => {
     const onHash = () => setTab(fromHash());
     window.addEventListener("hashchange", onHash);
@@ -27,8 +36,8 @@ export function App() {
     setTab(id);
   };
   return (
-    <div style={{ fontFamily: "sans-serif" }}>
-      <div role="tablist" aria-label="Pages" style={{ display: "flex", gap: 4, padding: "6px 16px 0", borderBottom: "1px solid var(--border)", background: "var(--card)" }}>
+    <div style={{ fontFamily: "sans-serif", ...(tab === "user-guide" ? { height: "calc(100vh - 16px)", display: "flex", flexDirection: "column" } : {}) }}>
+      <div role="tablist" aria-label="Pages" style={{ display: "flex", alignItems: "flex-end", gap: 4, padding: "6px 16px 0", borderBottom: "1px solid var(--border)", background: "var(--card)" }}>
         {TABS.map((t) => {
           const active = t.id === tab;
           return (
@@ -59,9 +68,43 @@ export function App() {
             </button>
           );
         })}
+        {/* Top right corner of the page, whatever the tab */}
+        {me && (
+          <span data-account style={{ marginLeft: "auto", alignSelf: "center", fontSize: 12, color: "var(--muted)", whiteSpace: "nowrap", paddingBottom: 4 }}>
+            Signed in as <strong>{me}</strong> ·{" "}
+            <a href="/cdn-cgi/access/logout" style={{ color: "var(--link)" }}>
+              Sign out
+            </a>{" "}
+            ·{" "}
+            <select
+              aria-label="Colour theme"
+              title="Colour theme"
+              value={theme}
+              style={{ fontSize: 12 }}
+              onChange={(e) => {
+                const id = e.target.value as ThemeId;
+                setTheme(id);
+                applyTheme(id);
+              }}
+            >
+              {THEMES.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </span>
+        )}
       </div>
-      <div role="tabpanel" id="tab-panel" aria-labelledby={`tab-${tab}`}>
-        {tab === "dashboard" ? <Dashboard /> : <div data-empty-tab={tab} style={{ minHeight: "60vh", background: "var(--page)" }} />}
+      <div role="tabpanel" id="tab-panel" aria-labelledby={`tab-${tab}`} style={tab === "user-guide" ? { flex: 1, minHeight: 0 } : undefined}>
+        {tab === "dashboard" ? (
+          <Dashboard />
+        ) : tab === "user-guide" ? (
+          // The guide is its own page (it keeps its own light colours); it fills the space under the tabs and scrolls inside.
+          <iframe title="User guide" src="/user-guide.html" data-user-guide style={{ display: "block", width: "100%", height: "100%", border: 0, background: "#fff" }} />
+        ) : (
+          <div data-empty-tab={tab} style={{ minHeight: "60vh", background: "var(--page)" }} />
+        )}
       </div>
     </div>
   );

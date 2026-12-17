@@ -192,7 +192,7 @@ The "Bank accounts" button next to it works the same way for bank accounts: add,
 
 ## User guide
 
-The **User guide** button in the page header, next to Categories and Bank accounts, opens `user-guide.html` in a new browser tab. It is a plain HTML page for the people who use the app (no setup or developer details): getting started, every section of the page, transfers, importing, the forecast, the Details charts, the colours and symbols, and a short Q&A. It lives in `public/user-guide.html`, which Vite copies to `dist/` on build, so it is deployed with the app and behind the same login. Edit that file to change the guide. When a feature changes, update the guide too.
+The **User Guide** tab shows `user-guide.html` inside the page (an iframe filling the space under the tabs, scrolling on its own; the old header button that opened it in a new browser tab is gone). The file can still be opened directly at `/user-guide.html`. It is a plain HTML page for the people who use the app (no setup or developer details): getting started, every section of the page, transfers, importing, the forecast, the Details charts, the colours and symbols, and a short Q&A. It lives in `public/user-guide.html`, which Vite copies to `dist/` on build, so it is deployed with the app and behind the same login. Edit that file to change the guide. When a feature changes, update the guide too.
 
 ## Spending - Recurring Payments table
 
@@ -204,7 +204,7 @@ The table under it, **Earnings - Income (Net)**, lists the income you expect (a 
 
 ## Tabs
 
-A row of five tabs sits at the top of the page: **Dashboard**, **Earnings**, **Spendings**, **Loans Info** and **User Guide**. Everything the app does is on the Dashboard (including its header buttons, Loans info and User guide among them); the other four tabs are empty for now. The chosen tab is kept in the address (`#earnings`, `#spendings`, `#loans-info`, `#user-guide`; none for the Dashboard), so a reload or the browser's back button returns to it. Leaving the Dashboard unmounts it, so it loads fresh when you come back (the layout choices that are stored in the browser, such as open sections, periods and the colour theme, stay). The code is `src/client/Tabs.tsx` (the Dashboard itself is `Dashboard` in `src/client/App.tsx`).
+A row of five tabs sits at the top of the page: **Dashboard**, **Earnings**, **Spendings**, **Loans Info** and **User Guide**. Everything the app does is on the Dashboard (its header buttons are Categories, Bank accounts and Loans info); **User Guide** shows the user guide and the other three tabs are empty for now. **Signed in as …, Sign out** and the colour theme list sit at the top right of the tab bar, so they show on every tab (they used to be on the Dashboard only). The chosen tab is kept in the address (`#earnings`, `#spendings`, `#loans-info`, `#user-guide`; none for the Dashboard), so a reload or the browser's back button returns to it. Leaving the Dashboard unmounts it, so it loads fresh when you come back (the layout choices that are stored in the browser, such as open sections, periods and the colour theme, stay). The code is `src/client/Tabs.tsx` (it also holds the signed-in user and theme list; the Dashboard itself is `Dashboard` in `src/client/App.tsx`).
 
 ## Annual summary
 

@@ -32,7 +32,6 @@ import { CashflowTable } from "./CashflowTable";
 import { CashChart } from "./CashChart";
 import { ForecastControls } from "./ForecastControls";
 import { UpdateCheck } from "./UpdateCheck";
-import { THEMES, applyTheme, loadTheme, type ThemeId } from "./themes";
 import { BankAccountsTable, LAST_TRANSACTIONS, type AccountBalance } from "./BankAccountsTable";
 import { BANK_ACCOUNTS, CATEGORIES, EditListDialog } from "./EditListDialog";
 import { runningCash } from "./cashflow";
@@ -70,7 +69,6 @@ export function Dashboard() {
   const [summaryRows, setSummary] = useState<SummaryRow[]>([]);
   const [summaryUnit, setSummaryUnit] = useState<Unit>("month");
   const [unit, setUnit] = useState<Unit>("month");
-  const [me, setMe] = useState<string | null>(null);
   // Real totals of the account chosen for the Account flow row and chart (same unit rules). `flowLoaded`
   // says which unit and account they belong to, so stale rows are never shown after a change.
   const [flowRows, setFlowRows] = useState<SummaryRow[]>([]);
@@ -117,7 +115,6 @@ export function Dashboard() {
   const [stage, setStage] = useState<"closed" | "upload" | "review">("closed");
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [detail, setDetail] = useState<Detail | null>(null);
-  const [theme, setTheme] = useState<ThemeId>(loadTheme);
   const addSection = useSection("Add transactions");
   const [totalsOpen, setTotalsOpen] = useState(false);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
@@ -202,10 +199,6 @@ export function Dashboard() {
     load();
   }, [unit, flowId]);
   useEffect(() => {
-    fetch("/api/me")
-      .then((r): Promise<{ email: string } | null> => (r.ok ? r.json() : Promise.resolve(null)))
-      .then((d: { email: string } | null) => setMe(d?.email ?? null))
-      .catch(() => setMe(null));
     loadCategories();
     loadSubcategories();
     loadAccounts();
@@ -556,33 +549,6 @@ export function Dashboard() {
         position: "relative",
       }}
     >
-      {/* Top right corner of the page */}
-      {me && (
-        <span style={{ position: "absolute", top: 3, right: 16, fontSize: 12, color: "var(--muted)", zIndex: 2 }}>
-          Signed in as <strong>{me}</strong> ·{" "}
-          <a href="/cdn-cgi/access/logout" style={{ color: "var(--link)" }}>
-            Sign out
-          </a>{" "}
-          ·{" "}
-          <select
-            aria-label="Colour theme"
-            title="Colour theme"
-            value={theme}
-            style={{ fontSize: 12 }}
-            onChange={(e) => {
-              const id = e.target.value as ThemeId;
-              setTheme(id);
-              applyTheme(id);
-            }}
-          >
-            {THEMES.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.label}
-              </option>
-            ))}
-          </select>
-        </span>
-      )}
       {/* minWidth 0 lets wide tables scroll inside the half instead of stretching it */}
       <div style={{ ...panelStyle, borderRight: "1px solid var(--border)" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -597,10 +563,6 @@ export function Dashboard() {
         <button onClick={() => setLoansOpen(true)} style={headerButtonStyle}>
           Loans info
         </button>
-        {/* The user guide opens in a new browser tab. */}
-        <a href="/user-guide.html" target="_blank" rel="noopener" title="Open the user guide in a new tab" style={headerButtonStyle}>
-          User guide
-        </a>
       </div>
       {notice && <p style={{ background: "var(--notice)", padding: 8, margin: 0 }}>{notice}</p>}
       {error && <p style={{ color: "var(--err)", margin: 0 }}>{error}</p>}
