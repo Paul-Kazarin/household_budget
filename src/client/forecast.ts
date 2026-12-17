@@ -1,5 +1,5 @@
 export const UNCATEGORIZED = "Uncategorized";
-export const MAX_FORECAST_MONTHS = 60; // 5 years after the current month
+export const MAX_FORECAST_MONTHS = 120; // 10 years after the current month
 
 export type ForecastItem = {
   date: string; // YYYY-MM-DD
@@ -282,7 +282,7 @@ export function forecastedValue(
 
 /**
  * Builds the forecast: one item per expected payment and payday, for the `count` months after the
- * current one (at most 60). Real transactions dated in those months are not part of the forecast;
+ * current one (at most 120). Real transactions dated in those months are not part of the forecast;
  * the page adds them on top.
  * Expenses come from Spending - Recurring Payments (from their start date at their frequency, up to their end date).
  * Income comes from the Earnings - Income (Net) table (from its starting date). Sources without a starting date

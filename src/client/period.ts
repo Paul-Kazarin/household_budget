@@ -12,7 +12,7 @@ export const UNITS: { value: Unit; label: string }[] = [
 /** Longest forecast shown by day or by week, counted from today, so the tables stay readable. */
 /** The default number of periods of forecast for each way of showing, and the most one can ask for. */
 export const DEFAULT_PERIODS: Record<Unit, number> = { month: 36, week: 104, day: 365 };
-export const MAX_PERIODS: Record<Unit, number> = { month: 60, week: 260, day: 730 };
+export const MAX_PERIODS: Record<Unit, number> = { month: 120, week: 520, day: 3650 };
 /** Periods of the past the Account flow chart shows unless told otherwise: a quarter of the forecast, at least 1. */
 export const defaultPast = (forecastPeriods: number) => Math.max(1, Math.round(forecastPeriods * 0.25));
 /** The most periods of the past one can ask for. */
