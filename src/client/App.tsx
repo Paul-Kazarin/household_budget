@@ -4,7 +4,7 @@ import { AccountSelect, type Account } from "./AccountSelect";
 import { CategorySelect } from "./CategorySelect";
 import { SubcategorySelect, type Subcategory } from "./SubcategorySelect";
 import { MonthlyPayments, type Payment } from "./MonthlyPayments";
-import { IncomeSources, type Source } from "./IncomeSources";
+import type { Source } from "./IncomeSources";
 import { AnnualSummary } from "./AnnualSummary";
 import {
   currentMonthForecast,
@@ -691,15 +691,6 @@ export function Dashboard() {
           onCategoriesChanged={loadCategories}
           payments={payments}
           reload={loadPayments}
-        />
-        <IncomeSources
-          subcategories={subcategories}
-          categories={categories}
-          onCategoriesChanged={loadCategories}
-          sources={incomeSources}
-          reload={loadIncomeSources}
-          accounts={accounts}
-          onAccountsChanged={loadAccounts}
         />
         <AnnualSummary
           payments={payments}

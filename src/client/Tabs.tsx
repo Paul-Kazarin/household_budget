@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Dashboard } from "./App";
+import { Earnings } from "./Earnings";
 import { LoansInfo } from "./LoansInfo";
 import { THEMES, applyTheme, loadTheme, type ThemeId } from "./themes";
 
-/** The page's tabs. Only the Dashboard has content so far; the others are empty for now. */
+/** The page's tabs. Spendings is still empty. */
 export const TABS = [
   { id: "dashboard", label: "Dashboard" },
   { id: "earnings", label: "Earnings" },
@@ -100,6 +101,8 @@ export function App() {
       <div role="tabpanel" id="tab-panel" aria-labelledby={`tab-${tab}`} style={tab === "user-guide" ? { flex: 1, minHeight: 0 } : undefined}>
         {tab === "dashboard" ? (
           <Dashboard />
+        ) : tab === "earnings" ? (
+          <Earnings />
         ) : tab === "loans-info" ? (
           <LoansInfo />
         ) : tab === "user-guide" ? (

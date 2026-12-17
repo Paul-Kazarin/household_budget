@@ -10,6 +10,7 @@ export const DEFAULT_OPEN: Record<string, boolean> = {
   "cash-accounts": true,
   "add-transactions": true,
   "account-flow": true,
+  "earnings-income-net": true, // the only section of the Earnings tab
 };
 const KEY = "sectionsOpen";
 /** "Cash accounts" -> "cash-accounts", "Earnings - Income (Net)" -> "earnings-income-net". */
