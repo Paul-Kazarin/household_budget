@@ -3,7 +3,7 @@ import { type ImportRow } from "./csv";
 import { AccountSelect, type Account } from "./AccountSelect";
 import { CategorySelect } from "./CategorySelect";
 import { SubcategorySelect, type Subcategory } from "./SubcategorySelect";
-import { MonthlyPayments, type Payment } from "./MonthlyPayments";
+import type { Payment } from "./MonthlyPayments";
 import type { Source } from "./IncomeSources";
 import { AnnualSummary } from "./AnnualSummary";
 import {
@@ -683,15 +683,6 @@ export function Dashboard() {
       </div>
       <div style={panelStyle}>
       <CashChart months={months} cash={flowCash ?? cash} accountName={flowLabel} pastPeriods={pastPeriods} accounts={accounts} cashOption={cashAccounts.length > 0} accountId={flowId} onAccountChange={chooseFlowAccount} currentMonth={currentKey} unit={unit} controls={forecastControls("Account flow")} />
-        <MonthlyPayments
-          subcategories={subcategories}
-          accounts={accounts}
-          onAccountsChanged={loadAccounts}
-          categories={categories}
-          onCategoriesChanged={loadCategories}
-          payments={payments}
-          reload={loadPayments}
-        />
         <AnnualSummary
           payments={payments}
           sources={incomeSources}

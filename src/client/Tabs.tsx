@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { Dashboard } from "./App";
 import { Earnings } from "./Earnings";
 import { LoansInfo } from "./LoansInfo";
+import { Spendings } from "./Spendings";
 import { THEMES, applyTheme, loadTheme, type ThemeId } from "./themes";
 
-/** The page's tabs. Spendings is still empty. */
+/** The page's tabs. Each one but the Dashboard holds its own sections. */
 export const TABS = [
   { id: "dashboard", label: "Dashboard" },
   { id: "earnings", label: "Earnings" },
@@ -103,6 +104,8 @@ export function App() {
           <Dashboard />
         ) : tab === "earnings" ? (
           <Earnings />
+        ) : tab === "spendings" ? (
+          <Spendings />
         ) : tab === "loans-info" ? (
           <LoansInfo />
         ) : tab === "user-guide" ? (
