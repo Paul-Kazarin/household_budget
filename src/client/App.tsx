@@ -20,7 +20,6 @@ import {
 } from "./forecast";
 import { cardStyle, panelStyle } from "./cardStyle";
 import { headerButtonStyle } from "./buttonStyle";
-import { LoansDialog } from "./LoansDialog";
 import { CategoryFlowDialog, type FlowTarget } from "./CategoryFlowDialog";
 import { TotalsDialog } from "./TotalsDialog";
 import { firstPositiveDate } from "./cashForecast";
@@ -120,7 +119,6 @@ export function Dashboard() {
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [detailsOf, setDetailsOf] = useState<FlowTarget | null>(null); // the category whose Details chart is open
   const [accountsOpen, setAccountsOpen] = useState(false);
-  const [loansOpen, setLoansOpen] = useState(false);
   // The forecast length in periods, one number for each way of showing (months, weeks, days). `…Typing` holds what is
   // being typed while it is not yet a usable number; it is null when the box just shows the number in use.
   const [forecastBy, setForecastBy] = useState<Record<Unit, number>>({ ...DEFAULT_PERIODS });
@@ -560,9 +558,6 @@ export function Dashboard() {
         <button onClick={() => setAccountsOpen(true)} style={headerButtonStyle}>
           Bank accounts
         </button>
-        <button onClick={() => setLoansOpen(true)} style={headerButtonStyle}>
-          Loans info
-        </button>
       </div>
       {notice && <p style={{ background: "var(--notice)", padding: 8, margin: 0 }}>{notice}</p>}
       {error && <p style={{ color: "var(--err)", margin: 0 }}>{error}</p>}
@@ -715,7 +710,6 @@ export function Dashboard() {
         />
       </div>
 
-      <LoansDialog open={loansOpen} onClose={() => setLoansOpen(false)} />
       <EditListDialog
         open={categoriesOpen}
         config={CATEGORIES}

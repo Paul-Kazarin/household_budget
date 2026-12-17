@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
-import { Dialog } from "./Dialog";
+import { cardStyle, panelStyle } from "./cardStyle";
 import { bpToText, loanTotals, paidOffCents, paidOffPercent, rateToBp, type Loan } from "./loans";
 import { toCents } from "./money";
 import { fmt } from "./tableStyles";
@@ -36,17 +36,18 @@ const toDraft = (l: Loan): Draft => ({
   end: l.end_date ?? "",
 });
 
-/** The user's loans: add, edit and delete them. Paid off and the totals are calculated. */
-export function LoansDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** The Loans Info tab: the user's loans, to add, edit and delete. Paid off and the totals are calculated. */
+export function LoansInfo() {
   return (
-    <Dialog open={open} onClose={onClose} title="Loans info" width={1300}>
-      {open && <Editor onClose={onClose} />}
-    </Dialog>
+    <div style={panelStyle}>
+      <section aria-label="Loans info" style={cardStyle}>
+        <h2 style={{ margin: "0 0 12px", fontSize: 22 }}>Loans info</h2>
+        <Editor />
+      </section>
+    </div>
   );
 }
-
-// Rendered only while the dialog is open, so its state resets each time.
-function Editor({ onClose }: { onClose: () => void }) {
+function Editor() {
   const [loans, setLoans] = useState<Loan[] | null>(null);
   const [error, setError] = useState("");
   const [draftNew, setDraftNew] = useState<Draft>(EMPTY);
@@ -172,7 +173,7 @@ function Editor({ onClose }: { onClose: () => void }) {
       {loans === null ? (
         <p>Loading…</p>
       ) : (
-        <div style={{ overflowX: "auto", maxHeight: "55vh", overflowY: "auto" }}>
+        <div style={{ overflowX: "auto" }}>
           <table style={{ borderCollapse: "collapse", width: "100%" }}>
             <thead>
               <tr style={{ position: "sticky", top: 0, background: "var(--card)" }}>
@@ -305,9 +306,6 @@ function Editor({ onClose }: { onClose: () => void }) {
         adds the amounts up, its percentage is of the combined initial amount, and its interest rate is the average weighted
         by what is still owed. Click a loan to edit it (Enter saves, Esc cancels). The monthly payment, the description and the end date are optional.
       </p>
-      <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
-        <button onClick={onClose}>Close</button>
-      </div>
     </>
   );
 }

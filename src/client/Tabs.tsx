@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Dashboard } from "./App";
+import { LoansInfo } from "./LoansInfo";
 import { THEMES, applyTheme, loadTheme, type ThemeId } from "./themes";
 
 /** The page's tabs. Only the Dashboard has content so far; the others are empty for now. */
@@ -99,6 +100,8 @@ export function App() {
       <div role="tabpanel" id="tab-panel" aria-labelledby={`tab-${tab}`} style={tab === "user-guide" ? { flex: 1, minHeight: 0 } : undefined}>
         {tab === "dashboard" ? (
           <Dashboard />
+        ) : tab === "loans-info" ? (
+          <LoansInfo />
         ) : tab === "user-guide" ? (
           // The guide is its own page (it keeps its own light colours); it fills the space under the tabs and scrolls inside.
           <iframe title="User guide" src="/user-guide.html" data-user-guide style={{ display: "block", width: "100%", height: "100%", border: 0, background: "#fff" }} />
