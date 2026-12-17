@@ -14,6 +14,7 @@ import { SubcategorySelect, type Subcategory } from "./SubcategorySelect";
 import { cardStyle } from "./cardStyle";
 import type { Category } from "./ImportDialogs";
 import { SectionTitle, useSection } from "./sections";
+import { t } from "./i18n";
 
 export type Payment = {
   id: number;
@@ -91,7 +92,7 @@ export function MonthlyPayments({
   const add = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
-    if (accountId === null) return setError("Choose where the payment comes from.");
+    if (accountId === null) return setError(t("Choose where the payment comes from."));
     const f = new FormData(form);
     const res = await fetch("/api/monthly-payments", {
       method: "POST",
@@ -108,7 +109,7 @@ export function MonthlyPayments({
         end_date: f.get("end") || null,
       }),
     });
-    if (!res.ok) return setError("Could not add the payment. Check the fields and try again.");
+    if (!res.ok) return setError(t("Could not add the payment. Check the fields and try again."));
     setError("");
     form.reset();
     setCategoryId(null);
@@ -139,9 +140,9 @@ export function MonthlyPayments({
 
   const saveEdit = async () => {
     if (editingId === null || !draft) return;
-    if (draft.account_id === null) return setError("Choose where the payment comes from.");
-    if (!draft.start) return setError("Choose the start date.");
-    if (draft.end && draft.end < draft.start) return setError("The end date is before the start date.");
+    if (draft.account_id === null) return setError(t("Choose where the payment comes from."));
+    if (!draft.start) return setError(t("Choose the start date."));
+    if (draft.end && draft.end < draft.start) return setError(t("The end date is before the start date."));
     const res = await fetch(`/api/monthly-payments/${editingId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -157,7 +158,7 @@ export function MonthlyPayments({
         end_date: draft.end || null,
       }),
     });
-    if (!res.ok) return setError("Could not save. Check the fields and try again.");
+    if (!res.ok) return setError(t("Could not save. Check the fields and try again."));
     setError("");
     cancelEdit();
     reload();
@@ -180,9 +181,9 @@ export function MonthlyPayments({
   };
 
   const remove = async (p: Payment) => {
-    if (!window.confirm(`Delete the monthly payment to "${p.where_to}" (${fmt(p.amount_cents)})?`)) return;
+    if (!window.confirm(t("Delete the monthly payment to \"{to}\" ({amount})?", { to: p.where_to, amount: fmt(p.amount_cents) }))) return;
     const res = await fetch(`/api/monthly-payments/${p.id}`, { method: "DELETE" });
-    if (!res.ok) return setError("Could not delete the payment.");
+    if (!res.ok) return setError(t("Could not delete the payment."));
     reload();
   };
 
@@ -197,10 +198,10 @@ export function MonthlyPayments({
 
   return (
     <section
-      aria-label="Spending - Recurring Payments"
+      aria-label={t("Spending - Recurring Payments")}
       style={cardStyle}
     >
-      <SectionTitle id={sectionKey} open={open} onToggle={toggle} style={{ marginTop: 0 }}>Spending - Recurring Payments</SectionTitle>
+      <SectionTitle id={sectionKey} open={open} onToggle={toggle} style={{ marginTop: 0 }}>{t("Spending - Recurring Payments")}</SectionTitle>
       {open && (
         <>
       {error && <p style={{ color: "var(--err)" }}>{error}</p>}
@@ -208,24 +209,24 @@ export function MonthlyPayments({
         <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 13 }}>
           <thead>
             <tr>
-              <th style={th}>Bank Account</th>
-              <th style={th}>Payee</th>
-              <th style={th}>What for</th>
-              <th style={th}>Category</th>
-              <th style={th}>Sub&shy;category</th>
-              <th style={th}>Frequency</th>
-              <th style={th}>Start date</th>
-              <th style={th}>End date</th>
-              <th style={th}>Next payment date</th>
-              <th style={{ ...th, textAlign: "right" }}>Amount</th>
-              <th style={{ ...th, textAlign: "right" }}>Per month</th>
+              <th style={th}>{t("Bank Account")}</th>
+              <th style={th}>{t("Payee")}</th>
+              <th style={th}>{t("What for")}</th>
+              <th style={th}>{t("Category")}</th>
+              <th style={th}>{t("Subcategory")}</th>
+              <th style={th}>{t("Frequency")}</th>
+              <th style={th}>{t("Start date")}</th>
+              <th style={th}>{t("End date")}</th>
+              <th style={th}>{t("Next payment date")}</th>
+              <th style={{ ...th, textAlign: "right" }}>{t("Amount")}</th>
+              <th style={{ ...th, textAlign: "right" }}>{t("Per month")}</th>
               <th style={{ ...th, ...noLine }} />
             </tr>
           </thead>
           <tbody>
             {payments.length === 0 && (
               <tr>
-                <td style={{ ...td, ...noLine }} colSpan={12}>No monthly payments yet.</td>
+                <td style={{ ...td, ...noLine }} colSpan={12}>{t("No monthly payments yet.")}</td>
               </tr>
             )}
             {sortByNextPayment(payments, today).map((p) =>
@@ -241,7 +242,7 @@ export function MonthlyPayments({
                   </td>
                   <td style={td}>
                     <input
-                      aria-label="Payee"
+                      aria-label={t("Payee")}
                       autoFocus
                       value={draft.where_to}
                       maxLength={200}
@@ -251,7 +252,7 @@ export function MonthlyPayments({
                   </td>
                   <td style={td}>
                     <input
-                      aria-label="What for"
+                      aria-label={t("What for")}
                       value={draft.what_for}
                       maxLength={200}
                       style={{ width: 70 }}
@@ -279,7 +280,7 @@ export function MonthlyPayments({
                   </td>
                   <td style={tdNoWrap}>
                     <input
-                      aria-label="Start date"
+                      aria-label={t("Start date")}
                       type="date"
                       style={{ fontSize: 12, width: 104 }}
                       value={draft.start}
@@ -288,7 +289,7 @@ export function MonthlyPayments({
                   </td>
                   <td style={tdNoWrap}>
                     <input
-                      aria-label="End date"
+                      aria-label={t("End date")}
                       type="date"
                       style={{ fontSize: 12, width: 104 }}
                       value={draft.end}
@@ -299,7 +300,7 @@ export function MonthlyPayments({
                   <td style={tdNoWrap} />
                   <td style={tdNoWrap}>
                     <input
-                      aria-label="Amount"
+                      aria-label={t("Amount")}
                       type="number"
                       step="0.01"
                       min="0.01"
@@ -319,13 +320,13 @@ export function MonthlyPayments({
                       boxShadow: "-8px 0 8px -8px rgba(0,0,0,0.35)", // also replaces the column line: it is the last column
                     }}
                   >
-                    <button onClick={saveEdit}>Save</button> <button onClick={cancelEdit}>Cancel</button>
+                    <button onClick={saveEdit}>{t("Save")}</button> <button onClick={cancelEdit}>{t("Cancel")}</button>
                   </td>
                 </tr>
               ) : (
                 <tr
                   key={p.id}
-                  title={editingId === null ? "Click to edit" : undefined}
+                  title={editingId === null ? t("Click to edit") : undefined}
                   tabIndex={0}
                   onClick={() => {
                     if (editingId === null) startEdit(p);
@@ -353,7 +354,7 @@ export function MonthlyPayments({
                   </td>
                   <td style={{ ...tdNoWrap, ...noLine }}>
                     <button
-                      aria-label={`Delete ${p.where_to}`}
+                      aria-label={t("Delete {name}", { name: p.where_to })}
                       onClick={(e) => {
                         e.stopPropagation();
                         remove(p);
@@ -369,7 +370,7 @@ export function MonthlyPayments({
           {payments.length > 0 && (
             <tfoot>
               <tr style={{ fontWeight: "bold" }}>
-                <td style={{ ...td, borderTop: "2px solid var(--text2)" }} colSpan={10}>Total per month</td>
+                <td style={{ ...td, borderTop: "2px solid var(--text2)" }} colSpan={10}>{t("Total per month")}</td>
                 <td style={{ ...tdNoWrap, textAlign: "right", borderTop: "2px solid var(--text2)" }}>{fmt(total)}</td>
                 <td style={{ ...td, ...noLine, borderTop: "2px solid var(--text2)" }} />
               </tr>
@@ -379,21 +380,17 @@ export function MonthlyPayments({
       </div>
       {payments.length > 0 && (
         <p style={{ fontSize: 13, margin: "8px 0 0", color: "var(--muted)" }}>
-          Click a row to edit it. Enter saves, Esc cancels. The forecast starts on the start date, repeats at the
-          frequency, and stops after the end date. Next payment date is the first payment dated today or later (blank once the payment has ended). Per month is the monthly equivalent:
-          weekly × 52 ÷ 12, every 2 weeks × 26 ÷ 12, twice a month × 2, quarterly ÷ 3, twice a year ÷ 6, yearly ÷ 12,
-          every 2 years ÷ 24, every 3 years ÷ 36.
+          {t("Click a row to edit it. Enter saves, Esc cancels. The forecast starts on the start date, repeats at the frequency, and stops after the end date. Next payment date is the first payment dated today or later (blank once the payment has ended). Per month is the monthly equivalent: weekly × 52 ÷ 12, every 2 weeks × 26 ÷ 12, twice a month × 2, quarterly ÷ 3, twice a year ÷ 6, yearly ÷ 12, every 2 years ÷ 24, every 3 years ÷ 36.")}
         </p>
       )}
       {payments.length > 0 && (
         <p style={{ fontSize: 13, margin: "8px 0 0" }}>
-          <span style={{ background: AHEAD_BG, padding: "1px 6px" }}>Pink</span> = a payment this month is
-          today or still to come. <span style={{ background: BEHIND_BG, padding: "1px 6px" }}>Green</span>{" "}
-          = this month's payments have all passed. No colour = nothing is due this month.
+          <span style={{ background: AHEAD_BG, padding: "1px 6px" }}>{t("Pink")}</span> {t("= a payment this month is today or still to come.")} <span style={{ background: BEHIND_BG, padding: "1px 6px" }}>{t("Green")}</span>{" "}
+          {t("= this month's payments have all passed. No colour = nothing is due this month.")}
         </p>
       )}
 
-      <h3>Add a recurring payment</h3>
+      <h3>{t("Add a recurring payment")}</h3>
       <form onSubmit={add} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <AccountSelect
           accounts={accounts}
@@ -401,8 +398,8 @@ export function MonthlyPayments({
           onChange={setAccountId}
           onCreated={onAccountsChanged}
         />
-        <input name="where_to" placeholder="Payee" required maxLength={200} />
-        <input name="what_for" placeholder="What for" maxLength={200} />
+        <input name="where_to" placeholder={t("Payee")} required maxLength={200} />
+        <input name="what_for" placeholder={t("What for")} maxLength={200} />
         <CategorySelect
           categories={categories}
           value={categoryId}
@@ -418,15 +415,15 @@ export function MonthlyPayments({
           value={subcategoryId}
           onChange={setSubcategoryId}
         />
-        <input name="amount" type="number" step="0.01" min="0.01" placeholder="Amount" required style={{ width: 90 }} />
+        <input name="amount" type="number" step="0.01" min="0.01" placeholder={t("Amount")} required style={{ width: 90 }} />
         <FrequencySelect name="frequency" />
         <label>
-          Start date <input name="start" type="date" required />
+          {t("Start date")} <input name="start" type="date" required />
         </label>
         <label>
-          End date <input name="end" type="date" />
+          {t("End date")} <input name="end" type="date" />
         </label>
-        <button>Add</button>
+        <button>{t("Add")}</button>
       </form>
         </>
       )}

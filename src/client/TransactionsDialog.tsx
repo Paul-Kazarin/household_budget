@@ -5,6 +5,7 @@ import { monthLabel } from "./tableStyles";
 import { isTransfer, kindOf } from "./transfer";
 import { SubcategorySelect, type Subcategory } from "./SubcategorySelect";
 import { keyOf, lastDayOf, firstDayOf, type Unit } from "./period";
+import { plural, t } from "./i18n";
 
 type Tx = {
   id: number;
@@ -142,7 +143,7 @@ export function TransactionsDialog({
     }
     const res = await fetch(`/api/transactions?${q}`);
     if (!res.ok) {
-      setError("Failed to load transactions");
+      setError(t("Failed to load transactions"));
       return null;
     }
     setError("");
@@ -159,27 +160,27 @@ export function TransactionsDialog({
     load();
   }, [load]);
 
-  const remove = async (t: Tx) => {
-    if (!window.confirm(`Delete "${t.description}" (${fmt(t.amount_cents)}) on ${t.date}?`)) return;
-    const res = await fetch(`/api/transactions/${t.id}`, { method: "DELETE" });
-    if (!res.ok) return setError("Failed to delete transaction");
-    if (editingId === t.id) cancelEdit();
+  const remove = async (ty: Tx) => {
+    if (!window.confirm(t("Delete \"{d}\" ({amount}) on {date}?", { d: ty.description, amount: fmt(ty.amount_cents), date: ty.date }))) return;
+    const res = await fetch(`/api/transactions/${ty.id}`, { method: "DELETE" });
+    if (!res.ok) return setError(t("Failed to delete transaction"));
+    if (editingId === ty.id) cancelEdit();
     setNotice("");
     await load();
     onChanged();
   };
 
-  const startEdit = (t: Tx) => {
-    setEditingId(t.id);
+  const startEdit = (ty: Tx) => {
+    setEditingId(ty.id);
     setNotice("");
     setError("");
     setDraft({
-      date: t.date,
-      description: t.description,
-      account_id: t.account_id,
-      category_id: t.category_id,
-      subcategory_id: t.subcategory_id,
-      amount: fmt(t.amount_cents),
+      date: ty.date,
+      description: ty.description,
+      account_id: ty.account_id,
+      category_id: ty.category_id,
+      subcategory_id: ty.subcategory_id,
+      amount: fmt(ty.amount_cents),
     });
   };
 
@@ -190,12 +191,12 @@ export function TransactionsDialog({
   };
 
   const saveEdit = async () => {
-    const original = txs?.find((t) => t.id === editingId);
+    const original = txs?.find((ty) => ty.id === editingId);
     if (!original || !draft || !detail) return;
     const amount = toCents(draft.amount);
-    if (amount === null) return setError("Enter a valid amount.");
-    if (!draft.date) return setError("Choose a date.");
-    if (draft.account_id === null) return setError("Choose a bank account.");
+    if (amount === null) return setError(t("Enter a valid amount."));
+    if (!draft.date) return setError(t("Choose a date."));
+    if (draft.account_id === null) return setError(t("Choose a bank account."));
 
     // Send only what changed.
     const changes: Record<string, unknown> = {};
@@ -214,7 +215,7 @@ export function TransactionsDialog({
     });
     if (!res.ok) {
       const body = (await res.json().catch(() => null)) as { error?: string } | null;
-      return setError(body?.error ? `${body.error}.` : "Could not save the transaction.");
+      return setError(body?.error ? `${t(body.error)}.` : t("Could not save the transaction."));
     }
 
     // The change can move the transaction to another month, category or kind, out of this cell.
@@ -230,10 +231,10 @@ export function TransactionsDialog({
       cancelEdit();
       const list = await load();
       setNotice(
-        list && !list.some((t) => t.id === original.id)
+        list && !list.some((ty) => ty.id === original.id)
           ? rangeActive
-            ? "Saved. It is no longer listed here (another account or outside the chosen period)."
-            : "Saved. It is no longer listed here (another account, dated after today, or not among the newest)."
+            ? t("Saved. It is no longer listed here (another account or outside the chosen period).")
+            : t("Saved. It is no longer listed here (another account, dated after today, or not among the newest).")
           : ""
       );
       onChanged();
@@ -267,17 +268,17 @@ export function TransactionsDialog({
 
   // The Expenses and Income totals leave out Transfers, so the list behind a total does too.
   const hide = (category: string) => detail?.accountId === undefined && detail?.category === null && isTransfer(category);
-  const actual: Line[] = (txs ?? []).filter((t) => !hide(t.category)).map((t) => ({
-    key: `tx-${t.id}`,
-    date: t.date,
-    description: t.description,
-    account: t.account,
-    category: t.category,
-    subcategory: t.subcategory,
-    amount_cents: t.amount_cents,
-    suspicious: !!t.suspicious,
-    balance_cents: t.balance_cents ?? null,
-    tx: t,
+  const actual: Line[] = (txs ?? []).filter((ty) => !hide(ty.category)).map((ty) => ({
+    key: `tx-${ty.id}`,
+    date: ty.date,
+    description: ty.description,
+    account: ty.account,
+    category: ty.category,
+    subcategory: ty.subcategory,
+    amount_cents: ty.amount_cents,
+    suspicious: !!ty.suspicious,
+    balance_cents: ty.balance_cents ?? null,
+    tx: ty,
   }));
   const planned: Line[] = (forecast ?? []).filter((f) => !hide(f.category)).map((f, i) => ({
     key: `fc-${f.date}-${f.description}-${i}`,
@@ -301,51 +302,50 @@ export function TransactionsDialog({
     <Dialog
       open={detail !== null}
       onClose={onClose}
-      title={detail?.accountId !== undefined ? `${title} · ${rangeActive ? "transactions" : `last ${detail.limit} transactions`}` : title}
+      title={detail?.accountId !== undefined ? `${title} · ${rangeActive ? t("transactions") : t("last {n} transactions", { n: detail.limit ?? "" })}` : title}
       width={1200}
     >
       {detail?.accountId !== undefined && (
         <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", margin: "0 0 10px" }}>
           <label>
-            From <input type="date" aria-label="From date" value={rangeFrom} max={rangeTo || undefined} onChange={(e) => setRangeFrom(e.target.value)} />
+            {t("From")} <input type="date" aria-label={t("From date")} value={rangeFrom} max={rangeTo || undefined} onChange={(e) => setRangeFrom(e.target.value)} />
           </label>
           <label>
-            To <input type="date" aria-label="To date" value={rangeTo} min={rangeFrom || undefined} onChange={(e) => setRangeTo(e.target.value)} />
+            {t("To")} <input type="date" aria-label={t("To date")} value={rangeTo} min={rangeFrom || undefined} onChange={(e) => setRangeTo(e.target.value)} />
           </label>
           {rangeActive && (
             <button
               onClick={() => setRange({ for: detail, from: "", to: "" })}
             >
-              Show last {detail.limit}
+              {t("Show last {n}", { n: detail.limit ?? "" })}
             </button>
           )}
-          {rangeBackwards && <span style={{ color: "var(--err)" }}>The start date is after the end date.</span>}
+          {rangeBackwards && <span style={{ color: "var(--err)" }}>{t("The start date is after the end date.")}</span>}
         </div>
       )}
       {error && <p style={{ color: "var(--err)", margin: "0 0 8px" }}>{error}</p>}
       {notice && <p style={{ background: "var(--notice)", padding: 8, margin: "0 0 8px" }}>{notice}</p>}
       {forecast && (
         <p style={{ margin: "0 0 8px", color: "var(--fclabel)", fontSize: 13 }}>
-          Blue rows are forecast, not actual transactions. Change Spending - Recurring Payments or Earnings - Income (Net) to change them.
-          Black rows are real transactions dated in this period.
+          {t("Blue rows are forecast, not actual transactions. Change Spending - Recurring Payments or Earnings - Income (Net) to change them. Black rows are real transactions dated in this period.")}
         </p>
       )}
       {txs === null ? (
-        <p>Loading…</p>
+        <p>{t("Loading…")}</p>
       ) : lines.length === 0 ? (
-        <p>{forecast ? "Nothing is forecast here." : "No transactions."}</p>
+        <p>{forecast ? t("Nothing is forecast here.") : t("No transactions.")}</p>
       ) : (
         <div style={{ maxHeight: "60vh", overflow: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead>
               <tr style={{ textAlign: "left", position: "sticky", top: 0, background: "var(--card)" }}>
-                <th>Date</th>
-                <th>Payee</th>
-                <th>Bank account</th>
-                <th>Category</th>
-                <th>Subcategory</th>
-                <th style={{ textAlign: "right" }}>Amount</th>
-                {showBalance && <th style={{ textAlign: "right" }}>Balance</th>}
+                <th>{t("Date")}</th>
+                <th>{t("Payee")}</th>
+                <th>{t("Bank account")}</th>
+                <th>{t("Category")}</th>
+                <th>{t("Subcategory")}</th>
+                <th style={{ textAlign: "right" }}>{t("Amount")}</th>
+                {showBalance && <th style={{ textAlign: "right" }}>{t("Balance")}</th>}
                 <th />
               </tr>
             </thead>
@@ -355,7 +355,7 @@ export function TransactionsDialog({
                   <tr key={l.key} style={{ background: "var(--edit)" }} onKeyDown={onEditKeyDown}>
                     <td>
                       <input
-                        aria-label="Date"
+                        aria-label={t("Date")}
                         type="date"
                         autoFocus
                         value={draft.date}
@@ -364,7 +364,7 @@ export function TransactionsDialog({
                     </td>
                     <td>
                       <input
-                        aria-label="Payee"
+                        aria-label={t("Payee")}
                         value={draft.description}
                         maxLength={500}
                         style={{ width: "100%", boxSizing: "border-box", minWidth: 110 }}
@@ -373,13 +373,13 @@ export function TransactionsDialog({
                     </td>
                     <td>
                       <select
-                        aria-label="Bank account"
+                        aria-label={t("Bank account")}
                         value={draft.account_id ?? ""}
                         onChange={(e) =>
                           setDraft({ ...draft, account_id: e.target.value ? Number(e.target.value) : null })
                         }
                       >
-                        {draft.account_id === null && <option value="">Select bank account</option>}
+                        {draft.account_id === null && <option value="">{t("Select bank account")}</option>}
                         {accounts.map((a) => (
                           <option key={a.id} value={a.id}>{a.name}</option>
                         ))}
@@ -387,13 +387,13 @@ export function TransactionsDialog({
                     </td>
                     <td>
                       <select
-                        aria-label="Category"
+                        aria-label={t("Category")}
                         value={draft.category_id ?? ""}
                         onChange={(e) =>
                           setDraft({ ...draft, category_id: e.target.value ? Number(e.target.value) : null, subcategory_id: null })
                         }
                       >
-                        <option value="">Uncategorized</option>
+                        <option value="">{t("Uncategorized")}</option>
                         {categories.map((c) => (
                           <option key={c.id} value={c.id}>{c.name}</option>
                         ))}
@@ -409,7 +409,7 @@ export function TransactionsDialog({
                     </td>
                     <td style={{ textAlign: "right" }}>
                       <input
-                        aria-label="Amount"
+                        aria-label={t("Amount")}
                         type="number"
                         step="0.01"
                         value={draft.amount}
@@ -419,14 +419,14 @@ export function TransactionsDialog({
                     </td>
                     {showBalance && <td />}
                     <td style={{ textAlign: "right", whiteSpace: "nowrap", position: "sticky", right: 0, background: "var(--edit)", boxShadow: "-8px 0 8px -8px rgba(0,0,0,0.35)" }}>
-                      <button onClick={saveEdit}>Save</button> <button onClick={cancelEdit}>Cancel</button>
+                      <button onClick={saveEdit}>{t("Save")}</button> <button onClick={cancelEdit}>{t("Cancel")}</button>
                     </td>
                   </tr>
                 ) : (
                   <tr
                     key={l.key}
                     style={{ color: l.tx ? undefined : FORECAST_BLUE, cursor: l.tx && editingId === null ? "pointer" : "default" }}
-                    title={l.tx && editingId === null ? "Click to edit" : undefined}
+                    title={l.tx && editingId === null ? t("Click to edit") : undefined}
                     tabIndex={l.tx ? 0 : undefined}
                     onClick={() => {
                       if (l.tx && editingId === null) startEdit(l.tx);
@@ -454,7 +454,7 @@ export function TransactionsDialog({
                     <td style={{ textAlign: "right" }}>
                       {l.tx && (
                         <button
-                          aria-label={`Delete ${l.description}`}
+                          aria-label={t("Delete {name}", { name: l.description })}
                           onClick={(e) => {
                             e.stopPropagation();
                             remove(l.tx!);
@@ -471,7 +471,7 @@ export function TransactionsDialog({
             {forecast && (
               <tfoot>
                 <tr style={{ fontWeight: "bold" }}>
-                  <td colSpan={5} style={{ borderTop: "2px solid var(--text2)" }}>Total</td>
+                  <td colSpan={5} style={{ borderTop: "2px solid var(--text2)" }}>{t("Total")}</td>
                   <td style={{ textAlign: "right", borderTop: "2px solid var(--text2)" }}>{fmt(total)}</td>
                   <td style={{ borderTop: "2px solid var(--text2)" }} />
                 </tr>
@@ -482,17 +482,17 @@ export function TransactionsDialog({
       )}
       {rangeActive && txs !== null && !rangeBackwards && (
         <p style={{ fontSize: 13, color: "var(--muted)", margin: "8px 0 0" }}>
-          {txs.length} transaction{txs.length === 1 ? "" : "s"} in the chosen period, net {fmt(txs.reduce((sum, t) => sum + t.amount_cents, 0))}.
-          {txs.length >= 500 ? " Only the newest 500 are listed: narrow the period to see the rest." : ""}
+          {t("{n} {noun} in the chosen period, net {net}.", { n: txs.length, noun: plural(txs.length, ["transaction", "transactions"], ["транзакция", "транзакции", "транзакций"]), net: fmt(txs.reduce((sum, ty) => sum + ty.amount_cents, 0)) })}
+          {txs.length >= 500 ? " " + t("Only the newest 500 are listed: narrow the period to see the rest.") : ""}
         </p>
       )}
       {hasReal && (
         <p style={{ fontSize: 13, color: "var(--muted)", margin: "8px 0 0" }}>
-          Click a transaction to edit it. Enter saves, Esc cancels.
+          {t("Click a transaction to edit it. Enter saves, Esc cancels.")}
         </p>
       )}
       <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}>
-        <button onClick={onClose}>Close</button>
+        <button onClick={onClose}>{t("Close")}</button>
       </div>
     </Dialog>
   );

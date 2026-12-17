@@ -3,6 +3,7 @@ import { Dialog } from "./Dialog";
 import { buildChart, type ChartLayout } from "./chart";
 import { labelOf, rangeText, type Unit } from "./period";
 import { fmt } from "./tableStyles";
+import { t, unitName } from "./i18n";
 
 const LAYOUT: ChartLayout = { width: 760, height: 300, left: 72, right: 30, top: 14, bottom: 40 };
 const BASE_COUNTS = [0, 1, 2, 3, 6, 12, 24, 36, 60];
@@ -12,7 +13,7 @@ const axisLabel = (cents: number, step: number) =>
 /** The choices of the two dropdowns: the usual counts that fit, and "All" for everything there is. */
 export function countOptions(available: number): { value: number; label: string }[] {
   const out = BASE_COUNTS.filter((n) => n < available).map((n) => ({ value: n, label: String(n) }));
-  out.push({ value: available, label: available === 0 ? "0" : `All (${available})` });
+  out.push({ value: available, label: available === 0 ? "0" : t("All ({n})", { n: available }) });
   return out;
 }
 /** The default for a dropdown: the wanted count, or as many as there are. */
@@ -44,7 +45,7 @@ export function TotalsDialog({
   income: (key: string) => number;
 }) {
   return (
-    <Dialog open={open} onClose={onClose} title={`Expenses and income totals · by ${unit}`} width={860}>
+    <Dialog open={open} onClose={onClose} title={t("Expenses and income totals · by {unit}", { unit: t(unit) })} width={860}>
       {open && <Body unit={unit} keys={keys} currentKey={currentKey} expenses={expenses} income={income} onClose={onClose} />}
     </Dialog>
   );
@@ -106,8 +107,8 @@ function Body({
     <>
       <div style={{ display: "flex", alignItems: "center", columnGap: 24, rowGap: 6, flexWrap: "wrap", marginBottom: 10, fontSize: 14 }}>
         <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <strong>Periods back (fact)</strong>
-          <select aria-label="Periods back" value={back} onChange={(e) => setBack(Number(e.target.value))}>
+          <strong>{t("Periods back (fact)")}</strong>
+          <select aria-label={t("Periods back")} value={back} onChange={(e) => setBack(Number(e.target.value))}>
             {countOptions(pastAvail).map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
@@ -116,8 +117,8 @@ function Body({
           </select>
         </label>
         <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <strong>Periods forward (plan)</strong>
-          <select aria-label="Periods forward" value={ahead} onChange={(e) => setAhead(Number(e.target.value))}>
+          <strong>{t("Periods forward (plan)")}</strong>
+          <select aria-label={t("Periods forward")} value={ahead} onChange={(e) => setAhead(Number(e.target.value))}>
             {countOptions(futureAvail).map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
@@ -126,8 +127,8 @@ function Body({
           </select>
         </label>
         <span style={{ display: "flex", gap: 14, alignItems: "center", fontSize: 13 }}>
-          <span><span data-legend="expenses" style={{ display: "inline-block", width: 12, height: 12, background: "var(--neg)", borderRadius: 2, marginRight: 5, verticalAlign: "-1px" }} />Expenses</span>
-          <span><span data-legend="income" style={{ display: "inline-block", width: 12, height: 12, background: "var(--income)", borderRadius: 2, marginRight: 5, verticalAlign: "-1px" }} />Income</span>
+          <span><span data-legend="expenses" style={{ display: "inline-block", width: 12, height: 12, background: "var(--neg)", borderRadius: 2, marginRight: 5, verticalAlign: "-1px" }} />{t("Expenses")}</span>
+          <span><span data-legend="income" style={{ display: "inline-block", width: 12, height: 12, background: "var(--income)", borderRadius: 2, marginRight: 5, verticalAlign: "-1px" }} />{t("Income")}</span>
         </span>
       </div>
       {chart && (
@@ -136,14 +137,14 @@ function Body({
             viewBox={`0 0 ${width} ${height}`}
             style={{ width: "100%", height: "auto", display: "block" }}
             role="img"
-            aria-label={`Expenses and income per ${noun}, ${rows.length} ${noun}s. Expenses ${fmt(sumE)}, income ${fmt(sumI)}.`}
+            aria-label={t("Expenses and income per {noun}, {n} {nouns}. Expenses {e}, income {i}.", { noun: t(noun), n: rows.length, nouns: unitName(noun, rows.length), e: fmt(sumE), i: fmt(sumI) })}
           >
             <rect data-now x={chart.plot.x0 + slot * nowIndex} y={chart.plot.y0} width={slot} height={chart.plot.y1 - chart.plot.y0} fill="var(--now)" />
-            {chart.ticks.map((t, k) => (
-              <g key={t}>
+            {chart.ticks.map((ty, k) => (
+              <g key={ty}>
                 <line x1={chart.plot.x0} x2={chart.plot.x1} y1={chart.tickYs[k]} y2={chart.tickYs[k]} stroke="var(--grid)" />
                 <text x={chart.plot.x0 - 8} y={chart.tickYs[k]} textAnchor="end" dominantBaseline="middle" fontSize={11} fill="var(--subtle)">
-                  {axisLabel(t, step)}
+                  {axisLabel(ty, step)}
                 </text>
               </g>
             ))}
@@ -172,22 +173,19 @@ function Body({
                   {bar("e", r.e, -barWidth - 1)}
                   {bar("i", r.i, 1)}
                   <rect x={chart.plot.x0 + slot * n} y={chart.plot.y0} width={slot} height={chart.plot.y1 - chart.plot.y0} fill="transparent">
-                    <title>{`${rangeText(r.key, unit)}${n === nowIndex ? ` (current ${noun}: fact + plan)` : future ? " (plan)" : " (fact)"}\nExpenses ${fmt(r.e)}\nIncome ${fmt(r.i)}\nNet ${fmt(r.i + r.e)}`}</title>
+                    <title>{`${rangeText(r.key, unit)}${n === nowIndex ? ` (${t("current {noun}: fact + plan", { noun: t(noun) })})` : future ? ` (${t("plan")})` : ` (${t("fact")})`}\n${t("Expenses")} ${fmt(r.e)}\n${t("Income")} ${fmt(r.i)}\n${t("Net")} ${fmt(r.i + r.e)}`}</title>
                   </rect>
                 </g>
               );
             })}
           </svg>
           <p style={{ fontSize: 13, margin: "6px 0 0", color: "var(--fclabel)" }}>
-            Over these {rows.length} {noun}s: income {fmt(sumI)}, expenses {fmt(sumE)}, net {fmt(sumI + sumE)}. Past {noun}s are what really happened. The
-            current {noun} (grey band) is Fact + Plan. Lighter columns are plan: the forecast from Spending - Recurring Payments and Earnings - Income (Net),
-            plus anything already dated there. Both are drawn by size so you can compare them; hover a pair for the exact amounts (expenses are negative).
-            How far forward you can go follows "Number of periods for forecast".
+            {t("Over these {n} {nouns}: income {i}, expenses {e}, net {net}. Past {pastNouns} are what really happened. The current {noun} (grey band) is Fact + Plan. Lighter columns are plan: the forecast from Spending - Recurring Payments and Earnings - Income (Net), plus anything already dated there. Both are drawn by size so you can compare them; hover a pair for the exact amounts (expenses are negative). How far forward you can go follows \"Number of periods for forecast\".", { n: rows.length, nouns: unitName(noun, rows.length), i: fmt(sumI), e: fmt(sumE), net: fmt(sumI + sumE), pastNouns: unitName(noun, 5), noun: t(noun) })}
           </p>
         </>
       )}
       <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
-        <button onClick={onClose}>Close</button>
+        <button onClick={onClose}>{t("Close")}</button>
       </div>
     </>
   );

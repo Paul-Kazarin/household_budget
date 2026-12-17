@@ -3,6 +3,7 @@ import { SubcategorySelect, type Subcategory } from "./SubcategorySelect";
 import { Dialog } from "./Dialog";
 import { AccountSelect, type Account } from "./AccountSelect";
 import { parseBankCsv, type ImportRow } from "./csv";
+import { t } from "./i18n";
 
 export type Category = { id: number; name: string };
 export type ImportResult = {
@@ -39,7 +40,7 @@ export function UploadDialog({
   onParsed: (rows: ImportRow[], warnings: string[]) => void;
 }) {
   return (
-    <Dialog open={open} onClose={onClose} title="Import transactions" width={620}>
+    <Dialog open={open} onClose={onClose} title={t("Import transactions")} width={620}>
       <UploadForm
         accounts={accounts}
         onAccountsChanged={onAccountsChanged}
@@ -76,9 +77,9 @@ function UploadForm({
 
     const found: string[] = [];
     files.forEach((f, i) => {
-      if (accountIds[i] == null) found.push(`${f.name}: choose a bank account.`);
-      if (f.size === 0) found.push(`${f.name}: the file is empty.`);
-      if (f.size > MAX_FILE_BYTES) found.push(`${f.name}: file is too large (limit 1 MB).`);
+      if (accountIds[i] == null) found.push(`${f.name}: ${t("choose a bank account.")}`);
+      if (f.size === 0) found.push(`${f.name}: ${t("the file is empty.")}`);
+      if (f.size > MAX_FILE_BYTES) found.push(`${f.name}: ${t("file is too large (limit 1 MB).")}`);
     });
     if (found.length) return setProblems(found);
 
@@ -90,7 +91,7 @@ function UploadForm({
         const account = accounts.find((a) => a.id === accountIds[i])!;
         const { rows, errors } = await parseBankCsv(await file.text());
         if (rows.length === 0) {
-          found.push(...(errors.length ? errors : ["No transactions found."]).map((m) => `${file.name}: ${m}`));
+          found.push(...(errors.length ? errors : [t("No transactions found.")]).map((m) => `${file.name}: ${m}`));
           continue;
         }
         warnings.push(...errors.map((m) => `${file.name}: ${m}`));
@@ -100,7 +101,7 @@ function UploadForm({
       }
       if (found.length) return setProblems(found);
       if (all.length > MAX_ROWS) {
-        return setProblems([`${all.length} transactions in total. Import at most ${MAX_ROWS} at a time.`]);
+        return setProblems([t("{n} transactions in total. Import at most {max} at a time.", { n: all.length, max: MAX_ROWS })]);
       }
       setProblems([]);
       onParsed(all, warnings);
@@ -112,9 +113,7 @@ function UploadForm({
   return (
     <form onSubmit={submit}>
       <p>
-        Choose one or more bank CSV files and set the bank account for each. Supported columns:
-        Posted Date, Payee or Description, and either Amount or Debit and Credit. Transactions you
-        have already imported are skipped.
+        {t("Choose one or more bank CSV files and set the bank account for each. Supported columns: Posted Date, Payee or Description, and either Amount or Debit and Credit. Transactions you have already imported are skipped.")}
       </p>
       <input
         type="file"
@@ -132,8 +131,8 @@ function UploadForm({
         <table style={{ marginTop: 12, borderCollapse: "collapse", width: "100%" }}>
           <thead>
             <tr style={{ textAlign: "left" }}>
-              <th>File</th>
-              <th>Bank account</th>
+              <th>{t("File")}</th>
+              <th>{t("Bank account")}</th>
             </tr>
           </thead>
           <tbody>
@@ -158,12 +157,12 @@ function UploadForm({
           {problems.slice(0, 10).map((p) => (
             <li key={p}>{p}</li>
           ))}
-          {problems.length > 10 && <li>…and {problems.length - 10} more</li>}
+          {problems.length > 10 && <li>{t("…and {n} more", { n: problems.length - 10 })}</li>}
         </ul>
       )}
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 16 }}>
-        <button type="button" onClick={onClose}>Cancel</button>
-        <button type="submit" disabled={busy}>{busy ? "Reading…" : "Upload"}</button>
+        <button type="button" onClick={onClose}>{t("Cancel")}</button>
+        <button type="submit" disabled={busy}>{busy ? t("Reading…") : t("Upload")}</button>
       </div>
     </form>
   );
@@ -227,8 +226,8 @@ export function ReviewDialog({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name }),
     });
-    if (res.status === 409) return setError("That category already exists.");
-    if (!res.ok) return setError("Could not add category.");
+    if (res.status === 409) return setError(t("That category already exists."));
+    if (!res.ok) return setError(t("Could not add category."));
     setError("");
     setNewCategory("");
     onCategoriesChanged();
@@ -256,11 +255,11 @@ export function ReviewDialog({
       });
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as { error?: string } | null;
-        return setError(body?.error ?? "Import failed.");
+        return setError(t(body?.error ?? "Import failed."));
       }
       onImported(await res.json());
     } catch {
-      setError("Import failed. Check your connection and try again.");
+      setError(t("Import failed. Check your connection and try again."));
     } finally {
       setBusy(false);
     }
@@ -269,15 +268,15 @@ export function ReviewDialog({
   const flagged = rows.filter((r) => r.suspicious).length;
 
   return (
-    <Dialog open={open} onClose={onClose} title={`Review ${rows.length} transactions`} width={900}>
+    <Dialog open={open} onClose={onClose} title={t("Review {n} transactions", { n: rows.length })} width={900}>
       {warnings.length > 0 && (
         <details style={{ marginBottom: 8, color: "var(--warn)" }}>
-          <summary>{warnings.length} rows could not be read and were left out</summary>
+          <summary>{t("{n} rows could not be read and were left out", { n: warnings.length })}</summary>
           <ul style={{ maxHeight: 100, overflow: "auto" }}>
             {warnings.slice(0, 20).map((w) => (
               <li key={w}>{w}</li>
             ))}
-            {warnings.length > 20 && <li>…and {warnings.length - 20} more</li>}
+            {warnings.length > 20 && <li>{t("…and {n} more", { n: warnings.length - 20 })}</li>}
           </ul>
         </details>
       )}
@@ -285,10 +284,10 @@ export function ReviewDialog({
         <input
           value={newCategory}
           onChange={(e) => setNewCategory(e.target.value)}
-          placeholder="New category"
+          placeholder={t("New category")}
           maxLength={100}
         />
-        <button type="button" onClick={addCategory}>Add category</button>
+        <button type="button" onClick={addCategory}>{t("Add category")}</button>
       </div>
       <label style={{ display: "block", marginBottom: 8 }}>
         <input
@@ -296,19 +295,19 @@ export function ReviewDialog({
           checked={applyToSamePayee}
           onChange={(e) => setApplyToSamePayee(e.target.checked)}
         />{" "}
-        Apply a category or subcategory to all rows with the same payee
+        {t("Apply a category or subcategory to all rows with the same payee")}
       </label>
       <div style={{ maxHeight: "55vh", overflow: "auto" }}>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
             <tr style={{ textAlign: "left", position: "sticky", top: 0, background: "var(--card)" }}>
-              <th>Date</th>
-              <th>Payee</th>
-              <th>Bank account</th>
-              <th style={{ textAlign: "right" }}>Amount</th>
-              <th>Category</th>
-              <th>Subcategory</th>
-              <th>Suspicious</th>
+              <th>{t("Date")}</th>
+              <th>{t("Payee")}</th>
+              <th>{t("Bank account")}</th>
+              <th style={{ textAlign: "right" }}>{t("Amount")}</th>
+              <th>{t("Category")}</th>
+              <th>{t("Subcategory")}</th>
+              <th>{t("Suspicious")}</th>
             </tr>
           </thead>
           <tbody>
@@ -324,7 +323,7 @@ export function ReviewDialog({
                     style={r.category_id == null ? { background: "var(--uncat)" } : undefined}
                     onChange={(e) => setCategory(r, e.target.value ? Number(e.target.value) : null)}
                   >
-                    <option value="">Uncategorized</option>
+                    <option value="">{t("Uncategorized")}</option>
                     {categories.map((c) => (
                       <option key={c.id} value={c.id}>{c.name}</option>
                     ))}
@@ -342,7 +341,7 @@ export function ReviewDialog({
                   <input
                     type="checkbox"
                     checked={r.suspicious}
-                    aria-label={`Suspicious: ${r.description}`}
+                    aria-label={t("Suspicious: {d}", { d: r.description })}
                     onChange={(e) => update(r.key, { suspicious: e.target.checked })}
                   />
                 </td>
@@ -353,11 +352,11 @@ export function ReviewDialog({
       </div>
       {error && <p style={{ color: "var(--err)" }}>{error}</p>}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 16 }}>
-        <span>{flagged > 0 ? `${flagged} flagged: will be emailed for investigation` : "None flagged"}</span>
+        <span>{flagged > 0 ? t("{n} flagged: will be emailed for investigation", { n: flagged }) : t("None flagged")}</span>
         <span style={{ display: "flex", gap: 8 }}>
-          <button type="button" onClick={onClose} disabled={busy}>Cancel</button>
+          <button type="button" onClick={onClose} disabled={busy}>{t("Cancel")}</button>
           <button type="button" onClick={submit} disabled={busy}>
-            {busy ? "Saving…" : `Import ${rows.length} transactions`}
+            {busy ? t("Saving…") : t("Import {n} transactions", { n: rows.length })}
           </button>
         </span>
       </div>

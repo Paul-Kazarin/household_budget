@@ -1,6 +1,7 @@
 import { cardStyle } from "./cardStyle";
 import { PROJECTED_LABEL, fmt, td, th } from "./tableStyles";
 import { SectionTitle, useSection } from "./sections";
+import { t } from "./i18n";
 export type AccountBalance = {
   id: number;
   name: string;
@@ -62,8 +63,8 @@ function BalancesCard({
     ...(bold ? { fontWeight: "bold" as const, borderTop: "2px solid var(--text2)" } : {}),
   });
   return (
-    <section aria-label={title} style={{ ...cardStyle, minWidth: 0 }}>
-      <SectionTitle id={id} open={open} onToggle={toggle} style={{ marginTop: 0 }}>{title}</SectionTitle>
+    <section aria-label={t(title)} style={{ ...cardStyle, minWidth: 0 }}>
+      <SectionTitle id={id} open={open} onToggle={toggle} style={{ marginTop: 0 }}>{t(title)}</SectionTitle>
       {!open ? null : accounts.length === 0 ? (
         <p>{empty}</p>
       ) : balances.length === 0 ? (
@@ -72,9 +73,9 @@ function BalancesCard({
         <table style={{ borderCollapse: "collapse", width: "100%" }}>
           <thead>
             <tr>
-              <th style={th("left")}>Bank account</th>
-              <th style={{ ...th("right"), minWidth: 0, whiteSpace: "normal" }}>Current balance</th>
-              <th style={{ ...th("right"), ...STATEMENT_CELL, fontSize: 12, whiteSpace: "normal" }}>Statement's Day of Month</th>
+              <th style={th("left")}>{t("Bank account")}</th>
+              <th style={{ ...th("right"), minWidth: 0, whiteSpace: "normal" }}>{t("Current balance")}</th>
+              <th style={{ ...th("right"), ...STATEMENT_CELL, fontSize: 12, whiteSpace: "normal" }}>{t("Statement's Day of Month")}</th>
             </tr>
           </thead>
           <tbody>
@@ -83,11 +84,11 @@ function BalancesCard({
                 <td style={{ ...td("left"), whiteSpace: "normal" }} title={b.type ?? undefined}>{b.name}</td>
                 <td
                   style={cell(b.balance_cents)}
-                  title={`Initial balance ${fmt(b.initial_balance_cents)} plus real transactions ${fmt(b.balance_cents - b.initial_balance_cents)}`}
+                  title={t("Initial balance {a} plus real transactions {b}", { a: fmt(b.initial_balance_cents), b: fmt(b.balance_cents - b.initial_balance_cents) })}
                 >
                   <button
                     style={{ background: "none", border: "none", padding: 0, font: "inherit", color: "inherit", cursor: "pointer", textDecoration: "underline dotted" }}
-                    title={`Show and edit the last ${LAST_TRANSACTIONS} transactions`}
+                    title={t("Show and edit the last {n} transactions", { n: LAST_TRANSACTIONS })}
                     onClick={() => onSelect(b)}
                   >
                     {fmt(b.balance_cents)}
@@ -99,18 +100,18 @@ function BalancesCard({
           </tbody>
           <tfoot>
             <tr>
-              <td style={{ ...td("left"), fontWeight: "bold", borderTop: "2px solid var(--text2)" }}>Total</td>
+              <td style={{ ...td("left"), fontWeight: "bold", borderTop: "2px solid var(--text2)" }}>{t("Total")}</td>
               <td style={cell(total, true)}>{fmt(total)}</td>
               <td
                 data-positive-on={positive?.date ?? (positive ? "none" : undefined)}
                 style={{ ...td("right"), ...STATEMENT_CELL, whiteSpace: "normal", fontSize: 11, fontWeight: "normal", color: "var(--fc)", borderTop: "2px solid var(--text2)" }}
                 title={
                   positive && total <= 0
-                    ? "Starting from the current total and adding the forecast payments and income dated after today (Spending - Recurring Payments and Earnings - Income (Net)) for the cash accounts, this is the first day from which the total stays above zero (a day it goes above zero and then falls back does not count). Real transactions dated in the future are not included."
+                    ? t("Starting from the current total and adding the forecast payments and income dated after today (Spending - Recurring Payments and Earnings - Income (Net)) for the cash accounts, this is the first day from which the total stays above zero (a day it goes above zero and then falls back does not count). Real transactions dated in the future are not included.")
                     : undefined
                 }
               >
-                {positive && total <= 0 ? (positive.date ? `Positive on ${positive.date}` : `Not positive within ${positive.horizon}`) : ""}
+                {positive && total <= 0 ? (positive.date ? t("Positive on {date}", { date: positive.date }) : t("Not positive within {horizon}", { horizon: positive.horizon })) : ""}
               </td>
             </tr>
           </tfoot>
@@ -139,25 +140,21 @@ export function BankAccountsTable({
     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, alignItems: "start" }}>
       <BalancesCard
         title="Cash accounts"
-        empty='No cash accounts yet. Add one with "Bank accounts".'
-        allZero="All cash accounts have a zero balance."
+        empty={t('No cash accounts yet. Add one with "Bank accounts".')}
+        allZero={t("All cash accounts have a zero balance.")}
         accounts={balances.filter((b) => !isSavingsAccount(b))}
         onSelect={onSelect}
         positive={positive}
       />
       <BalancesCard
         title="Savings"
-        empty="No savings accounts yet. Give an account the type Saving, Stock, Retirement or Cryptocurrency."
-        allZero="All savings accounts have a zero balance."
+        empty={t("No savings accounts yet. Give an account the type Saving, Stock, Retirement or Cryptocurrency.")}
+        allZero={t("All savings accounts have a zero balance.")}
         accounts={balances.filter(isSavingsAccount)}
         onSelect={onSelect}
       />
       <p style={{ gridColumn: "1 / -1", fontSize: 13, margin: 0, color: PROJECTED_LABEL }}>
-        Current balance is the account's initial balance plus all its real transactions through today ({to}).
-        Transactions dated after today are not counted yet. Change an initial
-        balance in "Bank accounts". Accounts of type Saving, Stock, Retirement and Cryptocurrency are listed
-        under Savings, all others under Cash accounts. Click a balance to see the last transactions. Accounts with a
-        zero balance are not listed{hidden > 0 ? ` (${hidden} hidden right now)` : ""}.
+        {t("Current balance is the account's initial balance plus all its real transactions through today ({to}). Transactions dated after today are not counted yet. Change an initial balance in \"Bank accounts\". Accounts of type Saving, Stock, Retirement and Cryptocurrency are listed under Savings, all others under Cash accounts. Click a balance to see the last transactions. Accounts with a zero balance are not listed{hidden}.", { to, hidden: hidden > 0 ? ` (${t("{n} hidden right now", { n: hidden })})` : "" })}
       </p>
     </div>
   );

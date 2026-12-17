@@ -1,4 +1,5 @@
 import { DEFAULT_PERIODS, MAX_PERIODS, UNITS, type Unit } from "./period";
+import { t } from "./i18n";
 
 /**
  * "Number of periods for forecast" and "Show by", shown in the heading of the Expenses, Income, Cashflow and
@@ -26,21 +27,21 @@ export function ForecastControls({
   /** Only for the Account flow chart: how many periods of the past it shows (empty = 25% of the forecast). */
   past?: { text: string; onTextChange: (text: string) => void; onBlur: () => void; max: number; auto: number };
 }) {
-  const noun = unit === "month" ? "months" : unit === "week" ? "weeks" : "days";
+  const noun = unit === "month" ? t("months") : unit === "week" ? t("weeks") : t("days");
   return (
     <div style={{ display: "flex", alignItems: "center", columnGap: 20, rowGap: 6, flexWrap: "wrap", fontSize: 14 }}>
       <label
         style={{ display: "flex", alignItems: "center", gap: 6 }}
-        title={`1 to ${MAX_PERIODS[unit]} ${noun}, default ${DEFAULT_PERIODS[unit]}. Each way of showing (months, weeks, days) keeps its own number.`}
+        title={t("1 to {max} {noun}, default {def}. Each way of showing (months, weeks, days) keeps its own number.", { max: MAX_PERIODS[unit], noun, def: DEFAULT_PERIODS[unit] })}
       >
-        <strong>Number of periods for forecast</strong>
+        <strong>{t("Number of periods for forecast")}</strong>
         <input
           type="number"
           min={1}
           max={MAX_PERIODS[unit]}
           step={1}
           value={text}
-          aria-label={`Number of periods for forecast (${where})`}
+          aria-label={`${t("Number of periods for forecast")} (${t(where)})`}
           style={{ width: 60 }}
           onChange={(e) => onTextChange(e.target.value)}
           onBlur={onBlur}
@@ -49,16 +50,16 @@ export function ForecastControls({
       {past && (
         <label
           style={{ display: "flex", alignItems: "center", gap: 6 }}
-          title={`0 to ${past.max} ${noun}. Leave it empty for 25% of the forecast (now ${past.auto}). It is limited by how far back your data goes.`}
+          title={t("0 to {max} {noun}. Leave it empty for 25% of the forecast (now {auto}). It is limited by how far back your data goes.", { max: past.max, noun, auto: past.auto })}
         >
-          <strong>Number of periods for the past</strong>
+          <strong>{t("Number of periods for the past")}</strong>
           <input
             type="number"
             min={0}
             max={past.max}
             step={1}
             value={past.text}
-            aria-label={`Number of periods for the past (${where})`}
+            aria-label={`${t("Number of periods for the past")} (${t(where)})`}
             style={{ width: 60 }}
             onChange={(e) => past.onTextChange(e.target.value)}
             onBlur={past.onBlur}
@@ -66,15 +67,15 @@ export function ForecastControls({
         </label>
       )}
       <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
-        <strong>Show by</strong>
+        <strong>{t("Show by")}</strong>
         <select
-          aria-label={`Show by (${where})`}
+          aria-label={`${t("Show by")} (${t(where)})`}
           value={unit}
           onChange={(e) => onUnitChange(e.target.value as Unit)}
         >
           {UNITS.map((u) => (
             <option key={u.value} value={u.value}>
-              {u.label}
+              {t(u.label)}
             </option>
           ))}
         </select>

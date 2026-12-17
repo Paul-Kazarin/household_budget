@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 export const FREQUENCIES: { value: string; label: string }[] = [
   { value: "weekly", label: "Weekly" },
   { value: "biweekly", label: "Every 2 weeks" },
@@ -9,7 +10,7 @@ export const FREQUENCIES: { value: string; label: string }[] = [
   { value: "biennial", label: "Every 2 years" },
   { value: "triennial", label: "Every 3 years" },
 ];
-export const frequencyLabel = (v: string) => FREQUENCIES.find((f) => f.value === v)?.label ?? v;
+export const frequencyLabel = (v: string) => t(FREQUENCIES.find((f) => f.value === v)?.label ?? v);
 
 /** Frequency dropdown for Earnings - Income (Net) and Spending - Recurring Payments: controlled with `value`, or uncontrolled (monthly) with `name`. */
 export function FrequencySelect({
@@ -23,14 +24,14 @@ export function FrequencySelect({
 }) {
   return (
     <select
-      aria-label="Frequency"
+      aria-label={t("Frequency")}
       name={name}
       value={value}
       defaultValue={value === undefined ? "monthly" : undefined}
       onChange={onChange ? (e) => onChange(e.target.value) : undefined}
     >
       {FREQUENCIES.map((f) => (
-        <option key={f.value} value={f.value}>{f.label}</option>
+        <option key={f.value} value={f.value}>{t(f.label)}</option>
       ))}
     </select>
   );

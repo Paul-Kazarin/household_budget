@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Dialog } from "./Dialog";
 import { CategoryFlowDialog, type FlowTarget } from "./CategoryFlowDialog";
+import { t } from "./i18n";
 
 type Sub = { id: number; category_id: number; name: string };
 
@@ -16,7 +17,7 @@ export function SubcategoriesDialog({
   onChanged: () => void;
 }) {
   return (
-    <Dialog open={category !== null} onClose={onClose} title={category ? `${category.name} · subcategories` : ""} width={480}>
+    <Dialog open={category !== null} onClose={onClose} title={category ? `${category.name} · ${t("subcategories")}` : ""} width={480}>
       {category && <Editor category={category} onClose={onClose} onChanged={onChanged} />}
     </Dialog>
   );
@@ -41,7 +42,7 @@ function Editor({
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/categories/${category.id}/subcategories`);
-    if (!res.ok) return setError("Failed to load the subcategories.");
+    if (!res.ok) return setError(t("Failed to load the subcategories."));
     setSubs(await res.json());
   }, [category.id]);
   useEffect(() => {
@@ -49,20 +50,20 @@ function Editor({
   }, [load]);
 
   const failure = async (res: Response, fallback: string) => {
-    if (res.status === 409) return "That subcategory already exists.";
+    if (res.status === 409) return t("That subcategory already exists.");
     const body = (await res.json().catch(() => null)) as { error?: string } | null;
-    return body?.error ? `${body.error}.` : fallback;
+    return body?.error ? `${t(body.error)}.` : fallback;
   };
   const add = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const name = newName.trim();
-    if (!name) return setError("Enter a subcategory name.");
+    if (!name) return setError(t("Enter a subcategory name."));
     const res = await fetch(`/api/categories/${category.id}/subcategories`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name }),
     });
-    if (!res.ok) return setError(await failure(res, "Could not add the subcategory."));
+    if (!res.ok) return setError(await failure(res, t("Could not add the subcategory.")));
     setError("");
     setNewName("");
     await load();
@@ -81,23 +82,23 @@ function Editor({
     const sub = subs?.find((s) => s.id === editingId);
     if (!sub) return;
     const name = draft.trim();
-    if (!name) return setError("Enter a subcategory name.");
+    if (!name) return setError(t("Enter a subcategory name."));
     if (name === sub.name) return cancelEdit();
     const res = await fetch(`/api/subcategories/${sub.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name }),
     });
-    if (!res.ok) return setError(await failure(res, "Could not rename the subcategory."));
+    if (!res.ok) return setError(await failure(res, t("Could not rename the subcategory.")));
     setError("");
     cancelEdit();
     await load();
     onChanged();
   };
   const remove = async (s: Sub) => {
-    if (!window.confirm(`Delete the subcategory "${s.name}"?`)) return;
+    if (!window.confirm(t("Delete the subcategory \"{name}\"?", { name: s.name }))) return;
     const res = await fetch(`/api/subcategories/${s.id}`, { method: "DELETE" });
-    if (!res.ok) return setError(await failure(res, "Could not delete the subcategory."));
+    if (!res.ok) return setError(await failure(res, t("Could not delete the subcategory.")));
     setError("");
     if (editingId === s.id) cancelEdit();
     await load();
@@ -120,20 +121,20 @@ function Editor({
     <>
       <form onSubmit={add} style={{ display: "flex", gap: 8, marginBottom: 12 }}>
         <input
-          aria-label="New subcategory name"
-          placeholder="New subcategory"
+          aria-label={t("New subcategory name")}
+          placeholder={t("New subcategory")}
           value={newName}
           maxLength={100}
           onChange={(e) => setNewName(e.target.value)}
           style={{ flex: 1 }}
         />
-        <button>Add</button>
+        <button>{t("Add")}</button>
       </form>
       {error && <p style={{ color: "var(--err)", margin: "0 0 8px" }}>{error}</p>}
       {subs === null ? (
-        <p>Loading…</p>
+        <p>{t("Loading…")}</p>
       ) : subs.length === 0 ? (
-        <p>No subcategories yet.</p>
+        <p>{t("No subcategories yet.")}</p>
       ) : (
         <div style={{ maxHeight: "50vh", overflow: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
@@ -143,7 +144,7 @@ function Editor({
                   <tr key={s.id} style={{ background: "var(--edit)" }} onKeyDown={onEditKeyDown}>
                     <td>
                       <input
-                        aria-label="Subcategory name"
+                        aria-label={t("Subcategory name")}
                         autoFocus
                         value={draft}
                         maxLength={100}
@@ -152,13 +153,13 @@ function Editor({
                       />
                     </td>
                     <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                      <button onClick={saveEdit}>Save</button> <button onClick={cancelEdit}>Cancel</button>
+                      <button onClick={saveEdit}>{t("Save")}</button> <button onClick={cancelEdit}>{t("Cancel")}</button>
                     </td>
                   </tr>
                 ) : (
                   <tr
                     key={s.id}
-                    title={editingId === null ? "Click to rename" : undefined}
+                    title={editingId === null ? t("Click to rename") : undefined}
                     tabIndex={0}
                     style={{ cursor: editingId === null ? "pointer" : "default" }}
                     onClick={() => {
@@ -171,7 +172,7 @@ function Editor({
                     <td style={{ padding: "4px 0" }}>{s.name}</td>
                     <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
                       <button
-                        aria-label={`Details ${s.name}`}
+                        aria-label={t("Details {name}", { name: s.name })}
                         onClick={(e) => {
                           e.stopPropagation();
                           setDetailsOf({
@@ -182,10 +183,10 @@ function Editor({
                           });
                         }}
                       >
-                        Details
+                        {t("Details")}
                       </button>{" "}
                       <button
-                        aria-label={`Delete ${s.name}`}
+                        aria-label={t("Delete {name}", { name: s.name })}
                         onClick={(e) => {
                           e.stopPropagation();
                           remove(s);
@@ -202,10 +203,10 @@ function Editor({
         </div>
       )}
       <p style={{ fontSize: 13, color: "var(--muted)", margin: "10px 0 0" }}>
-        Click a subcategory to rename it. Enter saves, Esc cancels.
+        {t("Click a subcategory to rename it. Enter saves, Esc cancels.")}
       </p>
       <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
-        <button onClick={onClose}>Close</button>
+        <button onClick={onClose}>{t("Close")}</button>
       </div>
       <CategoryFlowDialog target={detailsOf} onClose={() => setDetailsOf(null)} />
     </>

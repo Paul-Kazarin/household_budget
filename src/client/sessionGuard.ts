@@ -1,10 +1,11 @@
+import { t } from "./i18n";
 /**
  * Cloudflare Access ends the login session after a while. From then on every /api request either gets a
  * redirect to the Access login page (which the browser refuses to follow for a fetch, so fetch throws a
  * TypeError) or a 401/403. Without a message the page just seems to ignore clicks such as "Save".
  * This wraps fetch once and shows a banner when an /api request looks like it hit the expired session.
  */
-export const SESSION_MESSAGE = "Session timed out. Please relogin.";
+export const SESSION_MESSAGE = t("Session timed out. Please relogin.");
 
 /** True when a response or failure of an /api request means the login session is gone. */
 export function sessionExpired(outcome: { status: number } | { error: unknown } | { redirectedAway: true }, online: boolean): boolean {
@@ -25,7 +26,7 @@ function showBanner() {
   const text = document.createElement("span");
   text.textContent = SESSION_MESSAGE;
   const button = document.createElement("button");
-  button.textContent = "Log in again";
+  button.textContent = t("Log in again");
   button.onclick = () => window.location.reload();
   bar.appendChild(text);
   bar.appendChild(button);

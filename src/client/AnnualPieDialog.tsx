@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Dialog } from "./Dialog";
 import { PieBody, type Mode } from "./CategoryPieDialog";
 import { NO_SUBCATEGORY, type AnnualNode } from "./annual";
+import { t } from "./i18n";
 
 export type AnnualPie = {
   title: string;
@@ -55,14 +56,14 @@ function Body({ pie, onClose }: { pie: AnnualPie; onClose: () => void }) {
         plural="Categories"
         period={pie.period}
         onSelect={setCategory}
-        note={`Click a category to see its subcategories. ${pie.note}`}
+        note={`${t("Click a category to see its subcategories.")} ${pie.note}`}
         onClose={onClose}
       />
-      <Dialog open={chosen !== null} onClose={() => setCategory(null)} title={chosen ? `${chosen.name} · subcategories` : ""} width={700}>
+      <Dialog open={chosen !== null} onClose={() => setCategory(null)} title={chosen ? `${chosen.name} · ${t("subcategories")}` : ""} width={700}>
         {chosen && (
           <PieBody
             kind={pie.kind}
-            fact={subs.map((s) => ({ label: s.name, cents: s.cents }))}
+            fact={subs.map((s) => ({ label: s.name === NO_SUBCATEGORY ? t(NO_SUBCATEGORY) : s.name, cents: s.cents }))}
             mode={mode}
             onMode={setMode}
             entity="Subcategory"

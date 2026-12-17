@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 /** One category (or other label) and the size of its amount in cents, always above zero. */
 export type PieItem = { label: string; value: number };
 
@@ -52,7 +53,7 @@ export function buildPie(input: PieItem[], maxOwn = MAX_OWN_SLICES, minShare = M
     .map((i, k) => ({ label: i.label, value: i.value, color: PIE_COLORS[k % PIE_COLORS.length], members: [] }));
   if (rest.length > 0) {
     parts.push({
-      label: `Smaller categories (${rest.length})`,
+      label: t("Smaller categories ({n})", { n: rest.length }),
       value: rest.reduce((sum, i) => sum + i.value, 0),
       color: SMALL_COLOR,
       members: rest,

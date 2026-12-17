@@ -52,6 +52,7 @@ import {
 } from "./period";
 import { ReviewDialog, UploadDialog, type Category, type ImportResult } from "./ImportDialogs";
 import { SectionTitle, useSection } from "./sections";
+import { plural, t } from "./i18n";
 
 
 type ForecastOverride = {
@@ -150,7 +151,7 @@ export function Dashboard() {
           ? fetch(`/api/summary?account_ids=${cashAccounts.map((a) => a.id).join(",")}&${period}`)
           : fetch(`/api/summary?account_id=${flowId}&${period}`),
     ]);
-    if (!sum.ok || !bal.ok || !startBal.ok) return setError("Failed to load data");
+    if (!sum.ok || !bal.ok || !startBal.ok) return setError(t("Failed to load data"));
     if (flow?.ok) {
       setFlowRows(await flow.json());
       setFlowLoaded(flowKey(unit, flowId));
@@ -170,13 +171,13 @@ export function Dashboard() {
   const loadPayments = async () => {
     const res = await fetch("/api/monthly-payments");
     if (res.ok) setPayments(await res.json());
-    else setError("Failed to load monthly payments");
+    else setError(t("Failed to load monthly payments"));
   };
 
   const loadIncomeSources = async () => {
     const res = await fetch("/api/income-sources");
     if (res.ok) setIncomeSources(await res.json());
-    else setError("Failed to load income");
+    else setError(t("Failed to load income"));
   };
 
   const loadAccounts = async () => {
@@ -208,16 +209,16 @@ export function Dashboard() {
   const add = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
-    if (manualAccountId === null) return setError("Choose a bank account.");
+    if (manualAccountId === null) return setError(t("Choose a bank account."));
     const f = new FormData(form);
     const cents = Math.round(Number(f.get("amount")) * 100);
     let res: Response;
     if (isTransferForm) {
       // Two transactions: the amount leaves the "From" account and arrives in the "To" account. The sign
       // typed does not matter.
-      if (manualToAccountId === null) return setError("Choose the account the money goes to.");
-      if (manualToAccountId === manualAccountId) return setError("Choose two different accounts.");
-      if (!cents) return setError("Enter an amount.");
+      if (manualToAccountId === null) return setError(t("Choose the account the money goes to."));
+      if (manualToAccountId === manualAccountId) return setError(t("Choose two different accounts."));
+      if (!cents) return setError(t("Enter an amount."));
       res = await fetch("/api/transfers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -245,7 +246,7 @@ export function Dashboard() {
         }),
       });
     }
-    if (!res.ok) return setError(isTransferForm ? "Failed to add the transfer" : "Failed to add transaction");
+    if (!res.ok) return setError(isTransferForm ? t("Failed to add the transfer") : t("Failed to add transaction"));
     setError("");
     form.reset();
     setManualCategoryId(null);
@@ -315,13 +316,13 @@ export function Dashboard() {
 
   const imported = (r: ImportResult) => {
     closeImport();
-    const parts = [`Imported ${r.imported} transactions.`];
-    if (r.skipped_duplicates) parts.push(`Skipped ${r.skipped_duplicates} already imported.`);
+    const parts = [t("Imported {n} transactions.", { n: r.imported })];
+    if (r.skipped_duplicates) parts.push(t("Skipped {n} already imported.", { n: r.skipped_duplicates }));
     if (r.suspicious) {
       parts.push(
         r.email_sent
-          ? `Emailed ${r.suspicious} suspicious transactions.`
-          : `${r.suspicious} suspicious transactions were saved and flagged, but the email was not sent (${r.email_note}).`
+          ? t("Emailed {n} suspicious transactions.", { n: r.suspicious })
+          : t("{n} suspicious transactions were saved and flagged, but the email was not sent ({note}).", { n: r.suspicious, note: r.email_note ?? "" })
       );
     }
     setNotice(parts.join(" "));
@@ -409,7 +410,7 @@ export function Dashboard() {
       [...currentItems, ...forecast.items].filter((i) => i.account !== null && cashNames.has(i.account)),
       todayStr
     ),
-    horizon: `${forecastPeriods} ${unit}${forecastPeriods === 1 ? "" : "s"}`,
+    horizon: `${forecastPeriods} ${unit === "month" ? plural(forecastPeriods, ["month", "months"], ["месяц", "месяца", "месяцев"]) : unit === "week" ? plural(forecastPeriods, ["week", "weeks"], ["неделя", "недели", "недель"]) : plural(forecastPeriods, ["day", "days"], ["день", "дня", "дней"])}`,
   };
   const currentForecastBy = (kind: "expense" | "income") =>
     applyForecastOverrides(
@@ -421,7 +422,7 @@ export function Dashboard() {
     );
   const editForecast = (kind: "expense" | "income") => async (category: string, forecastCents: number | null) => {
     const categoryId = category === "Uncategorized" ? null : (categories.find((c) => c.name === category)?.id ?? null);
-    if (category !== "Uncategorized" && categoryId === null) return setError("Unknown category.");
+    if (category !== "Uncategorized" && categoryId === null) return setError(t("Unknown category."));
     const month = monthKey(new Date());
     const res =
       forecastCents === null
@@ -434,7 +435,7 @@ export function Dashboard() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ month, kind, category_id: categoryId, forecast_cents: forecastCents }),
           });
-    if (!res.ok) return setError("Could not save the forecast.");
+    if (!res.ok) return setError(t("Could not save the forecast."));
     setError("");
     await loadOverrides();
   };
@@ -511,7 +512,7 @@ export function Dashboard() {
     : null;
   // Saldo: total income minus total expenses of each period (expenses are negative, so their sum).
   const saldo = new Map(months.map((k) => [k, totalOf("income", k) + totalOf("expense", k)]));
-  const flowLabel = flowId === CASH_ACCOUNTS ? "Cash accounts" : (flowAccount?.name ?? "All accounts");
+  const flowLabel = flowId === CASH_ACCOUNTS ? t("Cash accounts") : (flowAccount?.name ?? t("All accounts"));
   // Forecast items behind the clicked cell when it has any (real ones are loaded by the dialog).
   const forecastDetail = (() => {
     if (!detail || detail.accountId !== undefined) return null;
@@ -528,9 +529,9 @@ export function Dashboard() {
     return projectedMonths.has(detail.month) || items.length > 0 ? items : null;
   })();
   const detailTitle = detail?.accountId !== undefined
-    ? (accounts.find((a) => a.id === detail.accountId)?.name ?? "Account")
+    ? (accounts.find((a) => a.id === detail.accountId)?.name ?? t("Account"))
     : detail
-    ? `${projectedMonths.has(detail.month) ? "Forecast · " : ""}${detail.kind === "expense" ? "Expenses" : "Income"} · ${detail.category ?? "All categories"} · ${monthLabel(detail.month, unit)}`
+    ? `${projectedMonths.has(detail.month) ? t("Forecast") + " · " : ""}${detail.kind === "expense" ? t("Expenses") : t("Income")} · ${detail.category ?? t("All categories")} · ${monthLabel(detail.month, unit)}`
     : "";
   const select = (kind: Kind) => (category: string | null, month: string) =>
     setDetail({ category, month, kind, unit });
@@ -543,20 +544,20 @@ export function Dashboard() {
       <div style={{ ...panelStyle, borderRight: "1px solid var(--border)" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         {/* The auto right margin pushes the four buttons to the right end of the left side. */}
-        <h1 style={{ margin: "0 auto 0 0", fontSize: 26 }}>Financial Dashboard</h1>
+        <h1 style={{ margin: "0 auto 0 0", fontSize: 26 }}>{t("Financial Dashboard")}</h1>
         <button onClick={() => setCategoriesOpen(true)} style={headerButtonStyle}>
-          Categories
+          {t("Categories")}
         </button>
         <button onClick={() => setAccountsOpen(true)} style={headerButtonStyle}>
-          Bank accounts
+          {t("Bank accounts")}
         </button>
       </div>
       {notice && <p style={{ background: "var(--notice)", padding: 8, margin: 0 }}>{notice}</p>}
       {error && <p style={{ color: "var(--err)", margin: 0 }}>{error}</p>}
-      <section aria-label="Add transactions" style={cardStyle}>
+      <section aria-label={t("Add transactions")} style={cardStyle}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
-        <SectionTitle id={addSection.id} open={addSection.open} onToggle={addSection.toggle} style={{ marginTop: 0 }}>Add transactions</SectionTitle>
-        <button onClick={() => setStage("upload")}>Import transactions</button>
+        <SectionTitle id={addSection.id} open={addSection.open} onToggle={addSection.toggle} style={{ marginTop: 0 }}>{t("Add transactions")}</SectionTitle>
+        <button onClick={() => setStage("upload")}>{t("Import transactions")}</button>
       </div>
       {addSection.open && (
       <form onSubmit={add} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -565,7 +566,7 @@ export function Dashboard() {
           value={manualAccountId}
           onChange={setManualAccountId}
           onCreated={loadAccounts}
-          label="From/To"
+          label={t("From/To")}
           excludeId={isTransferForm ? manualToAccountId : null}
         />
         {isTransferForm && (
@@ -574,14 +575,14 @@ export function Dashboard() {
             value={manualToAccountId}
             onChange={setManualToAccountId}
             onCreated={loadAccounts}
-            label="To"
-            ariaLabel="To bank account"
+            label={t("To")}
+            ariaLabel={t("To bank account")}
             excludeId={manualAccountId}
           />
         )}
         <input name="date" type="date" required defaultValue={balanceWindow().to} />
         <input name="amount" type="number" step="0.01" required placeholder="-12.50" />
-        <input name="payee" aria-label="Payee" placeholder="Payee (optional)" maxLength={500} style={{ flex: 1, minWidth: 140 }} />
+        <input name="payee" aria-label={t("Payee")} placeholder={t("Payee (optional)")} maxLength={500} style={{ flex: 1, minWidth: 140 }} />
         <CategorySelect
           categories={categories}
           value={manualCategoryId}
@@ -598,7 +599,7 @@ export function Dashboard() {
           value={manualSubcategoryId}
           onChange={setManualSubcategoryId}
         />
-        <button>Add</button>
+        <button>{t("Add")}</button>
       </form>
       )}
       </section>
@@ -639,7 +640,7 @@ export function Dashboard() {
         currentForecast={unit === "month" ? withoutTransfers(currentForecastBy("expense")) : NO_FORECAST}
         calculatedForecast={unit === "month" ? withoutTransfers(calculatedForecastBy("expense")) : NO_FORECAST}
         onEditForecast={editForecast("expense")}
-        projectionSource="Spending - Recurring Payments"
+        projectionSource={t("Spending - Recurring Payments")}
         onSelect={select("expense")}
         onTotals={() => setTotalsOpen(true)}
         hasDetails={(name) => categories.some((c) => c.name === name)}
@@ -662,7 +663,7 @@ export function Dashboard() {
         currentForecast={unit === "month" ? withoutTransfers(currentForecastBy("income")) : NO_FORECAST}
         calculatedForecast={unit === "month" ? withoutTransfers(calculatedForecastBy("income")) : NO_FORECAST}
         onEditForecast={editForecast("income")}
-        projectionSource="the Earnings - Income (Net) table (paydays from each starting date)"
+        projectionSource={t("the Earnings - Income (Net) table (paydays from each starting date)")}
         onSelect={select("income")}
         onTotals={() => setTotalsOpen(true)}
         hasDetails={(name) => categories.some((c) => c.name === name)}

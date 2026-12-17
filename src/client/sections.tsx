@@ -1,4 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
+import { t } from "./i18n";
 
 /**
  * Collapsible sections. Every section's title is a button that opens and closes it. The choice is remembered in this
@@ -70,7 +71,7 @@ export function SectionTitle({
         type="button"
         data-section-toggle={id}
         aria-expanded={open}
-        title={open ? "Click to collapse" : "Click to expand"}
+        title={open ? t("Click to collapse") : t("Click to expand")}
         onClick={onToggle}
         style={{ all: "unset", cursor: "pointer", display: "inline-flex", alignItems: "baseline", gap: 8 }}
       >

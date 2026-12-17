@@ -2,9 +2,10 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import { cardStyle } from "./cardStyle";
 import { SectionTitle, useSection } from "./sections";
 import { AnnualPieDialog, pieFor, type AnnualPie } from "./AnnualPieDialog";
-import { buildAnnual, type AnnualNode, type RealRow } from "./annual";
+import { NO_SUBCATEGORY, buildAnnual, type AnnualNode, type RealRow } from "./annual";
 import { generateForecast, monthKey, type ForecastItem } from "./forecast";
 import { fmt, NOW_BG, th, td } from "./tableStyles";
+import { plural, t } from "./i18n";
 
 type Props = {
   payments: Parameters<typeof generateForecast>[0]["payments"];
@@ -48,7 +49,7 @@ export function AnnualSummary({ payments, sources, version, currentItems, curren
     let live = true;
     fetch("/api/summary?subcategories=1").then(async (res) => {
       if (!live) return;
-      if (!res.ok) return setError("Could not load the annual summary.");
+      if (!res.ok) return setError(t("Could not load the annual summary."));
       setError("");
       setRows(await res.json());
     });
@@ -99,11 +100,11 @@ export function AnnualSummary({ payments, sources, version, currentItems, curren
     const c = columns[i];
     const kind = line === LINES[0] || line === LINES[3] ? "income" : "expense";
     const notes = [
-      line.average ? `Amounts are monthly averages over ${c.months} month${c.months === 1 ? "" : "s"}.` : "",
-      c.kind === "fact" ? "Real amounts only (fact), over all time up to now." : c.current ? "The current month counts Fact + Plan and later months the forecast." : c.projected ? "A forecast." : "",
-      "Transfers are not included.",
+      line.average ? t("Amounts are monthly averages over {n} {months}.", { n: c.months, months: plural(c.months, ["month", "months"], ["месяц", "месяца", "месяцев"]) }) : "",
+      c.kind === "fact" ? t("Real amounts only (fact), over all time up to now.") : c.current ? t("The current month counts Fact + Plan and later months the forecast.") : c.projected ? t("A forecast.") : "",
+      t("Transfers are not included."),
     ].filter(Boolean).join(" ");
-    setPie(pieFor(root, i, line.average ? c.months : 1, kind, `${line.label} · ${c.label}`, c.kind === "fact" ? "all time up to now" : c.label, notes));
+    setPie(pieFor(root, i, line.average ? c.months : 1, kind, `${t(line.label)} · ${t(c.label)}`, c.kind === "fact" ? t("all time up to now") : c.label, notes));
   };
   const cell = (line: Line, value: number, i: number, bold = false, root?: AnnualNode) => {
     const c = columns[i];
@@ -112,14 +113,14 @@ export function AnnualSummary({ payments, sources, version, currentItems, curren
     return (
       <td
         key={c.key}
-        title={line.average ? `Over ${c.months} month${c.months === 1 ? "" : "s"}` : undefined}
+        title={line.average ? t("Over {n} {months}", { n: c.months, months: plural(c.months, ["month", "months"], ["месяц", "месяца", "месяцев"]) }) : undefined}
         style={{ ...td("right", shown, false, c.projected), ...shade(i), fontWeight: bold ? 600 : undefined }}
       >
         {clickable ? (
           <button
             type="button"
             data-annual-pie={`${line.label}|${c.key}`}
-            title="Chart by category"
+            title={t("Chart by category")}
             onClick={() => openPie(line, root, i)}
             style={{ all: "unset", cursor: "pointer", textDecoration: "underline dotted" }}
           >
@@ -136,8 +137,10 @@ export function AnnualSummary({ payments, sources, version, currentItems, curren
   );
   const labelCell = (text: string, depth: number, toggleKey: string | null, isOpen: boolean) => {
     const style = { ...td("left", undefined, true), minWidth: LABEL_W, width: LABEL_W, maxWidth: LABEL_W, paddingLeft: 10 + depth * 16 };
+    // Row titles are translated; category and subcategory names are the user's own data and stay as they are.
+    const shown = depth === 0 || text === NO_SUBCATEGORY ? t(text) : text;
     return toggleKey ? (
-      <td style={style} title={text}>
+      <td style={style} title={shown}>
         <button
           type="button"
           data-annual-toggle={toggleKey}
@@ -146,13 +149,13 @@ export function AnnualSummary({ payments, sources, version, currentItems, curren
           style={{ all: "unset", cursor: "pointer", display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
         >
           {arrow(isOpen)}
-          {text}
+          {shown}
         </button>
       </td>
     ) : (
-      <td style={style} title={text}>
+      <td style={style} title={shown}>
         <span style={{ display: "inline-block", width: depth > 0 ? 14 : 0 }} />
-        {text}
+        {shown}
       </td>
     );
   };
@@ -200,8 +203,8 @@ export function AnnualSummary({ payments, sources, version, currentItems, curren
     return out;
   };
   return (
-    <section aria-label="Annual summary" style={cardStyle}>
-      <SectionTitle id={id} open={open} onToggle={toggle} style={{ marginTop: 0 }}>Annual summary</SectionTitle>
+    <section aria-label={t("Annual summary")} style={cardStyle}>
+      <SectionTitle id={id} open={open} onToggle={toggle} style={{ marginTop: 0 }}>{t("Annual summary")}</SectionTitle>
       {open && (
         <>
           {error && <p style={{ color: "var(--err)" }}>{error}</p>}
@@ -214,10 +217,10 @@ export function AnnualSummary({ payments, sources, version, currentItems, curren
                     <th
                       key={c.key}
                       data-current-year={c.current ? "" : undefined}
-                      title={c.kind === "fact" ? "Everything real (fact) up to now, all time" : undefined}
+                      title={c.kind === "fact" ? t("Everything real (fact) up to now, all time") : undefined}
                       style={{ ...th("right", false, c.projected), ...shade(i), ...(c.kind === "fact" ? { borderLeft: "1px solid var(--line)", borderRight: "1px solid var(--line)" } : {}) }}
                     >
-                      {c.label}
+                      {t(c.label)}
                     </th>
                   ))}
                 </tr>

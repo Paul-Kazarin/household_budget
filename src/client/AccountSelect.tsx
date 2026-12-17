@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { t } from "./i18n";
 
 export type Account = { id: number; name: string; /** Name of the account type (Saving, Debit, ...), null when none. */ type?: string | null };
 
@@ -11,7 +12,7 @@ export function AccountSelect({
   onChange,
   onCreated,
   label,
-  ariaLabel = "Bank account",
+  ariaLabel = t("Bank account"),
   excludeId = null,
 }: {
   accounts: Account[];
@@ -30,14 +31,14 @@ export function AccountSelect({
 
   const create = async () => {
     const trimmed = name.trim();
-    if (!trimmed) return setError("Enter an account name.");
+    if (!trimmed) return setError(t("Enter an account name."));
     const res = await fetch("/api/accounts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: trimmed }),
     });
-    if (res.status === 409) return setError("That account already exists.");
-    if (!res.ok) return setError("Could not add account.");
+    if (res.status === 409) return setError(t("That account already exists."));
+    if (!res.ok) return setError(t("Could not add account."));
     const created = (await res.json()) as Account;
     await onCreated();
     onChange(created.id);
@@ -64,19 +65,19 @@ export function AccountSelect({
           onChange(v ? Number(v) : null);
         }}
       >
-        <option value="">Select bank account</option>
+        <option value="">{t("Select bank account")}</option>
         {accounts.map((a) => (
           <option key={a.id} value={a.id} disabled={a.id === excludeId}>{a.name}</option>
         ))}
-        <option value={ADD_NEW}>Add new account…</option>
+        <option value={ADD_NEW}>{t("Add new account…")}</option>
       </select>
       {adding && (
         <>
           <input
-            aria-label="New bank account name"
+            aria-label={t("New bank account name")}
             value={name}
             maxLength={100}
-            placeholder="Account name"
+            placeholder={t("Account name")}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
@@ -85,7 +86,7 @@ export function AccountSelect({
               }
             }}
           />
-          <button type="button" onClick={create}>Add</button>
+          <button type="button" onClick={create}>{t("Add")}</button>
         </>
       )}
       {error && <span style={{ color: "var(--err)" }}>{error}</span>}

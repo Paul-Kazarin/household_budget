@@ -21,6 +21,7 @@ import {
   th,
   useCenterOnMonth,
 } from "./tableStyles";
+import { t } from "./i18n";
 
 export { monthLabel };
 
@@ -156,9 +157,9 @@ export function SummaryTable({
       return stopEdit();
     }
     const typed = toCents(editing.text);
-    if (typed === null) return setEditError("Enter a valid amount.");
+    if (typed === null) return setEditError(t("Enter a valid amount."));
     const forecast = forecastFromRemaining(typed, realOf(name), kind);
-    if (forecast === null) return setEditError("That is below zero: fact is already greater than that.");
+    if (forecast === null) return setEditError(t("That is below zero: fact is already greater than that."));
     if (forecast === Math.abs(calculatedForecast.get(name) ?? 0)) {
       if (isAdjusted(name)) await onEditForecast(name, null); // same as calculated: nothing to keep
     } else if (forecast !== Math.abs(currentForecast.get(name) ?? 0)) {
@@ -173,13 +174,13 @@ export function SummaryTable({
   const forecastedCell = (forecast: number, real: number, bold = false, adjustedFrom?: number) => {
     if (forecast === 0 && real === 0 && adjustedFrom === undefined) return null;
     const { cents, over } = forecastedValue(forecast, real, kind);
-    const base = `Forecast ${fmt(Math.abs(forecast))} minus fact ${fmt(spentOf(real, kind))}`;
+    const base = t("Forecast {a} minus fact {b}", { a: fmt(Math.abs(forecast)), b: fmt(spentOf(real, kind)) });
     const title =
       adjustedFrom !== undefined
-        ? `${base}. You adjusted it (calculated forecast ${fmt(Math.abs(adjustedFrom))}). Click to change, empty to reset.`
+        ? `${base}. ${t("You adjusted it (calculated forecast {a}). Click to change, empty to reset.", { a: fmt(Math.abs(adjustedFrom)) })}`
         : bold
           ? base
-          : `${base}. Click to adjust.`;
+          : `${base}. ${t("Click to adjust.")}`;
     return (
       <span
         title={title}
@@ -192,20 +193,20 @@ export function SummaryTable({
   };
 
   return (
-    <section aria-label={title} style={cardStyle}>
+    <section aria-label={t(title)} style={cardStyle}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap", marginBottom: open ? 8 : 0 }}>
-        <SectionTitle id={sectionKey} open={open} onToggle={toggle} style={{ margin: 0 }}>{title}</SectionTitle>
+        <SectionTitle id={sectionKey} open={open} onToggle={toggle} style={{ margin: 0 }}>{t(title)}</SectionTitle>
         {open && controls}
       </div>
       {!open ? null : !hasRows ? (
-        <p>No {title.toLowerCase()} yet.</p>
+        <p>{t("No {what} yet.", { what: t(title).toLowerCase() })}</p>
       ) : (
         <div ref={scrollRef} style={{ overflowX: "auto" }}>
           <table style={{ borderCollapse: "separate", borderSpacing: 0, tableLayout: "fixed", width: monthTableWidth(months, splitKey) }}>
             <MonthColumns months={months} splitMonth={splitKey} />
             <thead>
               <tr>
-                <th rowSpan={splitKey ? 2 : 1} style={th("left", true)}>Category</th>
+                <th rowSpan={splitKey ? 2 : 1} style={th("left", true)}>{t("Category")}</th>
                 {months.map((m) =>
                   m === splitKey ? (
                     <th
@@ -229,11 +230,11 @@ export function SummaryTable({
                         <button
                           type="button"
                           data-pie-button
-                          title={`Pie chart of ${title.toLowerCase()} by category this month`}
+                          title={t("Pie chart of {what} by category this month", { what: t(title).toLowerCase() })}
                           style={{ ...headerButtonStyle, padding: "0 7px", fontSize: 12, fontWeight: "normal" }}
                           onClick={() => setPieMonth(m)}
                         >
-                          Chart
+                          {t("Chart")}
                         </button>
                       </div>
                       {monthLabel(m, unit)}
@@ -245,11 +246,11 @@ export function SummaryTable({
                           <button
                             type="button"
                             data-pie-button
-                            title={`Pie chart of ${title.toLowerCase()} by category in ${monthLabel(m, unit)}`}
+                            title={t("Pie chart of {what} by category in {month}", { what: t(title).toLowerCase(), month: monthLabel(m, unit) })}
                             style={{ ...headerButtonStyle, padding: "0 7px", fontSize: 12, fontWeight: "normal" }}
                             onClick={() => setPieMonth(m)}
                           >
-                            Chart
+                            {t("Chart")}
                           </button>
                         </div>
                       )}
@@ -260,15 +261,15 @@ export function SummaryTable({
               </tr>
               {splitKey && (
                 <tr>
-                  <th style={{ ...subHeader(false), ...nowCell("left") }}>fact</th>
-                  <th style={{ ...subHeader(true), ...nowCell("right") }}>plan</th>
+                  <th style={{ ...subHeader(false), ...nowCell("left") }}>{t("fact")}</th>
+                  <th style={{ ...subHeader(true), ...nowCell("right") }}>{t("plan")}</th>
                 </tr>
               )}
             </thead>
             <tbody>
               {names.map((name) => (
                 <tr key={name}>
-                  <td style={td("left", undefined, true)} title={onCategory && hasDetails?.(name) ? `Details of ${name}` : name}>
+                  <td style={td("left", undefined, true)} title={onCategory && hasDetails?.(name) ? t("Details of {name}", { name }) : name}>
                     {onCategory && hasDetails?.(name) ? (
                       // Opens the same "Details" chart as Categories > Details.
                       <button type="button" data-category-details={name} style={{ ...linkButton, display: "block", width: "100%", textAlign: "left", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} onClick={() => onCategory(name)}>
@@ -293,7 +294,7 @@ export function SummaryTable({
                         {v !== undefined && (
                           <button
                             style={linkButton}
-                            title={projected ? "Show forecast details" : "Show transactions"}
+                            title={projected ? t("Show forecast details") : t("Show transactions")}
                             onClick={() => onSelect(name, m)}
                           >
                             {fmt(v)}
@@ -319,7 +320,7 @@ export function SummaryTable({
                         {editing?.category === name ? (
                           <>
                             <input
-                              aria-label={`Forecasted ${name}`}
+                              aria-label={t("Forecasted {name}", { name })}
                               type="number"
                               step="0.01"
                               autoFocus
@@ -358,11 +359,11 @@ export function SummaryTable({
                 <td style={{ ...td("left", undefined, true), borderTop: "2px solid var(--text2)" }}>
                   {onTotals ? (
                     // Opens the chart of the Expenses and Income totals per period.
-                    <button type="button" data-totals-button style={{ ...linkButton, font: "inherit", fontWeight: "bold" }} title="Chart of expenses and income totals" onClick={onTotals}>
-                      Total
+                    <button type="button" data-totals-button style={{ ...linkButton, font: "inherit", fontWeight: "bold" }} title={t("Chart of expenses and income totals")} onClick={onTotals}>
+                      {t("Total")}
                     </button>
                   ) : (
-                    "Total"
+                    t("Total")
                   )}
                 </td>
                 {months.map((m) => {
@@ -381,7 +382,7 @@ export function SummaryTable({
                       {hasData && (
                         <button
                           style={linkButton}
-                          title={projected ? "Show all forecast items" : "Show all transactions"}
+                          title={projected ? t("Show all forecast items") : t("Show all transactions")}
                           onClick={() => onSelect(null, m)}
                         >
                           {fmt(monthTotal(m))}
@@ -399,7 +400,7 @@ export function SummaryTable({
                     >
                       {currentForecast.size === 0 && monthTotal(m) === 0 ? null : (
                         <span
-                          title="What is still expected, category by category. Categories already over their forecast (pink) add nothing."
+                          title={t("What is still expected, category by category. Categories already over their forecast (pink) add nothing.")}
                           style={{ color: PROJECTED_VALUE, fontWeight: "bold" }}
                         >
                           {fmt(forecastedSum)}
@@ -412,7 +413,7 @@ export function SummaryTable({
               {/* Under the current month's Total: real total plus forecasted total, in one cell. It closes the grey block. */}
               {splitKey && (
               <tr style={{ fontWeight: "bold" }}>
-                <td style={td("left", undefined, true)}>Fact + Plan</td>
+                <td style={td("left", undefined, true)}>{t("Fact + Plan")}</td>
                 {months.map((m) => {
                   if (m !== splitKey) return <td key={m} style={td("right")} />;
                   const sum = monthExpectedTotal(forecastedSum, monthTotal(m));
@@ -422,7 +423,7 @@ export function SummaryTable({
                       key={m}
                       colSpan={2}
                       data-part="expected"
-                      title={`Fact ${fmt(sum.real)} plus plan ${fmt(sum.forecasted)}${expectedExceedsIncome ? ", higher than income's Fact + Plan" : ""}`}
+                      title={`${t("Fact {a} plus plan {b}", { a: fmt(sum.real), b: fmt(sum.forecasted) })}${expectedExceedsIncome ? ", " + t("higher than income's Fact + Plan") : ""}`}
                       style={{
                         ...td("right", empty ? undefined : sum.cents),
                         background: NOW_BG,
@@ -446,34 +447,30 @@ export function SummaryTable({
       )}
       {open && hasRows && unit !== "month" && (
         <p style={{ fontSize: 13, margin: "6px 0 0", color: PROJECTED_LABEL }}>
-          By {unit}: the forecast covers the "Number of periods for forecast" {unit}s from today (up to {MAX_PERIODS[unit]}).
-          Adjusting the current month's forecast is available by months.
+          {t("By {unit}: the forecast covers the \"Number of periods for forecast\" {unit}s from today (up to {max}). Adjusting the current month's forecast is available by months.", { unit: t(unit === "week" ? "week" : "day"), max: MAX_PERIODS[unit] })}
         </p>
       )}
       {open && hasRows && projectedMonths.size > 0 && (
         <p style={{ fontSize: 13, margin: "6px 0 0", color: PROJECTED_LABEL }}>
-          Blue {noun === "month" ? "months" : `${noun}s`} are in the future: a forecast from {projectionSource}, plus any transactions you
-          have already dated there. Click a cell for the details.
+          {t("Blue {periods} are in the future: a forecast from {source}, plus any transactions you have already dated there. Click a cell for the details.", { periods: noun === "month" ? t("months") : noun === "week" ? t("weeks") : t("days"), source: projectionSource })}
         </p>
       )}
       {open && hasRows && currentForecast.size > 0 && (
         <p style={{ fontSize: 13, margin: "6px 0 0", color: PROJECTED_LABEL }}>
-          The current month is split: <strong>fact</strong> is what was added or imported{kind === "expense" ? " (a positive amount in any category except Salary and Rewards is a refund and is subtracted here)" : ""},{" "}
-          <strong>plan</strong> is the month's forecast minus fact{kind === "expense" ? " (shown negative, like the other expense amounts)" : ""}.{" "}
-          <span style={{ color: NEGATIVE_FUTURE_VALUE }}>Pink</span> means fact is already greater than the
-          forecast. The row under Total adds the fact and plan totals{kind === "expense" ? "; a thick red border means it is higher than income's Fact + Plan" : ""}. Click a plan value to adjust what you still expect this month (<strong>*</strong> marks an
-          adjusted one; clear it to go back to the calculated forecast).
+          {t("The current month is split:")} <strong>{t("fact")}</strong> {t("is what was added or imported")}{kind === "expense" ? " " + t("(a positive amount in any category except Salary and Rewards is a refund and is subtracted here)") : ""},{" "}
+          <strong>{t("plan")}</strong> {t("is the month's forecast minus fact")}{kind === "expense" ? " " + t("(shown negative, like the other expense amounts)") : ""}.{" "}
+          <span style={{ color: NEGATIVE_FUTURE_VALUE }}>{t("Pink")}</span> {t("means fact is already greater than the forecast. The row under Total adds the fact and plan totals")}{kind === "expense" ? "; " + t("a thick red border means it is higher than income's Fact + Plan") : ""}. {t("Click a plan value to adjust what you still expect this month (")}<strong>*</strong> {t("marks an adjusted one; clear it to go back to the calculated forecast).")}
         </p>
       )}
       {unit === "month" && (
         <CategoryPieDialog
           open={pieMonth !== null}
           onClose={() => setPieMonth(null)}
-          title={`${title} · ${pieMonth ? monthLabel(pieMonth, unit) : ""}`}
+          title={`${t(title)} · ${pieMonth ? monthLabel(pieMonth, unit) : ""}`}
           kind={kind}
           fact={pieMonth === splitKey || pieMonth === null ? pieFact : monthAmounts(pieMonth)}
           plan={pieMonth === splitKey ? piePlan : undefined}
-          note={pieMonth !== null && pieMonth !== splitKey && projectedMonths.has(pieMonth) ? `This month is in the future: a forecast from ${projectionSource}, plus any transactions you have already dated in it.` : undefined}
+          note={pieMonth !== null && pieMonth !== splitKey && projectedMonths.has(pieMonth) ? t("This month is in the future: a forecast from {source}, plus any transactions you have already dated in it.", { source: projectionSource }) : undefined}
           month={pieMonth ?? ""}
           items={pieMonth === splitKey ? currentItems : forecastItems.filter((i) => pieMonth !== null && i.date.startsWith(pieMonth))}
           isAdjusted={pieMonth === splitKey ? isAdjusted : () => false}

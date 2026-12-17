@@ -5,6 +5,7 @@ import { type Unit } from "./period";
 import { NEGATIVE_FUTURE_VALUE, PROJECTED_LABEL, PROJECTED_VALUE, fmt, monthLabel } from "./tableStyles";
 import { SectionTitle, useSection } from "./sections";
 import { CASH_ACCOUNTS } from "./CashflowTable";
+import { t } from "./i18n";
 
 const LAYOUT: ChartLayout = { width: 720, height: 300, left: 72, right: 30, top: 14, bottom: 40 };
 const MAX_DOTS = 40; // beyond this the dots are hidden (hover targets stay)
@@ -51,12 +52,12 @@ export function CashChart({
       <span style={{ fontSize: 16, fontWeight: "normal", marginLeft: 8 }}>
         <span style={{ color: "var(--muted)" }}>· </span>
         <select
-          aria-label="Account shown in the chart"
+          aria-label={t("Account shown in the chart")}
           value={accountId ?? ""}
           onChange={(e) => onAccountChange(e.target.value === CASH_ACCOUNTS ? CASH_ACCOUNTS : Number(e.target.value))}
           style={{ fontSize: 14, maxWidth: 220 }}
         >
-          {cashOption && <option value={CASH_ACCOUNTS}>Cash accounts</option>}
+          {cashOption && <option value={CASH_ACCOUNTS}>{t("Cash accounts")}</option>}
           {accounts.map((a) => (
             <option key={a.id} value={a.id}>
               {a.name}
@@ -75,14 +76,14 @@ export function CashChart({
 
   if (future.length === 0) {
     return (
-      <section aria-label="Account flow" style={cardStyle}>
+      <section aria-label={t("Account flow")} style={cardStyle}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap", marginBottom: open ? 8 : 0 }}>
         <SectionTitle id={id} open={open} onToggle={toggle} style={{ margin: 0 }} extra={picker}>
-          Account flow
+          {t("Account flow")}
         </SectionTitle>
         {open && controls}
       </div>
-        {open && <p>Nothing to chart yet. Add Spending - Recurring Payments or Earnings - Income (Net), and set the number of forecast months.</p>}
+        {open && <p>{t("Nothing to chart yet. Add Spending - Recurring Payments or Earnings - Income (Net), and set the number of forecast months.")}</p>}
       </section>
     );
   }
@@ -98,10 +99,10 @@ export function CashChart({
   const { width, height } = LAYOUT;
 
   return (
-    <section aria-label="Account flow" style={cardStyle}>
+    <section aria-label={t("Account flow")} style={cardStyle}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap", marginBottom: open ? 8 : 0 }}>
         <SectionTitle id={id} open={open} onToggle={toggle} style={{ margin: 0 }} extra={picker}>
-          Account flow
+          {t("Account flow")}
         </SectionTitle>
         {open && controls}
       </div>
@@ -111,7 +112,7 @@ export function CashChart({
         viewBox={`0 0 ${width} ${height}`}
         style={{ width: "100%", height: "auto", display: "block" }}
         role="img"
-        aria-label={`Account flow of ${accountName} from ${monthLabel(data[0].month, unit)} to ${monthLabel(last.month, unit)}. Lowest ${fmt(lowest.value)} in ${monthLabel(lowest.month, unit)}, highest ${fmt(highest.value)} in ${monthLabel(highest.month, unit)}.`}
+        aria-label={t("Account flow of {name} from {from} to {to}. Lowest {low} in {lowMonth}, highest {high} in {highMonth}.", { name: accountName, from: monthLabel(data[0].month, unit), to: monthLabel(last.month, unit), low: fmt(lowest.value), lowMonth: monthLabel(lowest.month, unit), high: fmt(highest.value), highMonth: monthLabel(highest.month, unit) })}
       >
         <defs>
           <clipPath id={aboveId}>
@@ -122,11 +123,11 @@ export function CashChart({
           </clipPath>
         </defs>
 
-        {chart.ticks.map((t, i) => (
-          <g key={t}>
+        {chart.ticks.map((ty, i) => (
+          <g key={ty}>
             <line x1={chart.plot.x0} x2={chart.plot.x1} y1={chart.tickYs[i]} y2={chart.tickYs[i]} stroke="var(--grid)" />
             <text x={chart.plot.x0 - 8} y={chart.tickYs[i]} textAnchor="end" dominantBaseline="middle" fontSize={11} fill="var(--subtle)">
-              {axisLabel(t, step)}
+              {axisLabel(ty, step)}
             </text>
           </g>
         ))}
@@ -166,16 +167,13 @@ export function CashChart({
               />
             )}
             <circle cx={p.x} cy={p.y} r={8} fill="transparent">
-              <title>{`${monthLabel(p.month, unit)}: ${fmt(p.value)}${i === nowIndex ? ` (current ${unit})` : i < nowIndex ? " (past)" : ""}`}</title>
+              <title>{`${monthLabel(p.month, unit)}: ${fmt(p.value)}${i === nowIndex ? ` (${t("current {unit}", { unit: t(unit) })})` : i < nowIndex ? ` (${t("past")})` : ""}`}</title>
             </circle>
           </g>
         ))}
       </svg>
       <p style={{ fontSize: 13, margin: "6px 0 0", color: PROJECTED_LABEL }}>
-        From the current {unit} on, the lowest is {fmt(lowest.value)} in {monthLabel(lowest.month, unit)} and the highest is{" "}
-        {fmt(highest.value)} in {monthLabel(highest.month, unit)}. Last {unit}: {fmt(last.value)} in {monthLabel(last.month, unit)}.
-        The black dot is the current {unit}, grey dots are past ones (the dashed line marks where the past ends); pink
-        marks cash below zero. Hover a point for its value.
+        {t("From the current {unit} on, the lowest is {low} in {lowMonth} and the highest is {high} in {highMonth}. Last {unit}: {last} in {lastMonth}. The black dot is the current {unit}, grey dots are past ones (the dashed line marks where the past ends); pink marks cash below zero. Hover a point for its value.", { unit: t(unit), low: fmt(lowest.value), lowMonth: monthLabel(lowest.month, unit), high: fmt(highest.value), highMonth: monthLabel(highest.month, unit), last: fmt(last.value), lastMonth: monthLabel(last.month, unit) })}
       </p>
         </>
       )}

@@ -4,6 +4,7 @@ import { SubcategoriesDialog } from "./SubcategoriesDialog";
 import { AccountTypesDialog, type AccountType } from "./AccountTypesDialog";
 import { CategoryFlowDialog, type FlowTarget } from "./CategoryFlowDialog";
 import { fmt } from "./tableStyles";
+import { t } from "./i18n";
 
 
 type Row = {
@@ -31,7 +32,7 @@ function toStatementDay(text: string): number | null | undefined {
   const n = Number(text);
   return Number.isInteger(n) && n >= 1 && n <= 31 ? n : undefined;
 }
-const STATEMENT_LABEL = "Statement's Day of Month";
+const STATEMENT_LABEL = "Statement's Day of Month"; // shown through t(STATEMENT_LABEL)
 /** What differs between the lists this dialog can edit (categories, bank accounts). */
 export type ListConfig = {
   title: string;
@@ -62,8 +63,8 @@ export const CATEGORIES: ListConfig = {
   subcategories: true,
   deleteWarning: (r) =>
     (r.uses > 0
-      ? `${r.uses} transaction, payment or income item(s) use it and will become Uncategorized.`
-      : "Nothing uses it.") + (r.subcategories ? ` Its ${r.subcategories} subcategory(ies) will be deleted.` : ""),
+      ? t("{n} transaction, payment or income item(s) use it and will become Uncategorized.", { n: r.uses })
+      : t("Nothing uses it.")) + (r.subcategories ? " " + t("Its {n} subcategory(ies) will be deleted.", { n: r.subcategories }) : ""),
 };
 
 export const BANK_ACCOUNTS: ListConfig = {
@@ -93,7 +94,7 @@ export function EditListDialog({
   onChanged: () => void;
 }) {
   return (
-    <Dialog open={open} onClose={onClose} title={config.title} width={config.balanceField ? 980 : 560}>
+    <Dialog open={open} onClose={onClose} title={t(config.title)} width={config.balanceField ? 980 : 560}>
       <ListEditor config={config} onClose={onClose} onChanged={onChanged} />
     </Dialog>
   );
@@ -128,7 +129,7 @@ function ListEditor({
 
   const load = useCallback(async () => {
     const res = await fetch(endpoint);
-    if (!res.ok) return setError(`Failed to load the ${singular} list.`);
+    if (!res.ok) return setError(t(`Failed to load the ${singular} list.`));
     setRows(await res.json());
   }, [endpoint, singular]);
 
@@ -143,9 +144,9 @@ function ListEditor({
     const list: AccountType[] = await res.json();
     setTypes(list);
     setNewType((cur) =>
-      cur !== null && list.some((t) => t.id === cur)
+      cur !== null && list.some((ty) => ty.id === cur)
         ? cur
-        : (list.find((t) => t.name.toLowerCase() === "debit") ?? list[0])?.id ?? null
+        : (list.find((ty) => ty.name.toLowerCase() === "debit") ?? list[0])?.id ?? null
     );
   }, [config.typeField]);
   useEffect(() => {
@@ -153,19 +154,19 @@ function ListEditor({
   }, [loadTypes]);
 
   const failure = async (res: Response, fallback: string) => {
-    if (res.status === 409) return `That ${singular} already exists.`;
+    if (res.status === 409) return t(`That ${singular} already exists.`);
     const body = (await res.json().catch(() => null)) as { error?: string } | null;
-    return body?.error ? `${body.error}.` : fallback;
+    return body?.error ? `${t(body.error)}.` : fallback;
   };
 
   const add = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const name = newName.trim();
-    if (!name) return setError(`Enter a ${singular} name.`);
+    if (!name) return setError(t(`Enter a ${singular} name.`));
     const balance = config.balanceField ? toCents(newBalance) : 0;
-    if (balance === null) return setError("Enter a valid initial balance.");
+    if (balance === null) return setError(t("Enter a valid initial balance."));
     const statement = config.statementField ? toStatementDay(newStatement) : null;
-    if (statement === undefined) return setError(`${STATEMENT_LABEL} must be a whole number from 1 to 31, or empty.`);
+    if (statement === undefined) return setError(t("Statement's Day of Month must be a whole number from 1 to 31, or empty."));
     const res = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -180,7 +181,7 @@ function ListEditor({
           : { name }
       ),
     });
-    if (!res.ok) return setError(await failure(res, `Could not add the ${singular}.`));
+    if (!res.ok) return setError(await failure(res, t(`Could not add the ${singular}.`)));
     setError("");
     setNewName("");
     setNewBalance("");
@@ -207,19 +208,19 @@ function ListEditor({
     const row = rows?.find((r) => r.id === editingId);
     if (!row) return;
     const name = draft.trim();
-    if (!name) return setError(`Enter a ${singular} name.`);
+    if (!name) return setError(t(`Enter a ${singular} name.`));
     // Send only what changed.
     const changes: { name?: string; initial_balance_cents?: number; type_id?: number | null; statement_day?: number | null } = {};
     if (name !== row.name) changes.name = name;
     if (config.balanceField) {
       const balance = toCents(draftBalance);
-      if (balance === null) return setError("Enter a valid initial balance.");
+      if (balance === null) return setError(t("Enter a valid initial balance."));
       if (balance !== (row.initial_balance_cents ?? 0)) changes.initial_balance_cents = balance;
     }
     if (config.typeField && draftType !== (row.type_id ?? null)) changes.type_id = draftType;
     if (config.statementField) {
       const statement = toStatementDay(draftStatement);
-      if (statement === undefined) return setError(`${STATEMENT_LABEL} must be a whole number from 1 to 31, or empty.`);
+      if (statement === undefined) return setError(t("Statement's Day of Month must be a whole number from 1 to 31, or empty."));
       if (statement !== (row.statement_day ?? null)) changes.statement_day = statement;
     }
     if (Object.keys(changes).length === 0) return cancelEdit();
@@ -228,7 +229,7 @@ function ListEditor({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(changes),
     });
-    if (!res.ok) return setError(await failure(res, `Could not rename the ${singular}.`));
+    if (!res.ok) return setError(await failure(res, t(`Could not rename the ${singular}.`)));
     setError("");
     cancelEdit();
     await load();
@@ -251,9 +252,9 @@ function ListEditor({
   const remove = async (r: Row) => {
     if (config.blockDeleteWhenUsed && r.uses > 0) return;
     const warning = config.deleteWarning(r);
-    if (!window.confirm(`Delete the ${singular} "${r.name}"?${warning ? ` ${warning}` : ""}`)) return;
+    if (!window.confirm(`${t(`Delete the ${singular} "{name}"?`, { name: r.name })}${warning ? ` ${warning}` : ""}`)) return;
     const res = await fetch(`${endpoint}/${r.id}`, { method: "DELETE" });
-    if (!res.ok) return setError(await failure(res, `Could not delete the ${singular}.`));
+    if (!res.ok) return setError(await failure(res, t(`Could not delete the ${singular}.`)));
     setError("");
     if (editingId === r.id) cancelEdit();
     await load();
@@ -264,8 +265,8 @@ function ListEditor({
     <>
       <form onSubmit={add} style={{ display: "flex", gap: 8, marginBottom: 12 }}>
         <input
-          aria-label={`New ${singular} name`}
-          placeholder={`New ${singular}`}
+          aria-label={t(`New ${singular} name`)}
+          placeholder={t(`New ${singular}`)}
           value={newName}
           maxLength={100}
           onChange={(e) => setNewName(e.target.value)}
@@ -273,21 +274,21 @@ function ListEditor({
         />
         {config.typeField && (
           <select
-            aria-label="Account type"
+            aria-label={t("Account type")}
             value={newType ?? ""}
             disabled={types.length === 0}
             onChange={(e) => setNewType(e.target.value ? Number(e.target.value) : null)}
           >
-            {types.length === 0 && <option value="">No types yet</option>}
-            {types.map((t) => (
-              <option key={t.id} value={t.id}>{t.name}</option>
+            {types.length === 0 && <option value="">{t("No types yet")}</option>}
+            {types.map((ty) => (
+              <option key={ty.id} value={ty.id}>{ty.name}</option>
             ))}
           </select>
         )}
         {config.balanceField && (
           <input
-            aria-label="Initial balance"
-            placeholder="Initial balance"
+            aria-label={t("Initial balance")}
+            placeholder={t("Initial balance")}
             type="number"
             step="0.01"
             value={newBalance}
@@ -297,8 +298,8 @@ function ListEditor({
         )}
         {config.statementField && (
           <input
-            aria-label={STATEMENT_LABEL}
-            placeholder={STATEMENT_LABEL}
+            aria-label={t(STATEMENT_LABEL)}
+            placeholder={t(STATEMENT_LABEL)}
             type="number"
             min={1}
             max={31}
@@ -308,24 +309,24 @@ function ListEditor({
             style={{ width: 175 }}
           />
         )}
-        <button>Add</button>
+        <button>{t("Add")}</button>
       </form>
       {error && <p style={{ color: "var(--err)", margin: "0 0 8px" }}>{error}</p>}
       {rows === null ? (
-        <p>Loading…</p>
+        <p>{t("Loading…")}</p>
       ) : rows.length === 0 ? (
-        <p>No {singular}s yet.</p>
+        <p>{t(`No ${singular}s yet.`)}</p>
       ) : (
         <div style={{ maxHeight: "50vh", overflow: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead>
               <tr style={{ textAlign: "left", position: "sticky", top: 0, background: "var(--card)" }}>
-                <th>Name</th>
-                {config.typeField && <th>Type</th>}
-                {config.balanceField && <th style={{ textAlign: "right" }}>Initial balance</th>}
-                {config.statementField && <th style={{ textAlign: "right" }}>{STATEMENT_LABEL}</th>}
-                {config.subcategories && <th style={{ textAlign: "right" }}>Subcategories</th>}
-                <th style={{ textAlign: "right" }}>Used by</th>
+                <th>{t("Name")}</th>
+                {config.typeField && <th>{t("Type")}</th>}
+                {config.balanceField && <th style={{ textAlign: "right" }}>{t("Initial balance")}</th>}
+                {config.statementField && <th style={{ textAlign: "right" }}>{t(STATEMENT_LABEL)}</th>}
+                {config.subcategories && <th style={{ textAlign: "right" }}>{t("Subcategories")}</th>}
+                <th style={{ textAlign: "right" }}>{t("Used by")}</th>
                 <th />
               </tr>
             </thead>
@@ -346,13 +347,13 @@ function ListEditor({
                     {config.typeField && (
                       <td>
                         <select
-                          aria-label="Account type"
+                          aria-label={t("Account type")}
                           value={draftType ?? ""}
                           onChange={(e) => setDraftType(e.target.value ? Number(e.target.value) : null)}
                         >
-                          {draftType === null && <option value="">No type</option>}
-                          {types.map((t) => (
-                            <option key={t.id} value={t.id}>{t.name}</option>
+                          {draftType === null && <option value="">{t("No type")}</option>}
+                          {types.map((ty) => (
+                            <option key={ty.id} value={ty.id}>{ty.name}</option>
                           ))}
                         </select>
                       </td>
@@ -360,7 +361,7 @@ function ListEditor({
                     {config.balanceField && (
                       <td style={{ textAlign: "right" }}>
                         <input
-                          aria-label="Initial balance"
+                          aria-label={t("Initial balance")}
                           type="number"
                           step="0.01"
                           value={draftBalance}
@@ -386,13 +387,13 @@ function ListEditor({
                     {config.subcategories && <td style={{ textAlign: "right" }}>{r.subcategories ?? 0}</td>}
                     <td style={{ textAlign: "right" }}>{r.uses}</td>
                     <td style={{ textAlign: "right", whiteSpace: "nowrap", position: "sticky", right: 0, background: "var(--edit)", boxShadow: "-8px 0 8px -8px rgba(0,0,0,0.35)" }}>
-                      <button onClick={saveEdit}>Save</button> <button onClick={cancelEdit}>Cancel</button>
+                      <button onClick={saveEdit}>{t("Save")}</button> <button onClick={cancelEdit}>{t("Cancel")}</button>
                     </td>
                   </tr>
                 ) : (
                   <tr
                     key={r.id}
-                    title={editingId === null ? (config.subcategories ? "Click to edit its subcategories" : "Click to rename") : undefined}
+                    title={editingId === null ? (config.subcategories ? t("Click to edit its subcategories") : t("Click to rename")) : undefined}
                     tabIndex={0}
                     style={{ cursor: editingId === null ? "pointer" : "default" }}
                     onClick={() => {
@@ -423,31 +424,31 @@ function ListEditor({
                       {config.subcategories && (
                         <>
                           <button
-                            aria-label={`Details ${r.name}`}
+                            aria-label={t("Details {name}", { name: r.name })}
                             onClick={(e) => {
                               e.stopPropagation();
                               setDetailsOf({ categoryId: r.id, categoryName: r.name });
                             }}
                           >
-                            Details
+                            {t("Details")}
                           </button>{" "}
                           <button
-                            aria-label={`Rename ${r.name}`}
+                            aria-label={t("Rename {name}", { name: r.name })}
                             onClick={(e) => {
                               e.stopPropagation();
                               startEdit(r);
                             }}
                           >
-                            Rename
+                            {t("Rename")}
                           </button>{" "}
                         </>
                       )}
                       <button
-                        aria-label={`Delete ${r.name}`}
+                        aria-label={t("Delete {name}", { name: r.name })}
                         disabled={config.blockDeleteWhenUsed && r.uses > 0}
                         title={
                           config.blockDeleteWhenUsed && r.uses > 0
-                            ? `In use by ${r.uses} item(s), so it cannot be deleted`
+                            ? t("In use by {n} item(s), so it cannot be deleted", { n: r.uses })
                             : undefined
                         }
                         onClick={(e) => {
@@ -465,10 +466,10 @@ function ListEditor({
           </table>
         </div>
       )}
-      <p style={{ fontSize: 13, color: "var(--muted)", margin: "10px 0 0" }}>{config.hint}</p>
+      <p style={{ fontSize: 13, color: "var(--muted)", margin: "10px 0 0" }}>{t(config.hint)}</p>
       <div style={{ display: "flex", justifyContent: config.typeField ? "space-between" : "flex-end", marginTop: 12 }}>
-        {config.typeField && <button onClick={() => setTypesOpen(true)}>Account types</button>}
-        <button onClick={onClose}>Close</button>
+        {config.typeField && <button onClick={() => setTypesOpen(true)}>{t("Account types")}</button>}
+        <button onClick={onClose}>{t("Close")}</button>
       </div>
       {config.typeField && (
         <AccountTypesDialog

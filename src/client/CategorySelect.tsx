@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Category } from "./ImportDialogs";
+import { t } from "./i18n";
 
 const ADD_NEW = "__new";
 
@@ -21,14 +22,14 @@ export function CategorySelect({
 
   const create = async () => {
     const trimmed = name.trim();
-    if (!trimmed) return setError("Enter a category name.");
+    if (!trimmed) return setError(t("Enter a category name."));
     const res = await fetch("/api/categories", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: trimmed }),
     });
-    if (res.status === 409) return setError("That category already exists.");
-    if (!res.ok) return setError("Could not add category.");
+    if (res.status === 409) return setError(t("That category already exists."));
+    if (!res.ok) return setError(t("Could not add category."));
     const created = (await res.json()) as Category;
     await onCreated();
     onChange(created.id);
@@ -40,7 +41,7 @@ export function CategorySelect({
   return (
     <span style={{ display: "inline-flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
       <select
-        aria-label="Category"
+        aria-label={t("Category")}
         value={adding ? ADD_NEW : (value ?? "")}
         onChange={(e) => {
           const v = e.target.value;
@@ -53,19 +54,19 @@ export function CategorySelect({
           onChange(v ? Number(v) : null);
         }}
       >
-        <option value="">Uncategorized</option>
+        <option value="">{t("Uncategorized")}</option>
         {categories.map((c) => (
           <option key={c.id} value={c.id}>{c.name}</option>
         ))}
-        <option value={ADD_NEW}>Add new category…</option>
+        <option value={ADD_NEW}>{t("Add new category…")}</option>
       </select>
       {adding && (
         <>
           <input
-            aria-label="New category name"
+            aria-label={t("New category name")}
             value={name}
             maxLength={100}
-            placeholder="Category name"
+            placeholder={t("Category name")}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
@@ -74,7 +75,7 @@ export function CategorySelect({
               }
             }}
           />
-          <button type="button" onClick={create}>Add</button>
+          <button type="button" onClick={create}>{t("Add")}</button>
         </>
       )}
       {error && <span style={{ color: "var(--err)" }}>{error}</span>}

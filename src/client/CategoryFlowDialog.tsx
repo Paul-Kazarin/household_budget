@@ -4,6 +4,7 @@ import { buildChart, type ChartLayout } from "./chart";
 import { DEFAULT_PAST_PERIODS, MAX_PAST_PERIODS, flowSeries, flowWindow, type FlowRow } from "./categoryFlow";
 import { UNITS, keyOf, labelOf, rangeText, todayIso, type Unit } from "./period";
 import { fmt } from "./tableStyles";
+import { t, unitName } from "./i18n";
 
 /** What the dialog charts: a category, or one of its subcategories. */
 export type FlowTarget = {
@@ -27,8 +28,8 @@ const axisLabel = (cents: number, step: number) =>
 export function CategoryFlowDialog({ target, onClose }: { target: FlowTarget | null; onClose: () => void }) {
   const title = target
     ? target.subcategoryName
-      ? `${target.categoryName} › ${target.subcategoryName} · details`
-      : `${target.categoryName} · details`
+      ? `${target.categoryName} › ${target.subcategoryName} · ${t("details")}`
+      : `${target.categoryName} · ${t("details")}`
     : "";
   return (
     <Dialog open={target !== null} onClose={onClose} title={title} width={800}>
@@ -64,7 +65,7 @@ function Details({ target, onClose }: { target: FlowTarget; onClose: () => void 
         setError("");
       })
       .catch(() => {
-        if (!cancelled) setError("Failed to load the amounts.");
+        if (!cancelled) setError(t("Failed to load the amounts."));
       });
     return () => {
       cancelled = true;
@@ -105,47 +106,47 @@ function Details({ target, onClose }: { target: FlowTarget; onClose: () => void 
   return (
     <>
       <div style={{ display: "flex", alignItems: "center", columnGap: 24, rowGap: 6, flexWrap: "wrap", marginBottom: 10, fontSize: 14 }}>
-        <label style={{ display: "flex", alignItems: "center", gap: 6 }} title={`1 to ${MAX_PAST_PERIODS}, default ${DEFAULT_PAST_PERIODS}`}>
-          <strong>Number of periods for past back</strong>
+        <label style={{ display: "flex", alignItems: "center", gap: 6 }} title={t("1 to {max}, default {def}", { max: MAX_PAST_PERIODS, def: DEFAULT_PAST_PERIODS })}>
+          <strong>{t("Number of periods for past back")}</strong>
           <input
             type="number"
             min={1}
             max={MAX_PAST_PERIODS}
             step={1}
             value={countText}
-            aria-label="Number of periods for past back"
+            aria-label={t("Number of periods for past back")}
             style={{ width: 60 }}
             onChange={(e) => changeCount(e.target.value)}
             onBlur={() => setCountText(String(count))}
           />
         </label>
         <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <strong>Show by</strong>
-          <select aria-label="Show by" value={unit} onChange={(e) => setUnit(e.target.value as Unit)}>
+          <strong>{t("Show by")}</strong>
+          <select aria-label={t("Show by")} value={unit} onChange={(e) => setUnit(e.target.value as Unit)}>
             {UNITS.map((u) => (
               <option key={u.value} value={u.value}>
-                {u.label}
+                {t(u.label)}
               </option>
             ))}
           </select>
         </label>
       </div>
       {error && <p style={{ color: "var(--err)", margin: "0 0 8px" }}>{error}</p>}
-      {!ready && !error && <p>Loading…</p>}
+      {!ready && !error && <p>{t("Loading…")}</p>}
       {chart && (
         <>
           <svg
             viewBox={`0 0 ${width} ${height}`}
             style={{ width: "100%", height: "auto", display: "block" }}
             role="img"
-            aria-label={`${name} per ${noun} by size, ${data.length} ${noun}s up to the current one. Total ${fmt(total)}.`}
+            aria-label={t("{name} per {noun} by size, {n} {nouns} up to the current one. Total {total}.", { name, noun: t(noun), n: data.length, nouns: unitName(noun, data.length), total: fmt(total) })}
           >
             <rect data-now x={chart.plot.x0 + slot * nowIndex} y={chart.plot.y0} width={slot} height={chart.plot.y1 - chart.plot.y0} fill={NOW_BAND} />
-            {chart.ticks.map((t, i) => (
-              <g key={t}>
+            {chart.ticks.map((ty, i) => (
+              <g key={ty}>
                 <line x1={chart.plot.x0} x2={chart.plot.x1} y1={chart.tickYs[i]} y2={chart.tickYs[i]} stroke="var(--grid)" />
                 <text x={chart.plot.x0 - 8} y={chart.tickYs[i]} textAnchor="end" dominantBaseline="middle" fontSize={11} fill="var(--subtle)">
-                  {axisLabel(t, step)}
+                  {axisLabel(ty, step)}
                 </text>
               </g>
             ))}
@@ -173,22 +174,20 @@ function Details({ target, onClose }: { target: FlowTarget; onClose: () => void 
                     />
                   )}
                   <rect x={chart.plot.x0 + slot * i} y={chart.plot.y0} width={slot} height={chart.plot.y1 - chart.plot.y0} fill="transparent">
-                    <title>{`${rangeText(pt.month, unit)}: ${fmt(amount)}${i === nowIndex ? ` (current ${noun})` : ""}`}</title>
+                    <title>{`${rangeText(pt.month, unit)}: ${fmt(amount)}${i === nowIndex ? ` (${t("current {noun}", { noun: t(noun) })})` : ""}`}</title>
                   </rect>
                 </g>
               );
             })}
           </svg>
           <p style={{ fontSize: 13, margin: "6px 0 0", color: "var(--fclabel)" }}>
-            {name}: {fmt(total)} in total over {data.length} {noun}s (average {fmt(Math.round(total / data.length))} per {noun}).
-            Largest: {fmt(largest!.value)} in {labelOf(largest!.month, unit)}. Real transactions only. Columns show the size of
-            the amount: <span style={{ color: NEGATIVE, fontWeight: "bold" }}>red</span> is money out (expenses, which are negative),
-            dark is money in. The grey band is the current {noun}. Hover a column for the exact amount.
+            {t("{name}: {total} in total over {n} {nouns} (average {avg} per {noun}). Largest: {largest} in {largestMonth}. Real transactions only. Columns show the size of the amount:", { name, total: fmt(total), n: data.length, nouns: unitName(noun, data.length), avg: fmt(Math.round(total / data.length)), noun: t(noun), largest: fmt(largest!.value), largestMonth: labelOf(largest!.month, unit) })}{" "}
+            <span style={{ color: NEGATIVE, fontWeight: "bold" }}>{t("red")}</span> {t("is money out (expenses, which are negative), dark is money in. The grey band is the current {noun}. Hover a column for the exact amount.", { noun: t(noun) })}
           </p>
         </>
       )}
       <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
-        <button onClick={onClose}>Close</button>
+        <button onClick={onClose}>{t("Close")}</button>
       </div>
     </>
   );

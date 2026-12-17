@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Dashboard } from "./App";
+import { LANGUAGES, lang, setLang, t, type Lang } from "./i18n";
 import { Earnings } from "./Earnings";
 import { LoansInfo } from "./LoansInfo";
 import { Spendings } from "./Spendings";
@@ -40,7 +41,7 @@ export function App() {
   };
   return (
     <div style={{ fontFamily: "sans-serif", ...(tab === "user-guide" ? { height: "calc(100vh - 16px)", display: "flex", flexDirection: "column" } : {}) }}>
-      <div role="tablist" aria-label="Pages" style={{
+      <div role="tablist" aria-label={t("Pages")} style={{
           display: "flex",
           alignItems: "flex-end",
           gap: 4,
@@ -54,18 +55,18 @@ export function App() {
           borderBottom: "1px solid var(--border)",
           background: "var(--card)",
         }}>
-        {TABS.map((t) => {
-          const active = t.id === tab;
+        {TABS.map((tb) => {
+          const active = tb.id === tab;
           return (
             <button
-              key={t.id}
+              key={tb.id}
               role="tab"
               type="button"
-              id={`tab-${t.id}`}
-              data-tab={t.id}
+              id={`tab-${tb.id}`}
+              data-tab={tb.id}
               aria-selected={active}
               aria-controls="tab-panel"
-              onClick={() => choose(t.id)}
+              onClick={() => choose(tb.id)}
               style={{
                 font: "inherit",
                 fontSize: 14,
@@ -80,21 +81,21 @@ export function App() {
                 marginBottom: -1,
               }}
             >
-              {t.label}
+              {t(tb.label)}
             </button>
           );
         })}
         {/* Top right corner of the page, whatever the tab */}
         {me && (
           <span data-account style={{ marginLeft: "auto", alignSelf: "center", fontSize: 12, color: "var(--muted)", whiteSpace: "nowrap", paddingBottom: 4 }}>
-            Signed in as <strong>{me}</strong> ·{" "}
+            {t("Signed in as")} <strong>{me}</strong> ·{" "}
             <a href="/cdn-cgi/access/logout" style={{ color: "var(--link)" }}>
-              Sign out
+              {t("Sign out")}
             </a>{" "}
             ·{" "}
             <select
-              aria-label="Colour theme"
-              title="Colour theme"
+              aria-label={t("Colour theme")}
+              title={t("Colour theme")}
               value={theme}
               style={{ fontSize: 12 }}
               onChange={(e) => {
@@ -103,9 +104,16 @@ export function App() {
                 applyTheme(id);
               }}
             >
-              {THEMES.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.label}
+              {THEMES.map((th) => (
+                <option key={th.id} value={th.id}>
+                  {t(th.label)}
+                </option>
+              ))}
+            </select>{" "}
+            <select aria-label={t("Language")} title={t("Language")} value={lang} style={{ fontSize: 12 }} onChange={(e) => setLang(e.target.value as Lang)}>
+              {LANGUAGES.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.label}
                 </option>
               ))}
             </select>
@@ -123,7 +131,7 @@ export function App() {
           <LoansInfo />
         ) : tab === "user-guide" ? (
           // The guide is its own page (it keeps its own light colours); it fills the space under the tabs and scrolls inside.
-          <iframe title="User guide" src="/user-guide.html" data-user-guide style={{ display: "block", width: "100%", height: "100%", border: 0, background: "#fff" }} />
+          <iframe title={t("User guide")} src="/user-guide.html" data-user-guide style={{ display: "block", width: "100%", height: "100%", border: 0, background: "#fff" }} />
         ) : (
           <div data-empty-tab={tab} style={{ minHeight: "60vh", background: "var(--page)" }} />
         )}

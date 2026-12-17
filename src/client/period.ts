@@ -9,6 +9,7 @@ export const UNITS: { value: Unit; label: string }[] = [
   { value: "week", label: "Weeks" },
   { value: "month", label: "Months" },
 ];
+import { locale } from "./i18n";
 /** Longest forecast shown by day or by week, counted from today, so the tables stay readable. */
 /** The default number of periods of forecast for each way of showing, and the most one can ask for. */
 export const DEFAULT_PERIODS: Record<Unit, number> = { month: 36, week: 104, day: 365 };
@@ -56,7 +57,7 @@ export function keysBetween(from: string, to: string, unit: Unit): string[] {
   return out;
 }
 const short = (iso: string, withYear: boolean) =>
-  utc(iso).toLocaleDateString(undefined, {
+  utc(iso).toLocaleDateString(locale, {
     month: "short",
     day: "numeric",
     ...(withYear ? { year: "numeric" } : {}),
@@ -65,7 +66,7 @@ const short = (iso: string, withYear: boolean) =>
 /** Column label: "Nov 2026", "Nov 19, 2026" or "Nov 16 – 22" (a week; its full range is in the tooltip). */
 export function labelOf(key: string, unit: Unit): string {
   if (unit === "month") {
-    return utc(`${key}-01`).toLocaleDateString(undefined, { month: "short", year: "numeric", timeZone: "UTC" });
+    return utc(`${key}-01`).toLocaleDateString(locale, { month: "short", year: "numeric", timeZone: "UTC" });
   }
   if (unit === "day") return short(key, true);
   const end = addDays(key, 6);

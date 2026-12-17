@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 export type ParsedRow = {
   key: number;
   date: string; // YYYY-MM-DD
@@ -86,7 +87,7 @@ async function sha256Hex(input: string): Promise<string> {
  */
 export async function parseBankCsv(text: string): Promise<{ rows: ParsedRow[]; errors: string[] }> {
   const table = parseCsv(text);
-  if (table.length === 0) return { rows: [], errors: ["The file is empty."] };
+  if (table.length === 0) return { rows: [], errors: [t("The file is empty.")] };
 
   const header = table[0].map((h) => h.trim().toLowerCase());
   const col = (...names: string[]) => header.findIndex((h) => names.includes(h));
@@ -104,7 +105,7 @@ export async function parseBankCsv(text: string): Promise<{ rows: ParsedRow[]; e
     return {
       rows: [],
       errors: [
-        "Missing columns. Expected a date (Posted Date, Posting Date or Date), a description (Payee, Description or Name), and either Amount or Debit/Credit.",
+        t("Missing columns. Expected a date (Posted Date, Posting Date or Date), a description (Payee, Description or Name), and either Amount or Debit/Credit."),
       ],
     };
   }
@@ -128,7 +129,7 @@ export async function parseBankCsv(text: string): Promise<{ rows: ParsedRow[]; e
       amount = debit === null || credit === null || blank ? null : credit - debit;
     }
     if (!date || amount === null) {
-      errors.push(`Line ${line}: invalid date or amount, row skipped.`);
+      errors.push(t("Line {line}: invalid date or amount, row skipped.", { line }));
       continue;
     }
     const raw = (r[iPayee] ?? "").trim();
@@ -139,7 +140,7 @@ export async function parseBankCsv(text: string): Promise<{ rows: ParsedRow[]; e
     let reference = iRef >= 0 ? (r[iRef] ?? "").trim() || null : null;
     if (reference) {
       if (seenRefs.has(reference)) {
-        errors.push(`Line ${line}: duplicate reference number in file, row skipped.`);
+        errors.push(t("Line {line}: duplicate reference number in file, row skipped.", { line }));
         continue;
       }
       seenRefs.add(reference);
@@ -162,7 +163,7 @@ export async function parseBankCsv(text: string): Promise<{ rows: ParsedRow[]; e
     });
   }
   if (rows.length > 500) {
-    return { rows: [], errors: ["Too many rows. Import at most 500 transactions at a time."] };
+    return { rows: [], errors: [t("Too many rows. Import at most 500 transactions at a time.")] };
   }
   return { rows, errors };
 }

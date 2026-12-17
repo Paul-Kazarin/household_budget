@@ -14,6 +14,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
+import { t } from "./i18n";
 
 export type Source = {
   id: number;
@@ -102,7 +103,7 @@ export function IncomeSources({
         amount_cents: Math.round(Number(f.get("amount")) * 100),
       }),
     });
-    if (!res.ok) return setError("Could not add the income. Check the fields and try again.");
+    if (!res.ok) return setError(t("Could not add the income. Check the fields and try again."));
     setError("");
     form.reset();
     setCategoryId(null);
@@ -149,7 +150,7 @@ export function IncomeSources({
         amount_cents: Math.round(Number(draft.amount) * 100),
       }),
     });
-    if (!res.ok) return setError("Could not save. Check the fields and try again.");
+    if (!res.ok) return setError(t("Could not save. Check the fields and try again."));
     setError("");
     cancelEdit();
     reload();
@@ -172,18 +173,18 @@ export function IncomeSources({
   };
 
   const remove = async (s: Source) => {
-    if (!window.confirm(`Delete the income from "${s.where_from}" for ${s.who} (${fmt(s.amount_cents)})?`)) return;
+    if (!window.confirm(t("Delete the income from \"{from}\" for {who} ({amount})?", { from: s.where_from, who: s.who, amount: fmt(s.amount_cents) }))) return;
     const res = await fetch(`/api/income-sources/${s.id}`, { method: "DELETE" });
-    if (!res.ok) return setError("Could not delete the income.");
+    if (!res.ok) return setError(t("Could not delete the income."));
     reload();
   };
 
   return (
     <section
-      aria-label="Earnings - Income (Net)"
+      aria-label={t("Earnings - Income (Net)")}
       style={cardStyle}
     >
-      <SectionTitle id={sectionKey} open={open} onToggle={toggle} style={{ marginTop: 0 }}>Earnings - Income (Net)</SectionTitle>
+      <SectionTitle id={sectionKey} open={open} onToggle={toggle} style={{ marginTop: 0 }}>{t("Earnings - Income (Net)")}</SectionTitle>
       {open && (
         <>
       {error && <p style={{ color: "var(--err)" }}>{error}</p>}
@@ -191,24 +192,24 @@ export function IncomeSources({
         <table style={{ borderCollapse: "collapse", width: "100%" }}>
           <thead>
             <tr>
-              <th style={th}>Payee</th>
-              <th style={th}>Source</th>
-              <th style={th}>Category</th>
-              <th style={th}>Sub&shy;category</th>
-              <th style={th}>Bank account</th>
-              <th style={th}>Frequency</th>
-              <th style={th}>Start Date</th>
-              <th style={th}>End Date</th>
-              <th style={th}>Next payment date</th>
-              <th style={{ ...th, textAlign: "right" }}>Amount</th>
-              <th style={{ ...th, textAlign: "right" }}>Per month</th>
+              <th style={th}>{t("Payee")}</th>
+              <th style={th}>{t("Source")}</th>
+              <th style={th}>{t("Category")}</th>
+              <th style={th}>{t("Subcategory")}</th>
+              <th style={th}>{t("Bank account")}</th>
+              <th style={th}>{t("Frequency")}</th>
+              <th style={th}>{t("Start Date")}</th>
+              <th style={th}>{t("End Date")}</th>
+              <th style={th}>{t("Next payment date")}</th>
+              <th style={{ ...th, textAlign: "right" }}>{t("Amount")}</th>
+              <th style={{ ...th, textAlign: "right" }}>{t("Per month")}</th>
               <th style={th} />
             </tr>
           </thead>
           <tbody>
             {sources.length === 0 && (
               <tr>
-                <td style={td} colSpan={12}>No income yet.</td>
+                <td style={td} colSpan={12}>{t("No income yet.")}</td>
               </tr>
             )}
             {sortByNextPayment(sources, today).map((s) =>
@@ -216,7 +217,7 @@ export function IncomeSources({
                 <tr key={s.id} style={{ background: "var(--edit)" }} onKeyDown={onEditKeyDown}>
                   <td style={td}>
                     <input
-                      aria-label="Payee"
+                      aria-label={t("Payee")}
                       autoFocus
                       value={draft.who}
                       maxLength={100}
@@ -226,7 +227,7 @@ export function IncomeSources({
                   </td>
                   <td style={td}>
                     <input
-                      aria-label="Source"
+                      aria-label={t("Source")}
                       value={draft.where_from}
                       maxLength={200}
                       style={{ width: 120 }}
@@ -262,7 +263,7 @@ export function IncomeSources({
                   </td>
                   <td style={tdNoWrap}>
                     <input
-                      aria-label="Start Date"
+                      aria-label={t("Start Date")}
                       type="date"
                       value={draft.start}
                       onChange={(e) => setDraft({ ...draft, start: e.target.value })}
@@ -270,7 +271,7 @@ export function IncomeSources({
                   </td>
                   <td style={tdNoWrap}>
                     <input
-                      aria-label="End Date"
+                      aria-label={t("End Date")}
                       type="date"
                       value={draft.end}
                       min={draft.start || undefined}
@@ -280,7 +281,7 @@ export function IncomeSources({
                   <td style={tdNoWrap} />
                   <td style={tdNoWrap}>
                     <input
-                      aria-label="Amount"
+                      aria-label={t("Amount")}
                       type="number"
                       step="0.01"
                       min="0.01"
@@ -291,13 +292,13 @@ export function IncomeSources({
                   </td>
                   <td style={tdNoWrap} />
                   <td style={tdNoWrap}>
-                    <button onClick={saveEdit}>Save</button> <button onClick={cancelEdit}>Cancel</button>
+                    <button onClick={saveEdit}>{t("Save")}</button> <button onClick={cancelEdit}>{t("Cancel")}</button>
                   </td>
                 </tr>
               ) : (
                 <tr
                   key={s.id}
-                  title={editingId === null ? "Click to edit" : undefined}
+                  title={editingId === null ? t("Click to edit") : undefined}
                   tabIndex={0}
                   onClick={() => {
                     if (editingId === null) startEdit(s);
@@ -325,7 +326,7 @@ export function IncomeSources({
                   </td>
                   <td style={tdNoWrap}>
                     <button
-                      aria-label={`Delete ${s.where_from}`}
+                      aria-label={t("Delete {name}", { name: s.where_from })}
                       onClick={(e) => {
                         e.stopPropagation();
                         remove(s);
@@ -341,7 +342,7 @@ export function IncomeSources({
           {sources.length > 0 && (
             <tfoot>
               <tr style={{ fontWeight: "bold" }}>
-                <td style={{ ...td, borderTop: "2px solid var(--text2)" }} colSpan={10}>Estimated monthly total</td>
+                <td style={{ ...td, borderTop: "2px solid var(--text2)" }} colSpan={10}>{t("Estimated monthly total")}</td>
                 <td style={{ ...tdNoWrap, textAlign: "right", borderTop: "2px solid var(--text2)" }}>
                   {fmt(estimatedMonthlyTotalCents(sources.filter((s) => !isTransfer(s.category))))}
                 </td>
@@ -353,34 +354,30 @@ export function IncomeSources({
       </div>
       {sources.length > 0 && (
         <p style={{ fontSize: 13, margin: "8px 0 0", color: "var(--muted)" }}>
-          Click a row to edit it. Enter saves, Esc cancels. The forecast starts on the start date and
-          repeats at the frequency until the end date, if there is one. Nothing is expected before the start date or after the end date.
+          {t("Click a row to edit it. Enter saves, Esc cancels. The forecast starts on the start date and repeats at the frequency until the end date, if there is one. Nothing is expected before the start date or after the end date.")}
         </p>
       )}
       {sources.length > 0 && (
         <p style={{ fontSize: 13, margin: "8px 0 0" }}>
-          <span style={{ background: AHEAD_BG, padding: "1px 6px" }}>Pink</span> = a payday this month is
-          today or still to come. <span style={{ background: BEHIND_BG, padding: "1px 6px" }}>Green</span>{" "}
-          = this month's paydays have all passed. No colour = nothing is due this month.
+          <span style={{ background: AHEAD_BG, padding: "1px 6px" }}>{t("Pink")}</span> {t("= a payday this month is today or still to come.")} <span style={{ background: BEHIND_BG, padding: "1px 6px" }}>{t("Green")}</span>{" "}
+          {t("= this month's paydays have all passed. No colour = nothing is due this month.")}
         </p>
       )}
       {sources.some((s) => !s.start_date) && (
         <p style={{ fontSize: 13, margin: "8px 0 0", color: "var(--warn)" }}>
-          {sources.filter((s) => !s.start_date).length} income source(s) have no start date, so they
-          are not in the forecast.
+          {t("{n} income source(s) have no start date, so they are not in the forecast.", { n: sources.filter((s) => !s.start_date).length })}
         </p>
       )}
       {sources.length > 0 && (
         <p style={{ fontSize: 13, margin: "8px 0 0" }}>
-          Monthly equivalents: weekly × 52 ÷ 12, every 2 weeks × 26 ÷ 12, twice a month × 2,
-          quarterly ÷ 3, twice a year ÷ 6, yearly ÷ 12, every 2 years ÷ 24, every 3 years ÷ 36.
+          {t("Monthly equivalents: weekly × 52 ÷ 12, every 2 weeks × 26 ÷ 12, twice a month × 2, quarterly ÷ 3, twice a year ÷ 6, yearly ÷ 12, every 2 years ÷ 24, every 3 years ÷ 36.")}
         </p>
       )}
 
-      <h3>Add income source</h3>
+      <h3>{t("Add income source")}</h3>
       <form onSubmit={add} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        <input name="who" placeholder="Payee" required maxLength={100} />
-        <input name="where_from" placeholder="Source" required maxLength={200} />
+        <input name="who" placeholder={t("Payee")} required maxLength={100} />
+        <input name="where_from" placeholder={t("Source")} required maxLength={200} />
         <CategorySelect
           categories={categories}
           value={categoryId}
@@ -404,13 +401,13 @@ export function IncomeSources({
         />
         <FrequencySelect name="frequency" />
         <label>
-          Start Date <input name="start" type="date" required />
+          {t("Start Date")} <input name="start" type="date" required />
         </label>
         <label>
-          End Date <input name="end" type="date" />
+          {t("End Date")} <input name="end" type="date" />
         </label>
-        <input name="amount" type="number" step="0.01" min="0.01" placeholder="Amount" required style={{ width: 90 }} />
-        <button>Add</button>
+        <input name="amount" type="number" step="0.01" min="0.01" placeholder={t("Amount")} required style={{ width: 90 }} />
+        <button>{t("Add")}</button>
       </form>
         </>
       )}

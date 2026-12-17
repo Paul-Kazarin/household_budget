@@ -1,4 +1,5 @@
 import { RELEASE_PUBLIC_KEY } from "./releaseKey";
+import { t } from "./i18n";
 
 /**
  * Where the signed description of the newest release is published (a file in the public repository, written by
@@ -104,18 +105,18 @@ export async function checkForUpdate(
     // one). The query string only keeps GitHub's five-minute cache from showing a stale answer.
     const base = opts.url ?? UPDATE_MANIFEST_URL;
     const res = await (opts.fetchImpl ?? fetch)(`${base}?t=${Date.now()}`);
-    if (!res.ok) return fail("Could not reach the update server. Try again later.");
+    if (!res.ok) return fail(t("Could not reach the update server. Try again later."));
     manifest = (await res.json()) as SignedManifest;
   } catch {
-    return fail("Could not reach the update server. Check your internet connection and try again.");
+    return fail(t("Could not reach the update server. Check your internet connection and try again."));
   }
   if (typeof manifest?.payload !== "string" || typeof manifest?.signature !== "string") {
-    return fail("The update information is not in the expected format.");
+    return fail(t("The update information is not in the expected format."));
   }
   if (!(await verifyManifest(manifest, opts.key))) {
-    return fail("The update information could not be verified, so it was ignored. Please tell the person who set this app up.");
+    return fail(t("The update information could not be verified, so it was ignored. Please tell the person who set this app up."));
   }
   const latest = parseRelease(manifest.payload);
-  if (!latest) return fail("The update information is not in the expected format.");
+  if (!latest) return fail(t("The update information is not in the expected format."));
   return { status: isNewer(latest.version, installed) ? "available" : "current", installed, latest };
 }
