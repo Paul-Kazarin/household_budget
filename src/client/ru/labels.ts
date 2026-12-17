@@ -34,7 +34,7 @@ export const labels: Record<string, string> = {
   "Every 2 years": "Раз в 2 года",
   "Every 3 years": "Раз в 3 года",
   "Frequency": "Периодичность",
-  "Financial Dashboard": "Финансовая панель",
+  "Expenses Categories": "Категории расходов",
   "Add": "Добавить",
   "Add a loan": "Добавить кредит",
   "Add a recurring payment": "Добавить регулярный платёж",

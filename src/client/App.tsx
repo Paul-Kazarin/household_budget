@@ -542,11 +542,9 @@ export function Dashboard() {
           Savings; right has the Account flow chart and the Annual summary. minWidth 0 lets wide tables scroll inside their half. */}
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 97fr) minmax(0, 103fr)" }}>
       <div style={{ ...panelStyle, borderRight: "1px solid var(--border)" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-        {/* The auto right margin pushes the four buttons to the right end of the left side. */}
-        <h1 style={{ margin: "0 auto 0 0", fontSize: 26 }}>{t("Financial Dashboard")}</h1>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
         <button onClick={() => setCategoriesOpen(true)} style={headerButtonStyle}>
-          {t("Categories")}
+          {t("Expenses Categories")}
         </button>
         <button onClick={() => setAccountsOpen(true)} style={headerButtonStyle}>
           {t("Bank accounts")}
