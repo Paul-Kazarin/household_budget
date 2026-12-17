@@ -536,18 +536,10 @@ export function Dashboard() {
     setDetail({ category, month, kind, unit });
 
   return (
-    <main
-      style={{
-        display: "grid",
-        // The left side is a little narrower than the right (48.5 : 51.5): the recurring payments table on the right is the
-        // widest. The page header on the left (title and four buttons) needs about 670 px, which limits how far.
-        gridTemplateColumns: "minmax(0, 97fr) minmax(0, 103fr)",
-        minHeight: "100vh",
-        fontFamily: "sans-serif",
-        position: "relative",
-      }}
-    >
-      {/* minWidth 0 lets wide tables scroll inside the half instead of stretching it */}
+    <main style={{ fontFamily: "sans-serif", position: "relative" }}>
+      {/* Top: two halves. Left (a little narrower than the right, 48.5 : 51.5) has the header, Add transactions, Cash accounts and
+          Savings; right has the Account flow chart and the Annual summary. minWidth 0 lets wide tables scroll inside their half. */}
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 97fr) minmax(0, 103fr)" }}>
       <div style={{ ...panelStyle, borderRight: "1px solid var(--border)" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         {/* The auto right margin pushes the four buttons to the right end of the left side. */}
@@ -618,6 +610,20 @@ export function Dashboard() {
           setDetail({ category: null, month: "", kind: null, accountId: a.id, to: balanceWindow().to, showBalance: true, limit: LAST_TRANSACTIONS })
         }
       />
+      </div>
+      <div style={panelStyle}>
+      <CashChart months={months} cash={flowCash ?? cash} accountName={flowLabel} pastPeriods={pastPeriods} accounts={accounts} cashOption={cashAccounts.length > 0} accountId={flowId} onAccountChange={chooseFlowAccount} currentMonth={currentKey} unit={unit} controls={forecastControls("Account flow")} />
+        <AnnualSummary
+          payments={payments}
+          sources={incomeSources}
+          version={summaryRows}
+          currentItems={currentItems}
+          currentByCategory={(kind, monthlyRows) => expectedByCategory(kind, monthlyRows as SummaryRow[])}
+        />
+      </div>
+      </div>
+      {/* Below: the Expenses, Income and Cashflow tables use the full width of the page. */}
+      <div style={{ ...panelStyle, borderTop: "1px solid var(--border)" }}>
       <SummaryTable
         title="Expenses"
         controls={forecastControls("Expenses")}
@@ -680,16 +686,6 @@ export function Dashboard() {
         unit={unit}
       />
 
-      </div>
-      <div style={panelStyle}>
-      <CashChart months={months} cash={flowCash ?? cash} accountName={flowLabel} pastPeriods={pastPeriods} accounts={accounts} cashOption={cashAccounts.length > 0} accountId={flowId} onAccountChange={chooseFlowAccount} currentMonth={currentKey} unit={unit} controls={forecastControls("Account flow")} />
-        <AnnualSummary
-          payments={payments}
-          sources={incomeSources}
-          version={summaryRows}
-          currentItems={currentItems}
-          currentByCategory={(kind, monthlyRows) => expectedByCategory(kind, monthlyRows as SummaryRow[])}
-        />
       </div>
 
       <EditListDialog
