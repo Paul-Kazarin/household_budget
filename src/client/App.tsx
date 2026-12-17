@@ -19,7 +19,6 @@ import {
   expensesExceedIncome,
 } from "./forecast";
 import { cardStyle, panelStyle } from "./cardStyle";
-import { headerButtonStyle } from "./buttonStyle";
 import { CategoryFlowDialog, type FlowTarget } from "./CategoryFlowDialog";
 import { TotalsDialog } from "./TotalsDialog";
 import { firstPositiveDate } from "./cashForecast";
@@ -32,7 +31,6 @@ import { CashChart } from "./CashChart";
 import { ForecastControls } from "./ForecastControls";
 import { UpdateCheck } from "./UpdateCheck";
 import { BankAccountsTable, LAST_TRANSACTIONS, type AccountBalance } from "./BankAccountsTable";
-import { BANK_ACCOUNTS, CATEGORIES, EditListDialog } from "./EditListDialog";
 import { runningCash } from "./cashflow";
 import { isTransfer } from "./transfer";
 import {
@@ -117,9 +115,7 @@ export function Dashboard() {
   const [detail, setDetail] = useState<Detail | null>(null);
   const addSection = useSection("Add transactions");
   const [totalsOpen, setTotalsOpen] = useState(false);
-  const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [detailsOf, setDetailsOf] = useState<FlowTarget | null>(null); // the category whose Details chart is open
-  const [accountsOpen, setAccountsOpen] = useState(false);
   // The forecast length in periods, one number for each way of showing (months, weeks, days). `…Typing` holds what is
   // being typed while it is not yet a usable number; it is null when the box just shows the number in use.
   const [forecastBy, setForecastBy] = useState<Record<Unit, number>>({ ...DEFAULT_PERIODS });
@@ -542,14 +538,6 @@ export function Dashboard() {
           Savings; right has the Account flow chart and the Annual summary. minWidth 0 lets wide tables scroll inside their half. */}
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 97fr) minmax(0, 103fr)" }}>
       <div style={{ ...panelStyle, borderRight: "1px solid var(--border)" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
-        <button onClick={() => setCategoriesOpen(true)} style={headerButtonStyle}>
-          {t("Expenses Categories")}
-        </button>
-        <button onClick={() => setAccountsOpen(true)} style={headerButtonStyle}>
-          {t("Bank accounts")}
-        </button>
-      </div>
       {notice && <p style={{ background: "var(--notice)", padding: 8, margin: 0 }}>{notice}</p>}
       {error && <p style={{ color: "var(--err)", margin: 0 }}>{error}</p>}
       <section aria-label={t("Add transactions")} style={cardStyle}>
@@ -687,33 +675,6 @@ export function Dashboard() {
 
       </div>
 
-      <EditListDialog
-        open={categoriesOpen}
-        config={CATEGORIES}
-        onClose={() => setCategoriesOpen(false)}
-        onChanged={() => {
-          // Names and ids changed: reload everything that shows a category.
-          loadCategories();
-          loadSubcategories();
-          loadOverrides();
-          load();
-          loadPayments();
-          loadIncomeSources();
-        }}
-      />
-      <EditListDialog
-        open={accountsOpen}
-        config={BANK_ACCOUNTS}
-        onClose={() => setAccountsOpen(false)}
-        onChanged={() => {
-          // Account names appear in the account dropdowns, Monthly payments and Income, and
-          // initial balances feed the Bank accounts table.
-          load();
-          loadAccounts();
-          loadPayments();
-          loadIncomeSources();
-        }}
-      />
       <TransactionsDialog
         subcategories={subcategories}
         detail={detail}

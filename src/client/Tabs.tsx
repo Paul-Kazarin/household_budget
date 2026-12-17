@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Dashboard } from "./App";
 import { LANGUAGES, lang, setLang, t, type Lang } from "./i18n";
 import { Earnings } from "./Earnings";
+import { BANK_ACCOUNTS, CATEGORIES, ListPage } from "./EditListDialog";
 import { LoansInfo } from "./LoansInfo";
 import { Spendings } from "./Spendings";
 import { THEMES, applyTheme, loadTheme, type ThemeId } from "./themes";
@@ -11,6 +12,8 @@ export const TABS = [
   { id: "dashboard", label: "Dashboard" },
   { id: "earnings", label: "Earnings" },
   { id: "spendings", label: "Spendings" },
+  { id: "expenses-categories", label: "Expenses Categories" },
+  { id: "bank-accounts", label: "Bank Accounts" },
   { id: "loans-info", label: "Loans Info" },
   { id: "user-guide", label: "User Guide" },
 ] as const;
@@ -127,11 +130,15 @@ export function App() {
           <Earnings />
         ) : tab === "spendings" ? (
           <Spendings />
+        ) : tab === "expenses-categories" ? (
+          <ListPage config={CATEGORIES} />
+        ) : tab === "bank-accounts" ? (
+          <ListPage config={BANK_ACCOUNTS} />
         ) : tab === "loans-info" ? (
           <LoansInfo />
         ) : tab === "user-guide" ? (
           // The guide is its own page (it keeps its own light colours); it fills the space under the tabs and scrolls inside.
-          <iframe title={t("User guide")} src="/user-guide.html" data-user-guide style={{ display: "block", width: "100%", height: "100%", border: 0, background: "#fff" }} />
+          <iframe title={t("User guide")} src={lang === "ru" ? "/user-guide.ru.html" : "/user-guide.html"} data-user-guide style={{ display: "block", width: "100%", height: "100%", border: 0, background: "#fff" }} />
         ) : (
           <div data-empty-tab={tab} style={{ minHeight: "60vh", background: "var(--page)" }} />
         )}

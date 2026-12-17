@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Dialog } from "./Dialog";
+import { cardStyle, panelStyle } from "./cardStyle";
 import { SubcategoriesDialog } from "./SubcategoriesDialog";
 import { AccountTypesDialog, type AccountType } from "./AccountTypesDialog";
 import { CategoryFlowDialog, type FlowTarget } from "./CategoryFlowDialog";
@@ -53,7 +53,7 @@ export type ListConfig = {
 };
 
 export const CATEGORIES: ListConfig = {
-  title: "Categories",
+  title: "Expenses Categories",
   endpoint: "/api/categories",
   singular: "category",
   hint: "Click a category to add, rename or delete its subcategories. Use Rename to rename the category (Enter saves, Esc cancels). Deleting a category keeps its items and makes them Uncategorized.",
@@ -68,7 +68,7 @@ export const CATEGORIES: ListConfig = {
 };
 
 export const BANK_ACCOUNTS: ListConfig = {
-  title: "Bank accounts",
+  title: "Bank Accounts",
   endpoint: "/api/accounts",
   singular: "bank account",
   hint: "Click an account to change its name, type, initial balance or statement day. Enter saves, Esc cancels. An account that transactions, monthly payments or income use cannot be deleted. Use Account types to add, rename or delete the types.",
@@ -81,35 +81,21 @@ export const BANK_ACCOUNTS: ListConfig = {
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export function EditListDialog({
-  open,
-  config,
-  onClose,
-  onChanged,
-}: {
-  open: boolean;
-  config: ListConfig;
-  onClose: () => void;
-  /** Called after any add, rename or delete so the page can reload what shows these names. */
-  onChanged: () => void;
-}) {
+/**
+ * A tab's page for one list (Expenses Categories, Bank Accounts): a card with the add form and the list. Everything it
+ * changes is saved at once; the Dashboard loads its own copy fresh when you go back to it.
+ */
+export function ListPage({ config }: { config: ListConfig }) {
   return (
-    <Dialog open={open} onClose={onClose} title={t(config.title)} width={config.balanceField ? 980 : 560}>
-      <ListEditor config={config} onClose={onClose} onChanged={onChanged} />
-    </Dialog>
+    <div style={{ ...panelStyle, minHeight: "60vh" }}>
+      <section aria-label={t(config.title)} style={cardStyle}>
+        <h2 style={{ margin: "0 0 12px", fontSize: 22 }}>{t(config.title)}</h2>
+        <ListEditor config={config} />
+      </section>
+    </div>
   );
 }
-
-// Rendered only while the dialog is open, so its state resets each time.
-function ListEditor({
-  config,
-  onClose,
-  onChanged,
-}: {
-  config: ListConfig;
-  onClose: () => void;
-  onChanged: () => void;
-}) {
+function ListEditor({ config, onChanged }: { config: ListConfig; onChanged?: () => void }) {
   const { endpoint, singular } = config;
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState("");
@@ -187,7 +173,7 @@ function ListEditor({
     setNewBalance("");
     setNewStatement("");
     await load();
-    onChanged();
+    onChanged?.();
   };
 
   const startEdit = (r: Row) => {
@@ -233,7 +219,7 @@ function ListEditor({
     setError("");
     cancelEdit();
     await load();
-    onChanged();
+    onChanged?.();
   };
 
   // Enter saves and Escape cancels the edit. Escape is kept from closing the whole dialog.
@@ -258,7 +244,7 @@ function ListEditor({
     setError("");
     if (editingId === r.id) cancelEdit();
     await load();
-    onChanged();
+    onChanged?.();
   };
 
   return (
@@ -469,7 +455,6 @@ function ListEditor({
       <p style={{ fontSize: 13, color: "var(--muted)", margin: "10px 0 0" }}>{t(config.hint)}</p>
       <div style={{ display: "flex", justifyContent: config.typeField ? "space-between" : "flex-end", marginTop: 12 }}>
         {config.typeField && <button onClick={() => setTypesOpen(true)}>{t("Account types")}</button>}
-        <button onClick={onClose}>{t("Close")}</button>
       </div>
       {config.typeField && (
         <AccountTypesDialog
@@ -478,7 +463,7 @@ function ListEditor({
           onChanged={() => {
             loadTypes();
             load();
-            onChanged();
+            onChanged?.();
           }}
         />
       )}
@@ -489,7 +474,7 @@ function ListEditor({
           onClose={() => setSubOf(null)}
           onChanged={() => {
             load();
-            onChanged();
+            onChanged?.();
           }}
         />
       )}
