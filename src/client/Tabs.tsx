@@ -40,7 +40,20 @@ export function App() {
   };
   return (
     <div style={{ fontFamily: "sans-serif", ...(tab === "user-guide" ? { height: "calc(100vh - 16px)", display: "flex", flexDirection: "column" } : {}) }}>
-      <div role="tablist" aria-label="Pages" style={{ display: "flex", alignItems: "flex-end", gap: 4, padding: "6px 16px 0", borderBottom: "1px solid var(--border)", background: "var(--card)" }}>
+      <div role="tablist" aria-label="Pages" style={{
+          display: "flex",
+          alignItems: "flex-end",
+          gap: 4,
+          // The tab bar stays at the top while the page scrolls. It reaches over the page's 8px margin on top and at the
+          // sides, so nothing shows around it.
+          position: "sticky",
+          top: 0,
+          zIndex: 10,
+          margin: "-8px -8px 0",
+          padding: "14px 24px 0",
+          borderBottom: "1px solid var(--border)",
+          background: "var(--card)",
+        }}>
         {TABS.map((t) => {
           const active = t.id === tab;
           return (

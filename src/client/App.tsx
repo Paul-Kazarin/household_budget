@@ -561,14 +561,6 @@ export function Dashboard() {
       </div>
       {notice && <p style={{ background: "var(--notice)", padding: 8, margin: 0 }}>{notice}</p>}
       {error && <p style={{ color: "var(--err)", margin: 0 }}>{error}</p>}
-      <BankAccountsTable
-        positive={positiveForecast}
-        balances={balances}
-        to={balanceWindow().to}
-        onSelect={(a) =>
-          setDetail({ category: null, month: "", kind: null, accountId: a.id, to: balanceWindow().to, showBalance: true, limit: LAST_TRANSACTIONS })
-        }
-      />
       <section aria-label="Add transactions" style={cardStyle}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
         <SectionTitle id={addSection.id} open={addSection.open} onToggle={addSection.toggle} style={{ marginTop: 0 }}>Add transactions</SectionTitle>
@@ -618,6 +610,14 @@ export function Dashboard() {
       </form>
       )}
       </section>
+      <BankAccountsTable
+        positive={positiveForecast}
+        balances={balances}
+        to={balanceWindow().to}
+        onSelect={(a) =>
+          setDetail({ category: null, month: "", kind: null, accountId: a.id, to: balanceWindow().to, showBalance: true, limit: LAST_TRANSACTIONS })
+        }
+      />
       <SummaryTable
         title="Expenses"
         controls={forecastControls("Expenses")}
