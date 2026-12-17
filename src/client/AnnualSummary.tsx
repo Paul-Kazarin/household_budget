@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cardStyle } from "./cardStyle";
 import { SectionTitle, useSection } from "./sections";
+import { AnnualPieDialog, pieFor, type AnnualPie } from "./AnnualPieDialog";
 import { buildAnnual, type AnnualNode, type RealRow } from "./annual";
 import { generateForecast, monthKey, type ForecastItem } from "./forecast";
 import { fmt, NOW_BG, th, td } from "./tableStyles";
@@ -32,6 +33,7 @@ export function AnnualSummary({ payments, sources, version, currentItems, curren
   const { id, open, toggle } = useSection("Annual summary");
   const [rows, setRows] = useState<RealRow[] | null>(null);
   const [error, setError] = useState("");
+  const [pie, setPie] = useState<AnnualPie | null>(null);
   // Which lines are opened up: "<line>" or "<line>|<category>".
   const [opened, setOpened] = useState<Set<string>>(new Set());
   const flip = (key: string) =>
@@ -92,16 +94,40 @@ export function AnnualSummary({ payments, sources, version, currentItems, curren
     box.scrollLeft += headRect.left - boxRect.left - (label + (boxRect.width - label - headRect.width) / 2);
   }, [annual]);
   const shade = (i: number) => (columns[i].current ? { background: NOW_BG } : {});
-  const cell = (line: Line, value: number, i: number, bold = false, key?: string) => {
+  // The pie of one cell: the categories (and their subcategories) behind it.
+  const openPie = (line: Line, root: AnnualNode, i: number) => {
+    const c = columns[i];
+    const kind = line === LINES[0] || line === LINES[3] ? "income" : "expense";
+    const notes = [
+      line.average ? `Amounts are monthly averages over ${c.months} month${c.months === 1 ? "" : "s"}.` : "",
+      c.kind === "fact" ? "Real amounts only (fact), over all time up to now." : c.current ? "The current month counts Fact + Plan and later months the forecast." : c.projected ? "A forecast." : "",
+      "Transfers are not included.",
+    ].filter(Boolean).join(" ");
+    setPie(pieFor(root, i, line.average ? c.months : 1, kind, `${line.label} · ${c.label}`, c.kind === "fact" ? "all time up to now" : c.label, notes));
+  };
+  const cell = (line: Line, value: number, i: number, bold = false, root?: AnnualNode) => {
     const c = columns[i];
     const shown = line.average ? Math.round(value / c.months) : value;
+    const clickable = root !== undefined && shown !== 0;
     return (
       <td
-        key={key ?? c.key}
+        key={c.key}
         title={line.average ? `Over ${c.months} month${c.months === 1 ? "" : "s"}` : undefined}
         style={{ ...td("right", shown, false, c.projected), ...shade(i), fontWeight: bold ? 600 : undefined }}
       >
-        {fmt(shown)}
+        {clickable ? (
+          <button
+            type="button"
+            data-annual-pie={`${line.label}|${c.key}`}
+            title="Chart by category"
+            onClick={() => openPie(line, root, i)}
+            style={{ all: "unset", cursor: "pointer", textDecoration: "underline dotted" }}
+          >
+            {fmt(shown)}
+          </button>
+        ) : (
+          fmt(shown)
+        )}
       </td>
     );
   };
@@ -146,7 +172,7 @@ export function AnnualSummary({ payments, sources, version, currentItems, curren
     out.push(
       <tr key={line.label}>
         {labelCell(line.label, 0, root!.children.length > 0 ? line.label : null, lineOpen)}
-        {columns.map((c, i) => cell(line, root!.values[i], i))}
+        {columns.map((c, i) => cell(line, root!.values[i], i, false, root!))}
       </tr>
     );
     if (lineOpen) {
@@ -199,6 +225,7 @@ export function AnnualSummary({ payments, sources, version, currentItems, curren
               <tbody>{annual && LINES.map((line) => <Fragment key={line.label}>{renderLine(line, annual)}</Fragment>)}</tbody>
             </table>
           </div>
+          <AnnualPieDialog pie={pie} onClose={() => setPie(null)} />
         </>
       )}
     </section>

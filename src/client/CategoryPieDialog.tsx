@@ -114,10 +114,13 @@ export function PieBody({
   plural,
   onSelect,
   note,
+  period = "this month",
   onClose,
 }: {
   kind: "expense" | "income";
   fact: PieAmount[];
+  /** What the amounts cover, in the sentences ("this month", "2026"). */
+  period?: string;
   /** Without it there is only one set of amounts and no Show choice. */
   plan?: PieAmount[];
   mode: Mode;
@@ -151,7 +154,7 @@ export function PieBody({
       {pie.total === 0 ? (
         <p data-empty>
           {!plan
-            ? `No ${noun} in this month.`
+            ? `No ${noun} ${period === "this month" ? "in this month" : `in ${period}`}.`
             : mode === "fact"
               ? `No real ${noun} yet this month. Choose "Fact + Plan" to see what is expected.`
               : `Nothing expected for this month yet.`}
@@ -227,7 +230,7 @@ export function PieBody({
         </div>
       )}
       <p style={{ fontSize: 13, color: "var(--muted)", margin: "10px 0 0" }}>
-        Each slice is the size of a {entity.toLowerCase()}'s {noun} amount this month (
+        Each slice is the size of a {entity.toLowerCase()}'s {noun} amount {period === "this month" ? period : `in ${period}`} (
         {kind === "expense" ? "expenses are negative in the tables" : "income is positive"}). Transfers are not included.
         {pie.slices.some((s) => s.members.length > 0) && ` ${plural} under 2% of the total are added up in the grey slice; the list shows all of them.`}
         {" "}Hover a slice for its amount.{note ? ` ${note}` : ""}
