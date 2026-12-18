@@ -15,6 +15,12 @@ const KEY = "budget-lang";
 
 export function loadLang(): Lang {
   try {
+    // ?lang=en or ?lang=ru in the address chooses (and saves) the language: a way back that always works.
+    const asked = new URLSearchParams(window.location.search).get("lang");
+    if (asked === "ru" || asked === "en") {
+      localStorage.setItem(KEY, asked);
+      return asked;
+    }
     const v = localStorage.getItem(KEY);
     return v === "ru" || v === "en" ? v : "en";
   } catch {

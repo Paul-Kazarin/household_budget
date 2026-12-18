@@ -407,7 +407,11 @@
           document.title = l === "ru" ? "Финансовая панель: анализируйте и планируйте личные, семейные или деловые финансы" : "Financial Dashboard: analyze and plan your personal, household or business finances";
         }
         var saved = null;
-        try { saved = localStorage.getItem("budget-lang"); } catch (e) {}
+        try {
+          var asked = new URLSearchParams(location.search).get("lang");
+          if (asked === "ru" || asked === "en") localStorage.setItem("budget-lang", asked);
+          saved = localStorage.getItem("budget-lang");
+        } catch (e) {}
         var lang = saved === "ru" || saved === "en" ? saved : (navigator.language || "").toLowerCase().indexOf("ru") === 0 ? "ru" : "en";
         setLang(lang);
         document.querySelectorAll(".lang button").forEach(function (b) {

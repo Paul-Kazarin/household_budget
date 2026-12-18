@@ -22,6 +22,18 @@ type TabId = (typeof TABS)[number]["id"];
 // The chosen tab is kept in the address (#earnings), so a reload or the back button returns to it.
 const fromHash = (): TabId => TABS.find((t) => `#${t.id}` === window.location.hash)?.id ?? "dashboard";
 
+/** The language list (English, Русский). Choosing one saves it and reloads the page. */
+function LanguageSelect() {
+  return (
+    <select aria-label={t("Language")} title={t("Language")} value={lang} style={{ fontSize: 12 }} onChange={(e) => setLang(e.target.value as Lang)}>
+      {LANGUAGES.map((l) => (
+        <option key={l.id} value={l.id}>
+          {l.label}
+        </option>
+      ))}
+    </select>
+  );
+}
 export function App() {
   const [tab, setTab] = useState<TabId>(fromHash);
   const [me, setMe] = useState<string | null>(null);
@@ -55,6 +67,9 @@ export function App() {
         <p>
           <a href="/?home" style={{ color: "var(--link)" }}>{t("Back to the front page")}</a>
         </p>
+        <p>
+          <LanguageSelect />
+        </p>
       </div>
     );
   }
@@ -62,6 +77,7 @@ export function App() {
     <div style={{ fontFamily: "sans-serif", ...(tab === "user-guide" ? { height: "calc(100vh - 16px)", display: "flex", flexDirection: "column" } : {}) }}>
       <div role="tablist" aria-label={t("Pages")} style={{
           display: "flex",
+          flexWrap: "wrap", // when the tabs and the corner do not fit side by side (long Russian names), the corner moves to its own row
           alignItems: "flex-end",
           gap: 4,
           // The tab bar stays at the top while the page scrolls. It reaches over the page's 8px margin on top and at the
@@ -104,40 +120,37 @@ export function App() {
             </button>
           );
         })}
-        {/* Top right corner of the page, whatever the tab */}
-        {me && (
-          <span data-account style={{ marginLeft: "auto", alignSelf: "center", fontSize: 12, color: "var(--muted)", whiteSpace: "nowrap", paddingBottom: 4 }}>
-            {t("Signed in as")} <strong>{me}</strong> ·{" "}
-            <a href="/cdn-cgi/access/logout" style={{ color: "var(--link)" }}>
-              {t("Sign out")}
-            </a>{" "}
-            ·{" "}
-            <select
-              aria-label={t("Colour theme")}
-              title={t("Colour theme")}
-              value={theme}
-              style={{ fontSize: 12 }}
-              onChange={(e) => {
-                const id = e.target.value as ThemeId;
-                setTheme(id);
-                applyTheme(id);
-              }}
-            >
-              {THEMES.map((th) => (
-                <option key={th.id} value={th.id}>
-                  {t(th.label)}
-                </option>
-              ))}
-            </select>{" "}
-            <select aria-label={t("Language")} title={t("Language")} value={lang} style={{ fontSize: 12 }} onChange={(e) => setLang(e.target.value as Lang)}>
-              {LANGUAGES.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.label}
-                </option>
-              ))}
-            </select>
-          </span>
-        )}
+        {/* Top right corner of the page, whatever the tab. The theme and language lists are always there, even before the
+            signed-in user is known, so there is always a way to change the language. */}
+        <span data-account style={{ marginLeft: "auto", alignSelf: "center", fontSize: 12, color: "var(--muted)", whiteSpace: "nowrap", paddingBottom: 4, paddingTop: 2 }}>
+          {me && (
+            <>
+              {t("Signed in as")} <strong>{me}</strong> ·{" "}
+              <a href="/cdn-cgi/access/logout" style={{ color: "var(--link)" }}>
+                {t("Sign out")}
+              </a>{" "}
+              ·{" "}
+            </>
+          )}
+          <select
+            aria-label={t("Colour theme")}
+            title={t("Colour theme")}
+            value={theme}
+            style={{ fontSize: 12 }}
+            onChange={(e) => {
+              const id = e.target.value as ThemeId;
+              setTheme(id);
+              applyTheme(id);
+            }}
+          >
+            {THEMES.map((th) => (
+              <option key={th.id} value={th.id}>
+                {t(th.label)}
+              </option>
+            ))}
+          </select>{" "}
+          <LanguageSelect />
+        </span>
       </div>
       <div role="tabpanel" id="tab-panel" aria-labelledby={`tab-${tab}`} style={tab === "user-guide" ? { flex: 1, minHeight: 0 } : undefined}>
         {tab === "dashboard" ? (
