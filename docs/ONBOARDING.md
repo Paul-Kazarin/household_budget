@@ -35,6 +35,7 @@ It asks for:
   If the link does not tick the permissions, make a custom token with: Workers Scripts: Edit, D1: Edit, Access:
   Apps and Policies: Edit, Access: Organizations, Identity Providers, and Groups: Read, Account Settings: Read.
 - **A workers.dev name**, only if they have none: their first name works. It becomes part of the address.
+- **The first part of their address**: press Enter to keep `household-budget`, or type a shorter one such as `budget`, which gives `https://budget.NAME.workers.dev`. The ending `.workers.dev` cannot be changed without a custom domain (see "Another address" below).
 - **The update token** (optional but recommended): a second link, with only Workers Scripts: Edit. Open it the
   same way. This lets the app install updates from its Update button.
 
@@ -86,6 +87,17 @@ moment just before they clicked Update (UTC, ISO format), with their token confi
 (`npx wrangler d1 time-travel info budget-db` shows the available range). Then publish the old version again with
 `update-instance`. Restoring removes everything entered after that moment, so do it only when the data is really damaged.
 
+## Another address
+The first part of the address (the Worker's name) can be changed later for a copy that was already set up. Next to them, with their token:
+```
+NODE_OPTIONS=--use-system-ca npm run rename-instance -- <name> budget
+```
+It publishes the app again under the new name with the same database, creates the login for the new address with the same
+allowed emails, asks again for the updates token and the Resend key (those secrets belong to the old Worker and cannot be
+copied), checks the new address, and only after you type `yes` removes the old Worker and its old login. Their data stays in
+the database. Tell them the new address: bookmarks and Add to Home Screen links must be made again, and they log in once more.
+To get a different ending than `.workers.dev` they need a custom domain (bought in Cloudflare under Domain Registration, about
+$10 a year, attached in Workers & Pages > the app > Settings > Domains & Routes). The scripts do not do that part yet.
 ## Common problems
 
 | What you see | What it means | What to do |

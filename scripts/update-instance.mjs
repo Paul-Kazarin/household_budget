@@ -18,6 +18,7 @@ import {
   offerUpdateToken,
   run,
   tokenUrl,
+  workerUrl,
   writeConfigFromState,
 } from "./lib/cloudflare.mjs";
 const die = (msg) => {
@@ -47,5 +48,5 @@ await run("npm", ["run", "build"], { ...env, show: false });
 await run("npx", ["wrangler", "d1", "migrations", "apply", DB_NAME, "--remote", "--config", config], env);
 await run("npx", ["wrangler", "deploy", "--config", config], env);
 if (!state.updatesEnabled || forceUpdateToken) await offerUpdateToken({ slug, accountId: state.accountId, state });
-console.log(`\nUpdated. Open https://household-budget.${state.subdomain}.workers.dev and reload the page.`);
+console.log(`\nUpdated. Open ${workerUrl(state.subdomain, state.workerName)} and reload the page.`);
 process.exit(0);

@@ -88,7 +88,7 @@ try {
   subdomain = null;
 }
 if (!subdomain) {
-  say("They have no workers.dev name yet. It becomes part of the address, like https://household-budget.NAME.workers.dev");
+  say("They have no workers.dev name yet. It becomes part of the address, like https://household-budget.NAME.workers.dev (the first part can be changed in the next question)");
   // Names are shared by every Cloudflare user, so a short first name is often taken: ask again instead of stopping.
   for (let attempt = 1; !subdomain; attempt++) {
     const wanted = (await ask("A name for them (letters, digits and dashes, e.g. first name and last initial): ")).toLowerCase();
@@ -105,7 +105,11 @@ if (!subdomain) {
     if (!subdomain && attempt >= 5) die("Giving up after 5 tries. Run npm run setup again when you have a name in mind.");
   }
 }
-const url = workerUrl(subdomain);
+// The first part of the address. Most copies keep the default; a shorter one reads better ("budget").
+const workerName = state.workerName ?? ((await ask(`The first part of their address [${WORKER_NAME}] (press Enter to keep it, or type for example budget): `)).toLowerCase() || WORKER_NAME);
+if (!validSubdomain(workerName)) die("Use only letters, digits and dashes for the address.");
+state.workerName = workerName;
+const url = workerUrl(subdomain, workerName);
 say(`Address: ${url}`);
 state.subdomain = subdomain;
 saveState(slug, state);
@@ -203,7 +207,7 @@ try {
 step(12, "Updates from the page");
 await offerUpdateToken({ slug, accountId, state });
 
-say(`\nDone. ${WORKER_NAME} is at:\n\n  ${url}\n`);
+say(`\nDone. ${workerName} is at:\n\n  ${url}\n`);
 say(`Tell them to open it, enter ${email}, and type the code Cloudflare emails them.`);
 say("\nFinally, ask them to delete the API token (Cloudflare dashboard > My Profile > API Tokens), unless you will");
 say("update the app for them soon: updating needs a token again, and a new one is easy to make.");

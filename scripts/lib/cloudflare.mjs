@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 export const API = process.env.CF_API_BASE || "https://api.cloudflare.com/client/v4";
+/** The default first part of the address (https://<worker name>.<their name>.workers.dev). A copy can have another one: state.workerName. */
 export const WORKER_NAME = "household-budget";
 export const DB_NAME = "budget-db";
 export const INSTANCES_DIR = "instances";
@@ -14,7 +15,7 @@ export const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replac
 export const cleanToken = (s) => s.replace(/\x1b\[20[01]~/g, "").replace(/[^A-Za-z0-9_-]/g, "");
 export const validEmail = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 export const validSubdomain = (s) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(s);
-export const workerUrl = (subdomain) => `https://${WORKER_NAME}.${subdomain}.workers.dev`;
+export const workerUrl = (subdomain, workerName = WORKER_NAME) => `https://${workerName}.${subdomain}.workers.dev`;
 
 /** The prefilled "create token" page: the user only has to click through it. */
 export const TOKEN_PERMISSIONS = [
@@ -33,11 +34,11 @@ export const UPDATE_TOKEN_PERMISSIONS = [{ key: "workers_scripts", type: "edit" 
 export const updateTokenUrl = () => tokenLink(UPDATE_TOKEN_PERMISSIONS, "Financial Dashboard updates");
 
 /** Contents of instances/<slug>.jsonc. Paths are relative to that file. Secrets never go in it. */
-export function buildConfig({ accountId, databaseId, teamDomain, aud, adminEmail, suspiciousEmail }) {
+export function buildConfig({ accountId, databaseId, teamDomain, aud, adminEmail, suspiciousEmail, workerName = WORKER_NAME }) {
   return (
     JSON.stringify(
       {
-        name: WORKER_NAME,
+        name: workerName,
         account_id: accountId,
         main: "../src/worker/index.ts",
         compatibility_date: "2025-01-01",
@@ -48,7 +49,7 @@ export function buildConfig({ accountId, databaseId, teamDomain, aud, adminEmail
           ACCESS_AUD: aud ?? "",
           // What the in-app updater needs to know about itself (see src/worker/update.ts). The token is a secret, set separately.
           CF_ACCOUNT_ID: accountId,
-          CF_SCRIPT_NAME: WORKER_NAME,
+          CF_SCRIPT_NAME: workerName,
           CF_DATABASE_ID: databaseId,
           UPDATE_ADMIN_EMAIL: adminEmail ?? "",
         },
@@ -166,7 +167,7 @@ export function run(cmd, args, { token, accountId, show = true } = {}) {
 
 /** Writes instances/<slug>.jsonc from what is saved about the copy (so old copies pick up new settings). */
 export function writeConfigFromState(slug, state) {
-  writeConfig(slug, { accountId: state.accountId, databaseId: state.databaseId, teamDomain: state.teamDomain, aud: state.aud, adminEmail: state.email, suspiciousEmail: state.suspiciousEmail });
+  writeConfig(slug, { accountId: state.accountId, databaseId: state.databaseId, teamDomain: state.teamDomain, aud: state.aud, adminEmail: state.email, suspiciousEmail: state.suspiciousEmail, workerName: state.workerName ?? WORKER_NAME });
 }
 
 /**
@@ -184,7 +185,7 @@ export async function offerUpdateToken({ slug, accountId, state, say = console.l
   try {
     const v = await cf(token, "GET", "/user/tokens/verify");
     if (v.status !== "active") throw new Error(`status ${v.status}`);
-    await cf(token, "PUT", `/accounts/${accountId}/workers/scripts/${WORKER_NAME}/secrets`, { name: "CF_API_TOKEN", text: token, type: "secret_text" });
+    await cf(token, "PUT", `/accounts/${accountId}/workers/scripts/${state.workerName ?? WORKER_NAME}/secrets`, { name: "CF_API_TOKEN", text: token, type: "secret_text" });
   } catch (e) {
     say(`Could not store the update token: ${e.message}\nYou can try again later with: npm run update-instance -- <name> --update-token`);
     return false;
@@ -236,7 +237,7 @@ export async function offerEmail({ slug, token, accountId, state, say = console.
       const body = await res.json().catch(() => null);
       throw new Error(`Resend refused the test email (${res.status}${body?.message ? `: ${body.message}` : ""})`);
     }
-    await cf(token, "PUT", `/accounts/${accountId}/workers/scripts/${WORKER_NAME}/secrets`, { name: "RESEND_API_KEY", text: key, type: "secret_text" });
+    await cf(token, "PUT", `/accounts/${accountId}/workers/scripts/${state.workerName ?? WORKER_NAME}/secrets`, { name: "RESEND_API_KEY", text: key, type: "secret_text" });
   } catch (e) {
     say(`Emails stay off: ${e.message}`);
     say("Check the key and that the address is the one the Resend account was created with. You can try again with: npm run update-instance -- <name> --email");

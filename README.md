@@ -107,6 +107,8 @@ The **Account flow** chart, at the top of the right side of the Dashboard, has a
 
 ## Setting up a copy for someone else
 
+Setup also asks for the first part of the address (default `household-budget`). A copy that exists can get another one with `npm run rename-instance -- <name> <new-name>` (see docs/ONBOARDING.md, "Another address"). The name is saved in `instances/<name>.state.json` as `workerName`.
+
 A step-by-step checklist for the visit, with the common problems, is in `docs/ONBOARDING.md`.
 
 Every person gets their own copy in their own Cloudflare account: their own Worker, their own D1 database and their own login (Cloudflare Access). You never hold their data, and you cannot read it unless they add you to their account. You run the setup on your computer while sitting next to them:
