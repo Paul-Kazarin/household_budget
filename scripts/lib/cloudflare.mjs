@@ -264,3 +264,31 @@ export async function offerEmail({ slug, token, accountId, state, say = console.
   say(`A test email was sent to ${to}. Emails about suspicious transactions are on.`);
   return true;
 }
+
+/** Name of the Access policy that lets everyone who can log in use the app (open sign-up). */
+export const OPEN_POLICY = "Anyone who signs in";
+/**
+ * Switches open sign-up on or off for an Access application. On: an extra "allow everyone" policy is added, so anybody
+ * who can log in with one of the application's login methods (the one-time email code, Google and so on) gets in; the
+ * people already listed stay as they are. Off: that policy is removed and only the listed emails get in again.
+ * Returns what changed ("added", "removed" or "unchanged").
+ */
+export async function setOpenSignup(token, accountId, appId, open) {
+  const base = `/accounts/${accountId}/access/apps/${appId}/policies`;
+  const policies = await cf(token, "GET", base);
+  const mine = policies.find((p) => p.name === OPEN_POLICY);
+  if (open && !mine) {
+    await cf(token, "POST", base, {
+      name: OPEN_POLICY,
+      decision: "allow",
+      include: [{ everyone: {} }],
+      precedence: Math.max(0, ...policies.map((p) => p.precedence ?? 0)) + 1,
+    });
+    return "added";
+  }
+  if (!open && mine) {
+    await cf(token, "DELETE", `${base}/${mine.id}`);
+    return "removed";
+  }
+  return "unchanged";
+}

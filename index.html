@@ -166,7 +166,7 @@
               <a class="btn big" href="/app/" data-i18n="signin">Sign in / Sign up</a>
               <a class="btn big ghost" href="#features" data-i18n="see_features">See what it does</a>
             </div>
-            <p class="fine" data-i18n="fine">You enter your email and Cloudflare sends you a one-time code. No bank login needed.</p>
+            <p class="fine" data-i18n="fine">Log in with Google, or enter your email and Cloudflare sends you a one-time code. No bank login needed.</p>
           </div>
           <div class="shots">
             <div class="frame"><div class="bar"><i></i><i></i><i></i></div><div class="crop"><img src="/landing/account-flow.png" width="694" height="447" alt="Account flow chart: expected cash for the next three years" /></div></div>
@@ -319,6 +319,7 @@
           <div class="center"><h2 data-i18n="q_h2">Questions</h2></div>
           <details><summary data-i18n="q1">Do I have to connect my bank account?</summary><p data-i18n="q1a">No. You download a CSV file from your bank's website and import it, or you type transactions in. The app never connects to your bank and never sees your banking password.</p></details>
           <details><summary data-i18n="q2">How does the forecast work?</summary><p data-i18n="q2a">You list your regular payments and the income you expect, each with a start date and a frequency (weekly, monthly, quarterly, yearly and more). The app repeats them into the future, adds anything you have already dated there, and shows the result in the tables and charts.</p></details>
+          <details><summary data-i18n="q0">Can I sign up myself?</summary><p data-i18n="q0a">Yes. Choose Sign in / Sign up and log in with Google or with a one-time code sent to your email. Your own private space is created the first time you come.</p></details>
           <details><summary data-i18n="q3">Who can see my data?</summary><p data-i18n="q3a">Only you. Every account, category, transaction and forecast belongs to the email address you sign in with.</p></details>
           <details><summary data-i18n="q4">Which banks and file formats work?</summary><p data-i18n="q4a">The importer reads the column names in the first row: a date, a payee or description, and either an amount or debit and credit columns. That covers Chase, U.S. Bank and many others. Extra columns are ignored, and importing the same file twice is safe.</p></details>
           <details><summary data-i18n="q5">Can I use it in my language?</summary><p data-i18n="q5a">The interface and the user guide are available in English and Russian. Your own data, such as category names, stays as you typed it.</p></details>
@@ -328,7 +329,7 @@
       <section class="block final">
         <div class="wrap center">
           <h2 data-i18n="c_h2">Ready to see where your money is going?</h2>
-          <p class="sub" data-i18n="c_sub">Sign in with your email and have your first forecast in a few minutes.</p>
+          <p class="sub" data-i18n="c_sub">Sign in with Google or your email and have your first forecast in a few minutes.</p>
           <a class="btn big" href="/app/" data-i18n="signin">Sign in / Sign up</a>
         </div>
       </section>
@@ -350,7 +351,7 @@
           h1: "Знайте, куда уходят деньги. Планируйте, куда они идут.",
           lead: "Финансовая панель - приложение для тех, кто хочет анализировать и планировать личные, семейные и даже деловые финансы: все счета, все категории и прогноз, который показывает, что впереди.",
           see_features: "Что умеет приложение",
-          fine: "Вы вводите свой email, а Cloudflare присылает одноразовый код. Логин от банка не нужен.",
+          fine: "Войдите через Google или введите email, и Cloudflare пришлёт одноразовый код. Логин от банка не нужен.",
           strip1: "Работает на Cloudflare", strip2: "Данные доступны только вам", strip3: "Импорт CSV-файлов из банка", strip4: "Прогноз до 10 лет вперёд", strip5: "Английский и русский",
           f_h2: "Всё, что нужно, чтобы понимать свои деньги",
           f_sub: "Без подключения к банку и без таблиц, которые нужно вести вручную. Добавьте счета, импортируйте транзакции, и цифры объяснят всё сами.",
@@ -386,12 +387,13 @@
           x6h: "Без рекламы и продажи данных", x6p: "В приложении нет рекламы, а ваши финансовые данные никогда не продаются и не передаются.",
           x_badge: "Построено на Cloudflare, чья инфраструктура проходит независимый аудит (SOC 2 Type II, ISO 27001).",
           q_h2: "Вопросы",
+          q0: "Можно ли зарегистрироваться самому?", q0a: "Да. Нажмите «Войти / Зарегистрироваться» и войдите через Google или с помощью одноразового кода, присланного на email. Ваше личное пространство создаётся при первом входе.",
           q1: "Нужно ли подключать банковский счёт?", q1a: "Нет. Вы скачиваете CSV-файл с сайта банка и импортируете его или вводите транзакции вручную. Приложение никогда не подключается к вашему банку и не видит ваш банковский пароль.",
           q2: "Как работает прогноз?", q2a: "Вы перечисляете регулярные платежи и ожидаемые доходы, у каждого - дата начала и периодичность (еженедельно, ежемесячно, ежеквартально, ежегодно и другие). Приложение повторяет их в будущее, добавляет всё, что вы уже датировали этим периодом, и показывает результат в таблицах и на графиках.",
           q3: "Кто может видеть мои данные?", q3a: "Только вы. Каждый счёт, категория, транзакция и прогноз принадлежат адресу электронной почты, с которым вы вошли.",
           q4: "Какие банки и форматы файлов поддерживаются?", q4a: "Импорт читает названия столбцов в первой строке: дата, получатель или описание и либо сумма, либо столбцы дебета и кредита. Это покрывает Chase, U.S. Bank и многие другие. Лишние столбцы игнорируются, а повторный импорт того же файла безопасен.",
           q5: "Можно ли пользоваться на моём языке?", q5a: "Интерфейс и руководство пользователя доступны на английском и русском. Ваши собственные данные, например названия категорий, остаются такими, как вы их ввели.",
-          c_h2: "Готовы увидеть, куда идут ваши деньги?", c_sub: "Войдите по email и получите первый прогноз за несколько минут.",
+          c_h2: "Готовы увидеть, куда идут ваши деньги?", c_sub: "Войдите через Google или по email и получите первый прогноз за несколько минут.",
           f_guide: "Руководство пользователя", f_host: "Работает на Cloudflare"
         };
         var EN = {};

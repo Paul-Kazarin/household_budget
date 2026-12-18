@@ -12,6 +12,7 @@ type Env = {
     SUSPICIOUS_EMAIL_TO?: string; // where suspicious-transaction emails go
     EMAIL_FROM?: string; // defaults to Resend's sandbox sender
     DEV_USER_EMAIL?: string; // local development only (with DISABLE_AUTH): the signed-in user
+    MAX_USERS?: string; // how many people may have an account in this database (default 200); new ones are refused after that
   } & Omit<UpdateEnv, "DB" | "ACCESS_TEAM_DOMAIN" | "ACCESS_AUD" | "SUSPICIOUS_EMAIL_TO">; // in-app updates, see update.ts
   Variables: { userId: number; userEmail: string };
 };
@@ -29,14 +30,21 @@ const DEFAULT_CATEGORIES = [
   "Groceries", "Dining", "Shopping", "Transport", "Health",
   "Entertainment", "Bills", "Income", "Transfer", "Other",
 ];
-async function userIdFor(db: D1Database, email: string): Promise<number> {
+/** Thrown when someone new signs in but the database already holds as many people as it is allowed to. */
+class SignupsFull extends Error {}
+const DEFAULT_MAX_USERS = 200;
+async function userIdFor(db: D1Database, email: string, maxUsers = DEFAULT_MAX_USERS): Promise<number> {
   const key = email.toLowerCase();
   const known = userIds.get(key);
   if (known !== undefined) return known;
   const existing = await db.prepare("SELECT id FROM users WHERE email = ?").bind(key).first<{ id: number }>();
   let id = existing?.id;
   if (id === undefined) {
-    // First visit: create the user with the default categories.
+    // First visit. With open sign-up (anyone who can log in may use the app) the number of people is capped, so the
+    // database cannot grow without limit. Existing people are never affected.
+    const { n } = (await db.prepare("SELECT COUNT(*) AS n FROM users").first<{ n: number }>())!;
+    if (n >= maxUsers) throw new SignupsFull();
+    // Create the user with the default categories.
     const created = await db
       .prepare("INSERT INTO users (email) VALUES (?) ON CONFLICT(email) DO NOTHING RETURNING id")
       .bind(key)
@@ -55,13 +63,22 @@ async function userIdFor(db: D1Database, email: string): Promise<number> {
   return id;
 }
 const validEmail = (v: unknown): v is string => typeof v === "string" && v.length <= 254 && /^[^\s@]+@[^\s@]+$/.test(v);
+const maxUsersOf = (env: { MAX_USERS?: string }) => {
+  const n = Number(env.MAX_USERS);
+  return Number.isInteger(n) && n > 0 ? n : DEFAULT_MAX_USERS;
+};
+app.onError((err, c) => {
+  if (err instanceof SignupsFull) return c.json({ error: "Sign-ups are full right now" }, 503);
+  console.error(err);
+  return c.json({ error: "Internal error" }, 500);
+});
 app.use("/api/*", async (c, next) => {
   if (c.env.DISABLE_AUTH === "true") {
     // Local development only. The X-Dev-User header lets tests act as another user.
     const email = c.req.header("X-Dev-User") ?? c.env.DEV_USER_EMAIL ?? "dev@example.com";
     if (!validEmail(email)) return c.json({ error: "Unauthorized" }, 401);
     c.set("userEmail", email.toLowerCase());
-    c.set("userId", await userIdFor(c.env.DB, email));
+    c.set("userId", await userIdFor(c.env.DB, email, maxUsersOf(c.env)));
     return next();
   }
   const team = c.env.ACCESS_TEAM_DOMAIN;
@@ -84,7 +101,7 @@ app.use("/api/*", async (c, next) => {
   // A token without an email (for example a service token) is not a person with an account.
   if (!validEmail(email)) return c.json({ error: "Unauthorized" }, 401);
   c.set("userEmail", email.toLowerCase());
-  c.set("userId", await userIdFor(c.env.DB, email));
+  c.set("userId", await userIdFor(c.env.DB, email, maxUsersOf(c.env)));
   return next();
 });
 const isDate = (v: unknown): v is string => {

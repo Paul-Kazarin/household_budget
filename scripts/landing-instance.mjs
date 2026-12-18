@@ -5,7 +5,7 @@
 // open to everyone, with a Sign in / Sign up button that leads to /app/. With "off" the whole address is locked again.
 // Cloudflare Access cannot change an application's paths in place without risk, so this creates the new application
 // first (with the same allowed people), publishes the app with the new login settings, and only then removes the old
-// application. Needs the person's Cloudflare API token (same permissions as at setup). Do it next to them.
+// application. With --open-signup it also lets anyone who can log in use the app (see signup-instance.mjs). Needs the person's Cloudflare API token (same permissions as at setup). Do it next to them.
 import { readdirSync } from "node:fs";
 import {
   DB_NAME,
@@ -19,6 +19,7 @@ import {
   loadState,
   run,
   saveState,
+  setOpenSignup,
   tokenUrl,
   workerUrl,
   writeConfigFromState,
@@ -30,9 +31,10 @@ const die = (msg) => {
   process.exit(1);
 };
 const [slug, mode] = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+const openSignup = process.argv.includes("--open-signup");
 if (!slug || !["on", "off"].includes(mode)) {
   const names = readdirSync(INSTANCES_DIR).filter((f) => f.endsWith(".jsonc")).map((f) => f.replace(/\.jsonc$/, ""));
-  die(`Usage: npm run landing-instance -- <name> on|off\nKnown copies: ${names.join(", ") || "none yet"}`);
+  die(`Usage: npm run landing-instance -- <name> on|off [--open-signup]\nKnown copies: ${names.join(", ") || "none yet"}`);
 }
 if (!instanceExists(slug)) die(`No copy called "${slug}" in ${INSTANCES_DIR}/. Run npm run setup first.`);
 const state = loadState(slug);
@@ -72,6 +74,11 @@ for (const p of oldPolicies) {
   });
 }
 say(`Copied ${oldPolicies.length} access rule(s): the same people can log in.`);
+if (openSignup) {
+  await setOpenSignup(token, accountId, created.id, true);
+  say("Open sign-up is on: anyone who can log in may use the app.");
+  state.openSignup = true;
+}
 
 step(2, "Publishing the app with the new login settings");
 const old = { appId: state.appId };

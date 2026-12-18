@@ -15,7 +15,8 @@
     "setup": "node scripts/setup.mjs",
     "update-instance": "node scripts/update-instance.mjs",
     "rename-instance": "node scripts/rename-instance.mjs",
-    "landing-instance": "node scripts/landing-instance.mjs"
+    "landing-instance": "node scripts/landing-instance.mjs",
+    "signup-instance": "node scripts/signup-instance.mjs"
   },
   "dependencies": {
     "hono": "^4.13.19",

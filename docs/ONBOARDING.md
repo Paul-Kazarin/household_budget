@@ -91,6 +91,9 @@ moment just before they clicked Update (UTC, ISO format), with their token confi
 A copy shows its landing page only after the login, because the whole address is locked. To show it to everyone (with a Sign in / Sign up
 button), run next to them with their token: `NODE_OPTIONS=--use-system-ca npm run landing-instance -- <name> on` (`off` locks it again).
 Only `/app` and `/api` stay behind the login. It replaces the Access application (the same allowed emails are copied) and republishes.
+## Open sign-up (optional)
+`NODE_OPTIONS=--use-system-ca npm run signup-instance -- <name> open` lets anyone who can log in (Google, emailed code) use that copy, each with their own
+private data; `invite` goes back to listed emails only. It is meant for one public copy (the main account), not for the private copies of single people.
 ## Another address
 The first part of the address (the Worker's name) can be changed later for a copy that was already set up. Next to them, with their token:
 ```

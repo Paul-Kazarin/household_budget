@@ -26,9 +26,14 @@ export function App() {
   const [tab, setTab] = useState<TabId>(fromHash);
   const [me, setMe] = useState<string | null>(null);
   const [theme, setTheme] = useState<ThemeId>(loadTheme);
+  // A new person is refused when the database already holds as many people as it may (see MAX_USERS in the Worker).
+  const [full, setFull] = useState(false);
   useEffect(() => {
     fetch("/api/me")
-      .then((r): Promise<{ email: string } | null> => (r.ok ? r.json() : Promise.resolve(null)))
+      .then((r): Promise<{ email: string } | null> => {
+        if (r.status === 503) setFull(true);
+        return r.ok ? r.json() : Promise.resolve(null);
+      })
       .then((d) => setMe(d?.email ?? null))
       .catch(() => setMe(null));
   }, []);
@@ -42,6 +47,17 @@ export function App() {
     if (id === "dashboard") history.replaceState(null, "", window.location.pathname + window.location.search);
     setTab(id);
   };
+  if (full) {
+    return (
+      <div style={{ fontFamily: "sans-serif", maxWidth: 560, margin: "18vh auto", padding: 24, textAlign: "center" }} role="alert">
+        <h1 style={{ fontSize: 26 }}>{t("Sign-ups are full right now")}</h1>
+        <p>{t("This app cannot take new people at the moment. Please try again later.")}</p>
+        <p>
+          <a href="/?home" style={{ color: "var(--link)" }}>{t("Back to the front page")}</a>
+        </p>
+      </div>
+    );
+  }
   return (
     <div style={{ fontFamily: "sans-serif", ...(tab === "user-guide" ? { height: "calc(100vh - 16px)", display: "flex", flexDirection: "column" } : {}) }}>
       <div role="tablist" aria-label={t("Pages")} style={{
