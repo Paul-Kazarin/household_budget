@@ -29,7 +29,9 @@
       nav.links a { color: var(--muted); text-decoration: none; }
       nav.links a:hover { color: var(--navy); }
       .brand span, .btn, nav.links a { white-space: nowrap; }
-      .spacer { flex: 1; }
+      .spacer { flex: 1; min-width: 0; }
+      /* the controls must never be squeezed (a box with overflow:hidden can shrink to nothing in a flex row, which hid the language switch in Russian) */
+      .brand, .lang, header.top .btn { flex: none; }
       .lang { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 13px; }
       .lang button { border: 0; background: #fff; padding: 5px 10px; cursor: pointer; color: var(--muted); font: inherit; }
       .lang button[aria-pressed="true"] { background: var(--navy); color: #fff; }
@@ -107,7 +109,9 @@
       .final { text-align: center; background: linear-gradient(160deg, #e3f5f4, #d9ecf7); }
       footer { padding: 30px 0 40px; color: var(--muted); font-size: 14px; }
       footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 26px; justify-content: space-between; }
-      @media (max-width: 1100px) { nav.links { display: none; } }
+      header.top .wrap { max-width: 1280px; }
+      nav.links { gap: 16px; margin-left: 8px; }
+      @media (max-width: 1280px) { nav.links { display: none; } }
       @media (max-width: 560px) {
         .brand span { display: none; }
         header.top .wrap { gap: 12px; }
@@ -141,7 +145,7 @@
         </nav>
         <span class="spacer"></span>
         <span class="lang" role="group" aria-label="Language"><button type="button" data-lang="en" aria-pressed="true">EN</button><button type="button" data-lang="ru" aria-pressed="false">RU</button></span>
-        <a class="btn" href="/app/" data-i18n="signin">Sign in / Sign up</a>
+        <a class="btn" href="/app/" data-i18n="signin_h">Sign in / Sign up</a>
       </div>
     </header>
 
@@ -345,8 +349,8 @@
     <script>
       (function () {
         var RU = {
-          nav_features: "Возможности", nav_how: "Как это работает", nav_who: "Для кого", nav_security: "Безопасность", nav_faq: "Вопросы",
-          signin: "Войти / Зарегистрироваться",
+          nav_features: "Функции", nav_how: "Как работает", nav_who: "Для кого", nav_security: "Защита", nav_faq: "Вопросы",
+          signin: "Войти / Зарегистрироваться", signin_h: "Войти / Регистрация",
           eyebrow: "Личные финансы под контролем",
           h1: "Знайте, куда уходят деньги. Планируйте, куда они идут.",
           lead: "Финансовая панель - приложение для тех, кто хочет анализировать и планировать личные, семейные и даже деловые финансы: все счета, все категории и прогноз, который показывает, что впереди.",
