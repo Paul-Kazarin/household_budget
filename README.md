@@ -50,6 +50,12 @@ npm run dev:api   # API on :8787 (needs dist/ to exist: run `npx vite build` onc
 npm run dev       # frontend on :5173, proxies /api to :8787
 ```
 
+## Landing page and addresses
+
+The site has two pages. **`/`** is a plain HTML landing page (`index.html` in the repository root; English and Russian, picked from the saved `budget-lang` or the browser) that introduces the app, shows pictures of it, talks about the Cloudflare hosting and has **Sign in / Sign up** buttons leading to **`/app/`**, where the app itself lives (`app/index.html`; Vite builds both pages, see `vite.config.ts`). The pictures are in `public/landing/` and are real screenshots of the app with made-up demo data; `~/budget-e2e/landing_shots.mjs` (not part of the repository) seeds the local database and takes them again. A visitor who is already signed in and opens `/` is sent straight to `/app/` (add `?home` to see the landing page anyway).
+
+Who can see `/`: on a copy made by `npm run setup`, the whole address is behind the Cloudflare login, so the landing page is only seen after signing in (and then redirects to the app). To make the landing page public, run `npm run landing-instance -- <name> on` (it needs the account's API token): the login then covers only `/app` and `/api`, while `/`, the pictures and the user guide are open to everyone. `... off` locks the whole address again. The main account's copy uses `on`. Cloudflare does not allow anyone to sign up on their own with the one-time-code login: only the emails in the "Allowed users" policy get in, so to let anyone in, add a login method (for example Google) and change the policy.
+
 ## Main account
 
 The app you deploy to directly lives in its own Cloudflare account, `appfinancialdashboard@gmail.com` (copy name `appfinancialdashboard`, settings in `instances/appfinancialdashboard.jsonc`, address https://budget.financialdashboard.workers.dev). `npm run deploy` and `npm run db:migrate:remote` use that settings file, so **log in to that account first**: `npx wrangler login` in a browser window where you are logged in to Cloudflare as `appfinancialdashboard@gmail.com` (wrangler keeps one login at a time). Every other copy (yours in the kazarinp account, Sofia's, Irina's) is a normal copy: it gets each release through **Check for updates** and **Update** in its own page, or with `npm run update-instance -- <name>` when that button is not available. Releases are found on GitHub (signed), not in the main account.

@@ -87,6 +87,10 @@ moment just before they clicked Update (UTC, ISO format), with their token confi
 (`npx wrangler d1 time-travel info budget-db` shows the available range). Then publish the old version again with
 `update-instance`. Restoring removes everything entered after that moment, so do it only when the data is really damaged.
 
+## Public front page (optional)
+A copy shows its landing page only after the login, because the whole address is locked. To show it to everyone (with a Sign in / Sign up
+button), run next to them with their token: `NODE_OPTIONS=--use-system-ca npm run landing-instance -- <name> on` (`off` locks it again).
+Only `/app` and `/api` stay behind the login. It replaces the Access application (the same allowed emails are copied) and republishes.
 ## Another address
 The first part of the address (the Worker's name) can be changed later for a copy that was already set up. Next to them, with their token:
 ```
