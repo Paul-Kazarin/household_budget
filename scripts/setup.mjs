@@ -65,7 +65,7 @@ let accounts;
 try {
   accounts = await cf(token, "GET", "/accounts");
 } catch (e) {
-  die(`The token was not accepted: ${e.message}\nCheck that it was copied completely and has the permissions above.`);
+  die(e.network ? `${e.message[0].toUpperCase()}${e.message.slice(1)}` : `The token was not accepted: ${e.message}\nCheck that it was copied completely and has the permissions above.`);
 }
 if (accounts.length === 0) die("The token cannot see any account. It needs Account Settings: Read for their account.");
 let account = accounts[0];

@@ -38,7 +38,7 @@ const state = loadState(slug);
 console.log(`If they no longer have the token, they can make a new one with this link (their browser, logged in to their account):\n\n  ${tokenUrl()}\n`);
 const token = cleanToken(await ask(`Paste the Cloudflare API token of ${state.email ?? slug} (it will not be shown): `, { hidden: true }));
 if (!token) die("No token entered.");
-const accounts = await cf(token, "GET", "/accounts").catch((e) => die(`The token was not accepted: ${e.message}`));
+const accounts = await cf(token, "GET", "/accounts").catch((e) => die(e.network ? `${e.message[0].toUpperCase()}${e.message.slice(1)}` : `The token was not accepted: ${e.message}`));
 if (!accounts.some((a) => a.id === state.accountId)) die("This token belongs to a different Cloudflare account than the one set up for this copy. Nothing was changed.");
 const env = { token, accountId: state.accountId };
 const config = configPath(slug);

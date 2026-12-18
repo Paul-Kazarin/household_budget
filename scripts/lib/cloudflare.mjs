@@ -82,11 +82,27 @@ export const instanceExists = (slug) => existsSync(configPath(slug));
 
 /** Calls the Cloudflare API; returns `result` or throws an Error with Cloudflare's own message. */
 export async function cf(token, method, path, body) {
-  const res = await fetch(API + path, {
-    method,
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  let res;
+  try {
+    res = await fetch(API + path, {
+      method,
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch (e) {
+    // The request never reached Cloudflare, so this is not about the token. On networks that inspect HTTPS (Zscaler)
+    // Node does not trust the company certificate unless it is started with --use-system-ca.
+    const code = e?.cause?.code ?? e?.code ?? "";
+    const certProblem = /CERT|SELF_SIGNED|ISSUER/.test(code);
+    const hint = certProblem
+      ? "Your network inspects HTTPS and Node does not trust its certificate. Start the command again like this:\n  NODE_OPTIONS=--use-system-ca npm run setup"
+      : /ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ETIMEDOUT|ECONNRESET/.test(code)
+        ? "The internet connection (or a VPN or proxy) blocked the request. Check the connection and try again."
+        : "If this computer is on a network that inspects HTTPS (Zscaler), start the command like this:\n  NODE_OPTIONS=--use-system-ca npm run setup";
+    const err = new Error(`could not reach Cloudflare (${code || e.message}). ${hint}`);
+    err.network = true;
+    throw err;
+  }
   let json = null;
   try {
     json = await res.json();
