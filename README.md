@@ -50,6 +50,12 @@ npm run dev:api   # API on :8787 (needs dist/ to exist: run `npx vite build` onc
 npm run dev       # frontend on :5173, proxies /api to :8787
 ```
 
+## Main account
+
+The app you deploy to directly lives in its own Cloudflare account, `appfinancialdashboard@gmail.com` (copy name `appfinancialdashboard`, settings in `instances/appfinancialdashboard.jsonc`, address https://budget.financialdashboard.workers.dev). `npm run deploy` and `npm run db:migrate:remote` use that settings file, so **log in to that account first**: `npx wrangler login` in a browser window where you are logged in to Cloudflare as `appfinancialdashboard@gmail.com` (wrangler keeps one login at a time). Every other copy (yours in the kazarinp account, Sofia's, Irina's) is a normal copy: it gets each release through **Check for updates** and **Update** in its own page, or with `npm run update-instance -- <name>` when that button is not available. Releases are found on GitHub (signed), not in the main account.
+
+The root `wrangler.jsonc` is only used for local development (`npm run dev`, `db:migrate:local`); it no longer deploys anywhere.
+
 ## Deploy
 ```
 npx wrangler login
