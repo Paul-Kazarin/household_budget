@@ -4,6 +4,7 @@ import { SubcategoriesDialog } from "./SubcategoriesDialog";
 import { AccountTypesDialog, type AccountType } from "./AccountTypesDialog";
 import { CategoryFlowDialog, type FlowTarget } from "./CategoryFlowDialog";
 import { fmt } from "./tableStyles";
+import { todayIso } from "./period";
 import { t } from "./i18n";
 
 
@@ -113,11 +114,20 @@ function ListEditor({ config, onChanged }: { config: ListConfig; onChanged?: () 
   const [subOf, setSubOf] = useState<Row | null>(null);
   const [detailsOf, setDetailsOf] = useState<FlowTarget | null>(null);
 
+  // Bank accounts: what each account holds today (initial balance plus its transactions dated up to today), by account id.
+  const [current, setCurrent] = useState<Map<number, { balance: number; transactions: number }>>(new Map());
   const load = useCallback(async () => {
     const res = await fetch(endpoint);
     if (!res.ok) return setError(t(`Failed to load the ${singular} list.`));
     setRows(await res.json());
-  }, [endpoint, singular]);
+    if (config.balanceField) {
+      const b = await fetch(`/api/balances?to=${todayIso(new Date())}`);
+      if (b.ok) {
+        const list = (await b.json()) as { id: number; balance_cents: number; transactions_cents: number }[];
+        setCurrent(new Map(list.map((x) => [x.id, { balance: x.balance_cents, transactions: x.transactions_cents }])));
+      }
+    }
+  }, [endpoint, singular, config.balanceField]);
 
   useEffect(() => {
     load();
@@ -310,6 +320,7 @@ function ListEditor({ config, onChanged }: { config: ListConfig; onChanged?: () 
                 <th>{t("Name")}</th>
                 {config.typeField && <th>{t("Type")}</th>}
                 {config.balanceField && <th style={{ textAlign: "right" }}>{t("Initial balance")}</th>}
+                {config.balanceField && <th style={{ textAlign: "right" }}>{t("Current balance")}</th>}
                 {config.statementField && <th style={{ textAlign: "right" }}>{t(STATEMENT_LABEL)}</th>}
                 {config.subcategories && <th style={{ textAlign: "right" }}>{t("Subcategories")}</th>}
                 <th style={{ textAlign: "right" }}>{t("Used by")}</th>
@@ -356,6 +367,7 @@ function ListEditor({ config, onChanged }: { config: ListConfig; onChanged?: () 
                         />
                       </td>
                     )}
+                    {config.balanceField && <td style={{ textAlign: "right", color: "var(--muted)" }}>{current.has(r.id) ? fmt(current.get(r.id)!.balance) : ""}</td>}
                     {config.statementField && (
                       <td style={{ textAlign: "right" }}>
                         <input
@@ -401,6 +413,15 @@ function ListEditor({ config, onChanged }: { config: ListConfig; onChanged?: () 
                     {config.balanceField && (
                       <td style={{ textAlign: "right", color: (r.initial_balance_cents ?? 0) < 0 ? "var(--neg)" : undefined }}>
                         {fmt(r.initial_balance_cents ?? 0)}
+                      </td>
+                    )}
+                    {config.balanceField && (
+                      <td
+                        data-current-balance
+                        style={{ textAlign: "right", color: (current.get(r.id)?.balance ?? 0) < 0 ? "var(--neg)" : undefined }}
+                        title={current.has(r.id) ? t("Initial balance {a} plus real transactions {b}", { a: fmt(r.initial_balance_cents ?? 0), b: fmt(current.get(r.id)!.transactions) }) : undefined}
+                      >
+                        {current.has(r.id) ? fmt(current.get(r.id)!.balance) : ""}
                       </td>
                     )}
                     {config.statementField && <td style={{ textAlign: "right" }}>{r.statement_day ?? ""}</td>}
