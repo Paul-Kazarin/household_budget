@@ -77,40 +77,9 @@ export function IncomeSources({
   const today = new Date();
   const { id: sectionKey, open, toggle } = useSection("Earnings - Income (Net)");
   const [error, setError] = useState("");
-  const [categoryId, setCategoryId] = useState<number | null>(null);
-  const [subcategoryId, setSubcategoryId] = useState<number | null>(null);
-  const [accountId, setAccountId] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
 
-
-  const add = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const f = new FormData(form);
-    const res = await fetch("/api/income-sources", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        who: f.get("who"),
-        where_from: f.get("where_from"),
-        category_id: categoryId,
-        subcategory_id: subcategoryId,
-        frequency: f.get("frequency"),
-        start_date: f.get("start") || null,
-        end_date: f.get("end") || null,
-        account_id: accountId,
-        amount_cents: Math.round(Number(f.get("amount")) * 100),
-      }),
-    });
-    if (!res.ok) return setError(t("Could not add the income. Check the fields and try again."));
-    setError("");
-    form.reset();
-    setCategoryId(null);
-    setSubcategoryId(null);
-    setAccountId(null);
-    reload();
-  };
 
   const startEdit = (s: Source) => {
     setEditingId(s.id);
@@ -374,7 +343,71 @@ export function IncomeSources({
         </p>
       )}
 
-      <h3>{t("Add income source")}</h3>
+        </>
+      )}
+    </section>
+  );
+}
+
+/**
+ * The form that adds one income source: its own section, at the top of the page.
+ */
+export function AddIncomeSource({
+  categories,
+  onCategoriesChanged,
+  subcategories,
+  sources,
+  reload,
+  accounts,
+  onAccountsChanged,
+}: {
+  subcategories: Subcategory[];
+  accounts: Account[];
+  onAccountsChanged: () => Promise<void> | void;
+  sources: Source[];
+  reload: () => Promise<void> | void;
+  categories: Category[];
+  onCategoriesChanged: () => Promise<void> | void;
+}) {
+  const { id, open, toggle } = useSection("Add income source");
+  const [error, setError] = useState("");
+  const [categoryId, setCategoryId] = useState<number | null>(null);
+  const [subcategoryId, setSubcategoryId] = useState<number | null>(null);
+  const [accountId, setAccountId] = useState<number | null>(null);
+  const add = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const f = new FormData(form);
+    const res = await fetch("/api/income-sources", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        who: f.get("who"),
+        where_from: f.get("where_from"),
+        category_id: categoryId,
+        subcategory_id: subcategoryId,
+        frequency: f.get("frequency"),
+        start_date: f.get("start") || null,
+        end_date: f.get("end") || null,
+        account_id: accountId,
+        amount_cents: Math.round(Number(f.get("amount")) * 100),
+      }),
+    });
+    if (!res.ok) return setError(t("Could not add the income. Check the fields and try again."));
+    setError("");
+    form.reset();
+    setCategoryId(null);
+    setSubcategoryId(null);
+    setAccountId(null);
+    reload();
+  };
+
+  return (
+    <section aria-label={t("Add income source")} style={cardStyle}>
+      <SectionTitle id={id} open={open} onToggle={toggle} style={{ marginTop: 0 }}>{t("Add income source")}</SectionTitle>
+      {open && (
+        <>
+          {error && <p style={{ color: "var(--err)" }}>{error}</p>}
       <form onSubmit={add} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <input name="who" placeholder={t("Payee")} required maxLength={100} />
         <input name="where_from" placeholder={t("Source")} required maxLength={200} />

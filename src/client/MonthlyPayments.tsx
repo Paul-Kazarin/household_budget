@@ -82,40 +82,9 @@ export function MonthlyPayments({
   onCategoriesChanged: () => Promise<void> | void;
 }) {
   const [error, setError] = useState("");
-  const [accountId, setAccountId] = useState<number | null>(null);
-  const [categoryId, setCategoryId] = useState<number | null>(null);
-  const [subcategoryId, setSubcategoryId] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
 
-
-  const add = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const form = e.currentTarget;
-    if (accountId === null) return setError(t("Choose where the payment comes from."));
-    const f = new FormData(form);
-    const res = await fetch("/api/monthly-payments", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        account_id: accountId,
-        where_to: f.get("where_to"),
-        what_for: f.get("what_for"),
-        category_id: categoryId,
-        subcategory_id: subcategoryId,
-        amount_cents: Math.round(Number(f.get("amount")) * 100),
-        frequency: f.get("frequency"),
-        start_date: f.get("start"),
-        end_date: f.get("end") || null,
-      }),
-    });
-    if (!res.ok) return setError(t("Could not add the payment. Check the fields and try again."));
-    setError("");
-    form.reset();
-    setCategoryId(null);
-    setSubcategoryId(null);
-    reload();
-  };
 
   const startEdit = (p: Payment) => {
     setEditingId(p.id);
@@ -390,7 +359,71 @@ export function MonthlyPayments({
         </p>
       )}
 
-      <h3>{t("Add a recurring payment")}</h3>
+        </>
+      )}
+    </section>
+  );
+}
+
+/**
+ * The form that adds one a recurring payment: its own section, at the top of the page.
+ */
+export function AddPayment({
+  accounts,
+  onAccountsChanged,
+  categories,
+  onCategoriesChanged,
+  subcategories,
+  payments,
+  reload,
+}: {
+  subcategories: Subcategory[];
+  payments: Payment[];
+  reload: () => Promise<void> | void;
+  accounts: Account[];
+  onAccountsChanged: () => Promise<void> | void;
+  categories: Category[];
+  onCategoriesChanged: () => Promise<void> | void;
+}) {
+  const { id, open, toggle } = useSection("Add a recurring payment");
+  const [error, setError] = useState("");
+  const [accountId, setAccountId] = useState<number | null>(null);
+  const [categoryId, setCategoryId] = useState<number | null>(null);
+  const [subcategoryId, setSubcategoryId] = useState<number | null>(null);
+  const add = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    if (accountId === null) return setError(t("Choose where the payment comes from."));
+    const f = new FormData(form);
+    const res = await fetch("/api/monthly-payments", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        account_id: accountId,
+        where_to: f.get("where_to"),
+        what_for: f.get("what_for"),
+        category_id: categoryId,
+        subcategory_id: subcategoryId,
+        amount_cents: Math.round(Number(f.get("amount")) * 100),
+        frequency: f.get("frequency"),
+        start_date: f.get("start"),
+        end_date: f.get("end") || null,
+      }),
+    });
+    if (!res.ok) return setError(t("Could not add the payment. Check the fields and try again."));
+    setError("");
+    form.reset();
+    setCategoryId(null);
+    setSubcategoryId(null);
+    reload();
+  };
+
+  return (
+    <section aria-label={t("Add a recurring payment")} style={cardStyle}>
+      <SectionTitle id={id} open={open} onToggle={toggle} style={{ marginTop: 0 }}>{t("Add a recurring payment")}</SectionTitle>
+      {open && (
+        <>
+          {error && <p style={{ color: "var(--err)" }}>{error}</p>}
       <form onSubmit={add} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <AccountSelect
           accounts={accounts}

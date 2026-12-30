@@ -12,7 +12,16 @@ export const DEFAULT_OPEN: Record<string, boolean> = {
   "add-transactions": true,
   "account-flow": true,
   "earnings-income-net": true, // the only section of the Earnings tab
-  "spending-recurring-payments": true, // the only section of the Spendings tab
+  "spending-recurring-payments": true, // the table section of the Spendings tab
+  // The other tabs: an entry form section on top and a table section under it, all open the first time.
+  "add-income-source": true,
+  "add-a-recurring-payment": true,
+  "add-a-category": true,
+  "expenses-categories": true,
+  "add-a-bank-account": true,
+  "bank-accounts": true,
+  "add-a-loan": true,
+  "loans-info": true,
 };
 const KEY = "sectionsOpen";
 /** "Cash accounts" -> "cash-accounts", "Earnings - Income (Net)" -> "earnings-income-net". */

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
 import { cardStyle, panelStyle } from "./cardStyle";
+import { SectionTitle, useSection } from "./sections";
 import { bpToText, loanTotals, paidOffCents, paidOffPercent, rateToBp, type Loan } from "./loans";
 import { toCents } from "./money";
 import { fmt } from "./tableStyles";
@@ -37,70 +38,76 @@ const toDraft = (l: Loan): Draft => ({
   end: l.end_date ?? "",
 });
 
-/** The Loans Info tab: the user's loans, to add, edit and delete. Paid off and the totals are calculated. */
+// The request body for a draft, or a message saying what to fix.
+const body = (d: Draft): { ok: true; json: Record<string, unknown> } | { ok: false; message: string } => {
+  const loan_type = d.loan_type.trim();
+  const lender = d.lender.trim();
+  const rate = rateToBp(d.rate);
+  const initial = toCents(d.initial);
+  const current = toCents(d.current);
+  const monthly = d.monthly.trim() === "" ? 0 : toCents(d.monthly); // empty means not entered
+  if (!loan_type) return { ok: false, message: t("Enter the type of loan.") };
+  if (!lender) return { ok: false, message: t("Enter the lender.") };
+  if (d.description.trim().length > 500) return { ok: false, message: t("The description is longer than 500 characters.") };
+  if (rate === null) return { ok: false, message: t("Enter an interest rate from 0 to 100.") };
+  if (initial === null || initial <= 0) return { ok: false, message: t("Enter an initial amount above zero.") };
+  if (current === null || current < 0) return { ok: false, message: t("Enter the current balance (zero or more).") };
+  if (monthly === null || monthly < 0) return { ok: false, message: t("Enter the monthly payment (zero or more), or leave it empty.") };
+  if (!d.start) return { ok: false, message: t("Choose the start date.") };
+  if (d.end && d.end < d.start) return { ok: false, message: t("The end date is before the start date.") };
+  return {
+    ok: true,
+    json: {
+      loan_type,
+      lender,
+      description: d.description.trim(),
+      interest_rate_bp: rate,
+      initial_amount_cents: initial,
+      current_balance_cents: current,
+      monthly_payment_cents: monthly,
+      start_date: d.start,
+      end_date: d.end || null,
+    },
+  };
+};
+const failure = async (res: Response, fallback: string) => {
+  const b = (await res.json().catch(() => null)) as { error?: string } | null;
+  return b?.error ? `${b.error}.` : fallback;
+};
+
+const field = (d: Draft, set: (d: Draft) => void, key: keyof Draft, label: string, extra: Partial<React.InputHTMLAttributes<HTMLInputElement>> = {}) => (
+  <input
+    aria-label={t(label)}
+    value={d[key]}
+    onChange={(e) => set({ ...d, [key]: e.target.value })}
+    {...extra}
+    placeholder={extra.placeholder ? t(extra.placeholder) : undefined}
+  />
+);
+
+
+/**
+ * The Loans Info tab: the entry form is its own section at the top, the table of loans is a section under it. Both open
+ * and close. Paid off and the totals are calculated. `version` goes up when the form adds a loan, so the table reloads.
+ */
 export function LoansInfo() {
+  const [version, setVersion] = useState(0);
   return (
     <div style={panelStyle}>
-      <section aria-label={t("Loans info")} style={cardStyle}>
-        <h2 style={{ margin: "0 0 12px", fontSize: 22 }}>{t("Loans info")}</h2>
-        <Editor />
-      </section>
+      <AddLoan onAdded={() => setVersion((v) => v + 1)} />
+      <Editor version={version} />
+      <datalist id="loan-types">
+        {["Mortgage", "Auto loan", "Student loan", "Personal loan", "HELOC", "Credit card"].map((ty) => (
+          <option key={ty} value={ty} />
+        ))}
+      </datalist>
     </div>
   );
 }
-function Editor() {
-  const [loans, setLoans] = useState<Loan[] | null>(null);
+function AddLoan({ onAdded }: { onAdded: () => void }) {
+  const { id, open, toggle } = useSection("Add a loan");
   const [error, setError] = useState("");
   const [draftNew, setDraftNew] = useState<Draft>(EMPTY);
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [draft, setDraft] = useState<Draft>(EMPTY);
-
-  const load = useCallback(async () => {
-    const res = await fetch("/api/loans");
-    if (!res.ok) return setError(t("Failed to load the loans."));
-    setLoans(await res.json());
-  }, []);
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  // The request body for a draft, or a message saying what to fix.
-  const body = (d: Draft): { ok: true; json: Record<string, unknown> } | { ok: false; message: string } => {
-    const loan_type = d.loan_type.trim();
-    const lender = d.lender.trim();
-    const rate = rateToBp(d.rate);
-    const initial = toCents(d.initial);
-    const current = toCents(d.current);
-    const monthly = d.monthly.trim() === "" ? 0 : toCents(d.monthly); // empty means not entered
-    if (!loan_type) return { ok: false, message: t("Enter the type of loan.") };
-    if (!lender) return { ok: false, message: t("Enter the lender.") };
-    if (d.description.trim().length > 500) return { ok: false, message: t("The description is longer than 500 characters.") };
-    if (rate === null) return { ok: false, message: t("Enter an interest rate from 0 to 100.") };
-    if (initial === null || initial <= 0) return { ok: false, message: t("Enter an initial amount above zero.") };
-    if (current === null || current < 0) return { ok: false, message: t("Enter the current balance (zero or more).") };
-    if (monthly === null || monthly < 0) return { ok: false, message: t("Enter the monthly payment (zero or more), or leave it empty.") };
-    if (!d.start) return { ok: false, message: t("Choose the start date.") };
-    if (d.end && d.end < d.start) return { ok: false, message: t("The end date is before the start date.") };
-    return {
-      ok: true,
-      json: {
-        loan_type,
-        lender,
-        description: d.description.trim(),
-        interest_rate_bp: rate,
-        initial_amount_cents: initial,
-        current_balance_cents: current,
-        monthly_payment_cents: monthly,
-        start_date: d.start,
-        end_date: d.end || null,
-      },
-    };
-  };
-  const failure = async (res: Response, fallback: string) => {
-    const b = (await res.json().catch(() => null)) as { error?: string } | null;
-    return b?.error ? `${b.error}.` : fallback;
-  };
-
   const add = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const b = body(draftNew);
@@ -113,8 +120,51 @@ function Editor() {
     if (!res.ok) return setError(await failure(res, "Could not add the loan."));
     setError("");
     setDraftNew(EMPTY);
-    await load();
+    onAdded();
   };
+  return (
+    <section aria-label={t("Add a loan")} style={cardStyle}>
+      <SectionTitle id={id} open={open} onToggle={toggle} style={{ marginTop: 0 }}>{t("Add a loan")}</SectionTitle>
+      {open && (
+        <>
+          {error && <p style={{ color: "var(--err)", margin: "0 0 8px" }}>{error}</p>}
+      <form onSubmit={add} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        {field(draftNew, setDraftNew, "loan_type", "New loan type", { placeholder: "Type of loan", maxLength: 100, list: "loan-types", style: { width: 120 } })}
+        {field(draftNew, setDraftNew, "lender", "New loan lender", { placeholder: "Lender", maxLength: 200, style: { width: 130 } })}
+        {field(draftNew, setDraftNew, "description", "New loan description", { placeholder: "Description (optional)", maxLength: 500, style: { width: 170 } })}
+        {field(draftNew, setDraftNew, "rate", "New loan interest rate", { type: "number", step: "0.01", min: 0, max: 100, placeholder: "Rate, %", style: { width: 80 } })}
+        {field(draftNew, setDraftNew, "initial", "New loan initial amount", { type: "number", step: "0.01", min: 0.01, placeholder: "Initial amount", style: { width: 120 } })}
+        {field(draftNew, setDraftNew, "current", "New loan current balance", { type: "number", step: "0.01", min: 0, placeholder: "Current balance", style: { width: 120 } })}
+        {field(draftNew, setDraftNew, "monthly", "New loan monthly payment", { type: "number", step: "0.01", min: 0, placeholder: "Monthly payment", style: { width: 130 } })}
+        <label>
+          {t("Start")} {field(draftNew, setDraftNew, "start", "New loan start date", { type: "date" })}
+        </label>
+        <label>
+          {t("End")} {field(draftNew, setDraftNew, "end", "New loan end date", { type: "date", min: draftNew.start || undefined })}
+        </label>
+        <button>{t("Add")}</button>
+      </form>
+        </>
+      )}
+    </section>
+  );
+}
+function Editor({ version }: { version: number }) {
+  const { id: sectionId, open: sectionOpen, toggle: toggleSection } = useSection("Loans info");
+  const [loans, setLoans] = useState<Loan[] | null>(null);
+  const [error, setError] = useState("");
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [draft, setDraft] = useState<Draft>(EMPTY);
+
+  const load = useCallback(async () => {
+    const res = await fetch("/api/loans");
+    if (!res.ok) return setError(t("Failed to load the loans."));
+    setLoans(await res.json());
+  }, []);
+  useEffect(() => {
+    load();
+  }, [load, version]);
+
   const startEdit = (l: Loan) => {
     setEditingId(l.id);
     setDraft(toDraft(l));
@@ -159,18 +209,11 @@ function Editor() {
   };
 
   const totals = loans ? loanTotals(loans) : null;
-  const field = (d: Draft, set: (d: Draft) => void, key: keyof Draft, label: string, extra: Partial<React.InputHTMLAttributes<HTMLInputElement>> = {}) => (
-    <input
-      aria-label={t(label)}
-      value={d[key]}
-      onChange={(e) => set({ ...d, [key]: e.target.value })}
-      {...extra}
-      placeholder={extra.placeholder ? t(extra.placeholder) : undefined}
-    />
-  );
-
   return (
-    <>
+    <section aria-label={t("Loans info")} style={cardStyle}>
+      <SectionTitle id={sectionId} open={sectionOpen} onToggle={toggleSection} style={{ marginTop: 0 }}>{t("Loans info")}</SectionTitle>
+      {sectionOpen && (
+        <>
       {error && <p style={{ color: "var(--err)", margin: "0 0 8px" }}>{error}</p>}
       {loans === null ? (
         <p>{t("Loading…")}</p>
@@ -281,31 +324,11 @@ function Editor() {
           </table>
         </div>
       )}
-      <datalist id="loan-types">
-        {["Mortgage", "Auto loan", "Student loan", "Personal loan", "HELOC", "Credit card"].map((ty) => (
-          <option key={ty} value={ty} />
-        ))}
-      </datalist>
-      <h3 style={{ margin: "16px 0 6px" }}>{t("Add a loan")}</h3>
-      <form onSubmit={add} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        {field(draftNew, setDraftNew, "loan_type", "New loan type", { placeholder: "Type of loan", maxLength: 100, list: "loan-types", style: { width: 120 } })}
-        {field(draftNew, setDraftNew, "lender", "New loan lender", { placeholder: "Lender", maxLength: 200, style: { width: 130 } })}
-        {field(draftNew, setDraftNew, "description", "New loan description", { placeholder: "Description (optional)", maxLength: 500, style: { width: 170 } })}
-        {field(draftNew, setDraftNew, "rate", "New loan interest rate", { type: "number", step: "0.01", min: 0, max: 100, placeholder: "Rate, %", style: { width: 80 } })}
-        {field(draftNew, setDraftNew, "initial", "New loan initial amount", { type: "number", step: "0.01", min: 0.01, placeholder: "Initial amount", style: { width: 120 } })}
-        {field(draftNew, setDraftNew, "current", "New loan current balance", { type: "number", step: "0.01", min: 0, placeholder: "Current balance", style: { width: 120 } })}
-        {field(draftNew, setDraftNew, "monthly", "New loan monthly payment", { type: "number", step: "0.01", min: 0, placeholder: "Monthly payment", style: { width: 130 } })}
-        <label>
-          {t("Start")} {field(draftNew, setDraftNew, "start", "New loan start date", { type: "date" })}
-        </label>
-        <label>
-          {t("End")} {field(draftNew, setDraftNew, "end", "New loan end date", { type: "date", min: draftNew.start || undefined })}
-        </label>
-        <button>{t("Add")}</button>
-      </form>
       <p style={{ fontSize: 13, color: "var(--muted)", margin: "10px 0 0" }}>
         {t("Paid off is the initial amount minus the current balance, and as a percentage of the initial amount. The Total row adds the amounts up, its percentage is of the combined initial amount, and its interest rate is the average weighted by what is still owed. Click a loan to edit it (Enter saves, Esc cancels). The monthly payment, the description and the end date are optional.")}
       </p>
-    </>
+        </>
+      )}
+    </section>
   );
 }

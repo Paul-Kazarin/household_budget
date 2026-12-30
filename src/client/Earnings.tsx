@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Account } from "./AccountSelect";
 import type { Category } from "./ImportDialogs";
-import { IncomeSources, type Source } from "./IncomeSources";
+import { AddIncomeSource, IncomeSources, type Source } from "./IncomeSources";
 import type { Subcategory } from "./SubcategorySelect";
 import { panelStyle } from "./cardStyle";
 
@@ -27,6 +27,19 @@ export function Earnings() {
   }, [loadSources, loadAccounts, loadCategories, loadSubcategories]);
   return (
     <div style={{ ...panelStyle, minHeight: "60vh" }}>
+      {/* The entry form is its own section, at the top; the table is under it. */}
+      <AddIncomeSource
+        subcategories={subcategories}
+        categories={categories}
+        onCategoriesChanged={async () => {
+          await loadCategories();
+          await loadSubcategories();
+        }}
+        sources={sources}
+        reload={loadSources}
+        accounts={accounts}
+        onAccountsChanged={loadAccounts}
+      />
       <IncomeSources
         subcategories={subcategories}
         categories={categories}

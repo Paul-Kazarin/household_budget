@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
 import { cardStyle, panelStyle } from "./cardStyle";
+import { SectionTitle, useSection } from "./sections";
 import { SubcategoriesDialog } from "./SubcategoriesDialog";
 import { AccountTypesDialog, type AccountType } from "./AccountTypesDialog";
 import { CategoryFlowDialog, type FlowTarget } from "./CategoryFlowDialog";
@@ -37,6 +38,8 @@ const STATEMENT_LABEL = "Statement's Day of Month"; // shown through t(STATEMENT
 /** What differs between the lists this dialog can edit (categories, bank accounts). */
 export type ListConfig = {
   title: string;
+  /** Title of the entry form section above the list. */
+  addTitle: string;
   endpoint: string; // e.g. "/api/categories"
   singular: string; // e.g. "category"
   hint: string;
@@ -55,6 +58,7 @@ export type ListConfig = {
 
 export const CATEGORIES: ListConfig = {
   title: "Expenses Categories",
+  addTitle: "Add a category",
   endpoint: "/api/categories",
   singular: "category",
   hint: "Click a category to add, rename or delete its subcategories. Use Rename to rename the category (Enter saves, Esc cancels). Deleting a category keeps its items and makes them Uncategorized.",
@@ -70,6 +74,7 @@ export const CATEGORIES: ListConfig = {
 
 export const BANK_ACCOUNTS: ListConfig = {
   title: "Bank Accounts",
+  addTitle: "Add a bank account",
   endpoint: "/api/accounts",
   singular: "bank account",
   hint: "Click an account to change its name, type, initial balance or statement day. Enter saves, Esc cancels. An account that transactions, monthly payments or income use cannot be deleted. Use Account types to add, rename or delete the types.",
@@ -83,55 +88,29 @@ export const BANK_ACCOUNTS: ListConfig = {
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
- * A tab's page for one list (Expenses Categories, Bank Accounts): a card with the add form and the list. Everything it
- * changes is saved at once; the Dashboard loads its own copy fresh when you go back to it.
+ * A tab's page for one list (Expenses Categories, Bank Accounts): the entry form is its own section at the top, and the
+ * list is a section under it. Both open and close, and everything is saved at once; the Dashboard loads its own copy
+ * fresh when you go back to it. `version` goes up whenever either section changes something the other one shows.
  */
 export function ListPage({ config }: { config: ListConfig }) {
+  const [version, setVersion] = useState(0);
+  const bump = useCallback(() => setVersion((v) => v + 1), []);
   return (
     <div style={{ ...panelStyle, minHeight: "60vh" }}>
-      <section aria-label={t(config.title)} style={cardStyle}>
-        <h2 style={{ margin: "0 0 12px", fontSize: 22 }}>{t(config.title)}</h2>
-        <ListEditor config={config} />
-      </section>
+      <ListAddSection config={config} version={version} onAdded={bump} />
+      <ListEditor config={config} version={version} onChanged={bump} />
     </div>
   );
 }
-function ListEditor({ config, onChanged }: { config: ListConfig; onChanged?: () => void }) {
+function ListAddSection({ config, version, onAdded }: { config: ListConfig; version: number; onAdded: () => void }) {
   const { endpoint, singular } = config;
-  const [rows, setRows] = useState<Row[] | null>(null);
+  const { id, open, toggle } = useSection(config.addTitle);
   const [error, setError] = useState("");
   const [newName, setNewName] = useState("");
   const [newBalance, setNewBalance] = useState("");
   const [newStatement, setNewStatement] = useState("");
-  const [draftStatement, setDraftStatement] = useState("");
   const [types, setTypes] = useState<AccountType[]>([]);
   const [newType, setNewType] = useState<number | null>(null);
-  const [draftType, setDraftType] = useState<number | null>(null);
-  const [typesOpen, setTypesOpen] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [draft, setDraft] = useState("");
-  const [draftBalance, setDraftBalance] = useState("");
-  const [subOf, setSubOf] = useState<Row | null>(null);
-  const [detailsOf, setDetailsOf] = useState<FlowTarget | null>(null);
-
-  // Bank accounts: what each account holds today (initial balance plus its transactions dated up to today), by account id.
-  const [current, setCurrent] = useState<Map<number, { balance: number; transactions: number }>>(new Map());
-  const load = useCallback(async () => {
-    const res = await fetch(endpoint);
-    if (!res.ok) return setError(t(`Failed to load the ${singular} list.`));
-    setRows(await res.json());
-    if (config.balanceField) {
-      const b = await fetch(`/api/balances?to=${todayIso(new Date())}`);
-      if (b.ok) {
-        const list = (await b.json()) as { id: number; balance_cents: number; transactions_cents: number }[];
-        setCurrent(new Map(list.map((x) => [x.id, { balance: x.balance_cents, transactions: x.transactions_cents }])));
-      }
-    }
-  }, [endpoint, singular, config.balanceField]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
   // The account types to choose from (bank accounts). The new-account type defaults to Debit, else the first one.
   const loadTypes = useCallback(async () => {
     if (!config.typeField) return;
@@ -147,14 +126,12 @@ function ListEditor({ config, onChanged }: { config: ListConfig; onChanged?: () 
   }, [config.typeField]);
   useEffect(() => {
     loadTypes();
-  }, [loadTypes]);
-
+  }, [loadTypes, version]);
   const failure = async (res: Response, fallback: string) => {
     if (res.status === 409) return t(`That ${singular} already exists.`);
     const body = (await res.json().catch(() => null)) as { error?: string } | null;
     return body?.error ? `${t(body.error)}.` : fallback;
   };
-
   const add = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const name = newName.trim();
@@ -182,8 +159,115 @@ function ListEditor({ config, onChanged }: { config: ListConfig; onChanged?: () 
     setNewName("");
     setNewBalance("");
     setNewStatement("");
-    await load();
-    onChanged?.();
+    onAdded();
+  };
+
+  return (
+    <section aria-label={t(config.addTitle)} style={cardStyle}>
+      <SectionTitle id={id} open={open} onToggle={toggle} style={{ marginTop: 0 }}>{t(config.addTitle)}</SectionTitle>
+      {open && (
+        <>
+          {error && <p style={{ color: "var(--err)", margin: "0 0 8px" }}>{error}</p>}
+      <form onSubmit={add} style={{ display: "flex", gap: 8 }}>
+        <input
+          aria-label={t(`New ${singular} name`)}
+          placeholder={t(`New ${singular}`)}
+          value={newName}
+          maxLength={100}
+          onChange={(e) => setNewName(e.target.value)}
+          style={{ flex: 1 }}
+        />
+        {config.typeField && (
+          <select
+            aria-label={t("Account type")}
+            value={newType ?? ""}
+            disabled={types.length === 0}
+            onChange={(e) => setNewType(e.target.value ? Number(e.target.value) : null)}
+          >
+            {types.length === 0 && <option value="">{t("No types yet")}</option>}
+            {types.map((ty) => (
+              <option key={ty.id} value={ty.id}>{ty.name}</option>
+            ))}
+          </select>
+        )}
+        {config.balanceField && (
+          <input
+            aria-label={t("Initial balance")}
+            placeholder={t("Initial balance")}
+            type="number"
+            step="0.01"
+            value={newBalance}
+            onChange={(e) => setNewBalance(e.target.value)}
+            style={{ width: 130 }}
+          />
+        )}
+        {config.statementField && (
+          <input
+            aria-label={t(STATEMENT_LABEL)}
+            placeholder={t(STATEMENT_LABEL)}
+            type="number"
+            min={1}
+            max={31}
+            step={1}
+            value={newStatement}
+            onChange={(e) => setNewStatement(e.target.value)}
+            style={{ width: 175 }}
+          />
+        )}
+        <button>{t("Add")}</button>
+      </form>
+        </>
+      )}
+    </section>
+  );
+}
+function ListEditor({ config, version, onChanged }: { config: ListConfig; version: number; onChanged?: () => void }) {
+  const { id: sectionId, open: sectionOpen, toggle: toggleSection } = useSection(config.title);
+  const { endpoint, singular } = config;
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [error, setError] = useState("");
+  const [draftStatement, setDraftStatement] = useState("");
+  const [types, setTypes] = useState<AccountType[]>([]);
+  const [draftType, setDraftType] = useState<number | null>(null);
+  const [typesOpen, setTypesOpen] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [draft, setDraft] = useState("");
+  const [draftBalance, setDraftBalance] = useState("");
+  const [subOf, setSubOf] = useState<Row | null>(null);
+  const [detailsOf, setDetailsOf] = useState<FlowTarget | null>(null);
+
+  // Bank accounts: what each account holds today (initial balance plus its transactions dated up to today), by account id.
+  const [current, setCurrent] = useState<Map<number, { balance: number; transactions: number }>>(new Map());
+  const load = useCallback(async () => {
+    const res = await fetch(endpoint);
+    if (!res.ok) return setError(t(`Failed to load the ${singular} list.`));
+    setRows(await res.json());
+    if (config.balanceField) {
+      const b = await fetch(`/api/balances?to=${todayIso(new Date())}`);
+      if (b.ok) {
+        const list = (await b.json()) as { id: number; balance_cents: number; transactions_cents: number }[];
+        setCurrent(new Map(list.map((x) => [x.id, { balance: x.balance_cents, transactions: x.transactions_cents }])));
+      }
+    }
+  }, [endpoint, singular, config.balanceField]);
+
+  useEffect(() => {
+    load();
+  }, [load, version]);
+  // The account types to choose from when editing a row (bank accounts).
+  const loadTypes = useCallback(async () => {
+    if (!config.typeField) return;
+    const res = await fetch("/api/account-types");
+    if (!res.ok) return;
+    setTypes(await res.json());
+  }, [config.typeField]);
+  useEffect(() => {
+    loadTypes();
+  }, [loadTypes, version]);
+  const failure = async (res: Response, fallback: string) => {
+    if (res.status === 409) return t(`That ${singular} already exists.`);
+    const body = (await res.json().catch(() => null)) as { error?: string } | null;
+    return body?.error ? `${t(body.error)}.` : fallback;
   };
 
   const startEdit = (r: Row) => {
@@ -259,54 +343,10 @@ function ListEditor({ config, onChanged }: { config: ListConfig; onChanged?: () 
 
   return (
     <>
-      <form onSubmit={add} style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-        <input
-          aria-label={t(`New ${singular} name`)}
-          placeholder={t(`New ${singular}`)}
-          value={newName}
-          maxLength={100}
-          onChange={(e) => setNewName(e.target.value)}
-          style={{ flex: 1 }}
-        />
-        {config.typeField && (
-          <select
-            aria-label={t("Account type")}
-            value={newType ?? ""}
-            disabled={types.length === 0}
-            onChange={(e) => setNewType(e.target.value ? Number(e.target.value) : null)}
-          >
-            {types.length === 0 && <option value="">{t("No types yet")}</option>}
-            {types.map((ty) => (
-              <option key={ty.id} value={ty.id}>{ty.name}</option>
-            ))}
-          </select>
-        )}
-        {config.balanceField && (
-          <input
-            aria-label={t("Initial balance")}
-            placeholder={t("Initial balance")}
-            type="number"
-            step="0.01"
-            value={newBalance}
-            onChange={(e) => setNewBalance(e.target.value)}
-            style={{ width: 130 }}
-          />
-        )}
-        {config.statementField && (
-          <input
-            aria-label={t(STATEMENT_LABEL)}
-            placeholder={t(STATEMENT_LABEL)}
-            type="number"
-            min={1}
-            max={31}
-            step={1}
-            value={newStatement}
-            onChange={(e) => setNewStatement(e.target.value)}
-            style={{ width: 175 }}
-          />
-        )}
-        <button>{t("Add")}</button>
-      </form>
+      <section aria-label={t(config.title)} style={cardStyle}>
+        <SectionTitle id={sectionId} open={sectionOpen} onToggle={toggleSection} style={{ marginTop: 0 }}>{t(config.title)}</SectionTitle>
+        {sectionOpen && (
+          <>
       {error && <p style={{ color: "var(--err)", margin: "0 0 8px" }}>{error}</p>}
       {rows === null ? (
         <p>{t("Loading…")}</p>
@@ -477,6 +517,9 @@ function ListEditor({ config, onChanged }: { config: ListConfig; onChanged?: () 
       <div style={{ display: "flex", justifyContent: config.typeField ? "space-between" : "flex-end", marginTop: 12 }}>
         {config.typeField && <button onClick={() => setTypesOpen(true)}>{t("Account types")}</button>}
       </div>
+          </>
+        )}
+      </section>
       {config.typeField && (
         <AccountTypesDialog
           open={typesOpen}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Account } from "./AccountSelect";
 import type { Category } from "./ImportDialogs";
-import { MonthlyPayments, type Payment } from "./MonthlyPayments";
+import { AddPayment, MonthlyPayments, type Payment } from "./MonthlyPayments";
 import type { Subcategory } from "./SubcategorySelect";
 import { panelStyle } from "./cardStyle";
 
@@ -27,6 +27,19 @@ export function Spendings() {
   }, [loadPayments, loadAccounts, loadCategories, loadSubcategories]);
   return (
     <div style={{ ...panelStyle, minHeight: "60vh" }}>
+      {/* The entry form is its own section, at the top; the table is under it. */}
+      <AddPayment
+        subcategories={subcategories}
+        accounts={accounts}
+        onAccountsChanged={loadAccounts}
+        categories={categories}
+        onCategoriesChanged={async () => {
+          await loadCategories();
+          await loadSubcategories();
+        }}
+        payments={payments}
+        reload={loadPayments}
+      />
       <MonthlyPayments
         subcategories={subcategories}
         accounts={accounts}
