@@ -1,3 +1,4 @@
+import { isTransfer } from "./transfer";
 // Payments per month for each frequency (averaged over a year).
 const PER_MONTH: Record<string, number> = {
   weekly: 52 / 12,
@@ -22,4 +23,13 @@ export function monthlyEquivalentCents(amountCents: number, frequency: string): 
  */
 export function estimatedMonthlyTotalCents(sources: { amount_cents: number; frequency: string }[]): number {
   return sources.reduce((sum, s) => sum + monthlyEquivalentCents(s.amount_cents, s.frequency), 0);
+}
+
+/** The Earnings tab's "Estimated monthly total": income sources by their monthly equivalent, Transfers left out. */
+export function estimatedMonthlyIncomeCents(sources: { amount_cents: number; frequency: string; category: string | null }[]): number {
+  return estimatedMonthlyTotalCents(sources.filter((s) => !isTransfer(s.category)));
+}
+/** The Spendings tab's "Total per month": recurring payments by their monthly equivalent, Transfers left out. */
+export function estimatedMonthlyExpensesCents(payments: { amount_cents: number; frequency: string; category: string | null }[]): number {
+  return payments.reduce((sum, p) => (isTransfer(p.category) ? sum : sum + monthlyEquivalentCents(p.amount_cents, p.frequency)), 0);
 }

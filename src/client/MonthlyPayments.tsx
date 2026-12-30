@@ -8,7 +8,7 @@ import { isTransfer } from "./transfer";
 import { AccountSelect, type Account } from "./AccountSelect";
 import { AHEAD_BG, BEHIND_BG, nextPaymentDate, paymentTiming, sortByNextPayment, timingBg } from "./payments";
 import { FrequencySelect, frequencyLabel } from "./frequency";
-import { monthlyEquivalentCents } from "./income";
+import { estimatedMonthlyExpensesCents, monthlyEquivalentCents } from "./income";
 import { CategorySelect } from "./CategorySelect";
 import { SubcategorySelect, type Subcategory } from "./SubcategorySelect";
 import { cardStyle } from "./cardStyle";
@@ -160,10 +160,7 @@ export function MonthlyPayments({
   const { id: sectionKey, open, toggle } = useSection("Spending - Recurring Payments");
   // Payments in the Transfer category move money between your own accounts, so they are not counted. Every
   // payment counts by its monthly equivalent (a weekly one is x 52 / 12, as in the Income table).
-  const total = payments.reduce(
-    (sum, p) => (isTransfer(p.category) ? sum : sum + monthlyEquivalentCents(p.amount_cents, p.frequency)),
-    0
-  );
+  const total = estimatedMonthlyExpensesCents(payments);
 
   return (
     <section

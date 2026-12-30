@@ -1,4 +1,4 @@
-import { estimatedMonthlyTotalCents, monthlyEquivalentCents } from "./income";
+import { estimatedMonthlyIncomeCents, monthlyEquivalentCents } from "./income";
 import { AHEAD_BG, BEHIND_BG, nextPaymentDate, paymentTiming, sortByNextPayment, timingBg } from "./payments";
 import { isTransfer } from "./transfer";
 import { FrequencySelect, frequencyLabel } from "./frequency";
@@ -313,7 +313,7 @@ export function IncomeSources({
               <tr style={{ fontWeight: "bold" }}>
                 <td style={{ ...td, borderTop: "2px solid var(--text2)" }} colSpan={10}>{t("Estimated monthly total")}</td>
                 <td style={{ ...tdNoWrap, textAlign: "right", borderTop: "2px solid var(--text2)" }}>
-                  {fmt(estimatedMonthlyTotalCents(sources.filter((s) => !isTransfer(s.category))))}
+                  {fmt(estimatedMonthlyIncomeCents(sources))}
                 </td>
                 <td style={{ ...td, borderTop: "2px solid var(--text2)" }} />
               </tr>

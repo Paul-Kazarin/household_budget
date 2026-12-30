@@ -51,6 +51,8 @@ import {
 import { ReviewDialog, UploadDialog, type Category, type ImportResult } from "./ImportDialogs";
 import { SectionTitle, useSection } from "./sections";
 import { plural, t } from "./i18n";
+import { estimatedMonthlyExpensesCents, estimatedMonthlyIncomeCents } from "./income";
+import { fmt } from "./tableStyles";
 
 
 type ForecastOverride = {
@@ -87,6 +89,9 @@ export function Dashboard() {
   const [startBalances, setStartBalances] = useState<AccountBalance[]>([]);
   const [overrides, setOverrides] = useState<ForecastOverride[]>([]);
   const [incomeSources, setIncomeSources] = useState<Source[]>([]);
+  // The two monthly estimates next to the Expenses, Income and Cashflow title wait until both lists have arrived.
+  const [incomeLoaded, setIncomeLoaded] = useState(false);
+  const [paymentsLoaded, setPaymentsLoaded] = useState(false);
   const [accounts, setAccounts] = useState<Account[]>([]);
   // The saved choice if that account still exists, otherwise Chase (if there is one), otherwise the first account.
   const cashAccounts = accounts.filter((a) => !isSavingsAccount({ type: a.type ?? null }));
@@ -167,14 +172,18 @@ export function Dashboard() {
 
   const loadPayments = async () => {
     const res = await fetch("/api/monthly-payments");
-    if (res.ok) setPayments(await res.json());
-    else setError(t("Failed to load monthly payments"));
+    if (res.ok) {
+      setPayments(await res.json());
+      setPaymentsLoaded(true);
+    } else setError(t("Failed to load monthly payments"));
   };
 
   const loadIncomeSources = async () => {
     const res = await fetch("/api/income-sources");
-    if (res.ok) setIncomeSources(await res.json());
-    else setError(t("Failed to load income"));
+    if (res.ok) {
+      setIncomeSources(await res.json());
+      setIncomeLoaded(true);
+    } else setError(t("Failed to load income"));
   };
 
   const loadAccounts = async () => {
@@ -614,7 +623,26 @@ export function Dashboard() {
       <div style={{ ...panelStyle, borderTop: "1px solid var(--border)" }}>
       {/* One section for the three tables, full width. Its sub-sections are plain headings (they do not open and close). */}
       <section aria-label={t("Expenses, Income and Cashflow")} style={cardStyle}>
-        <SectionTitle id={analysisSection.id} open={analysisSection.open} onToggle={analysisSection.toggle} style={{ marginTop: 0 }}>{t("Expenses, Income and Cashflow")}</SectionTitle>
+        <SectionTitle
+          id={analysisSection.id}
+          open={analysisSection.open}
+          onToggle={analysisSection.toggle}
+          style={{ marginTop: 0 }}
+          extra={
+            incomeLoaded && paymentsLoaded ? (
+              <span data-monthly-estimates style={{ fontSize: 15, fontWeight: "normal", marginLeft: 22, color: "var(--muted)" }}>
+                <span data-estimate="income" title={t("The Estimated monthly total of the Earnings tab: what you expect to receive in an average month.")}>
+                  {t("Estimated Monthly Income")}: <strong style={{ color: "var(--text)" }}>{fmt(estimatedMonthlyIncomeCents(incomeSources))}</strong>
+                </span>
+                <span data-estimate="expenses" title={t("The Total per month of the Spendings tab: what your recurring payments add up to in an average month.")} style={{ marginLeft: 22 }}>
+                  {t("Estimated Monthly Expenses")}: <strong style={{ color: "var(--text)" }}>{fmt(estimatedMonthlyExpensesCents(payments))}</strong>
+                </span>
+              </span>
+            ) : null
+          }
+        >
+          {t("Expenses, Income and Cashflow")}
+        </SectionTitle>
         {analysisSection.open && (
           <div style={{ display: "flex", flexDirection: "column", gap: 26 }}>
             <div>
