@@ -11,6 +11,7 @@ export const DEFAULT_OPEN: Record<string, boolean> = {
   "cash-accounts": true,
   "add-transactions": true,
   "account-flow": true,
+  "expenses-income-and-cashflow": true,
   "earnings-income-net": true, // the only section of the Earnings tab
   "spending-recurring-payments": true, // the table section of the Spendings tab
   // The other tabs: an entry form section on top and a table section under it, all open the first time.

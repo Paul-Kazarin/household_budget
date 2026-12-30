@@ -114,6 +114,7 @@ export function Dashboard() {
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [detail, setDetail] = useState<Detail | null>(null);
   const addSection = useSection("Add transactions");
+  const analysisSection = useSection("Expenses, Income and Cashflow");
   const [totalsOpen, setTotalsOpen] = useState(false);
   const [detailsOf, setDetailsOf] = useState<FlowTarget | null>(null); // the category whose Details chart is open
   // The forecast length in periods, one number for each way of showing (months, weeks, days). `…Typing` holds what is
@@ -611,67 +612,84 @@ export function Dashboard() {
       </div>
       {/* Below: the Expenses, Income and Cashflow tables use the full width of the page. */}
       <div style={{ ...panelStyle, borderTop: "1px solid var(--border)" }}>
-      <SummaryTable
-        title="Expenses"
-        controls={forecastControls("Expenses")}
-        expectedExceedsIncome={unit === "month" && expensesExceedIncome(expectedOf("expense"), expectedOf("income"))}
-        kind="expense"
-        rows={allRows.filter((r) => r.kind === "expense" && !isTransfer(r.category))}
-        months={months}
-        projectedMonths={projectedMonths}
-        currentMonth={currentKey}
-        unit={unit}
-        currentItems={currentItems.filter((i) => i.kind === "expense")}
-        forecastItems={forecast.items.filter((i) => i.kind === "expense")}
-        currentForecast={unit === "month" ? withoutTransfers(currentForecastBy("expense")) : NO_FORECAST}
-        calculatedForecast={unit === "month" ? withoutTransfers(calculatedForecastBy("expense")) : NO_FORECAST}
-        onEditForecast={editForecast("expense")}
-        projectionSource={t("Spending - Recurring Payments")}
-        onSelect={select("expense")}
-        onTotals={() => setTotalsOpen(true)}
-        hasDetails={(name) => categories.some((c) => c.name === name)}
-        onCategory={(name) => {
-          const c = categories.find((x) => x.name === name);
-          if (c) setDetailsOf({ categoryId: c.id, categoryName: c.name });
-        }}
-      />
-      <SummaryTable
-        title="Income"
-        controls={forecastControls("Income")}
-        kind="income"
-        rows={allRows.filter((r) => r.kind === "income" && !isTransfer(r.category))}
-        months={months}
-        projectedMonths={projectedMonths}
-        currentMonth={currentKey}
-        unit={unit}
-        currentItems={currentItems.filter((i) => i.kind === "income")}
-        forecastItems={forecast.items.filter((i) => i.kind === "income")}
-        currentForecast={unit === "month" ? withoutTransfers(currentForecastBy("income")) : NO_FORECAST}
-        calculatedForecast={unit === "month" ? withoutTransfers(calculatedForecastBy("income")) : NO_FORECAST}
-        onEditForecast={editForecast("income")}
-        projectionSource={t("the Earnings - Income (Net) table (paydays from each starting date)")}
-        onSelect={select("income")}
-        onTotals={() => setTotalsOpen(true)}
-        hasDetails={(name) => categories.some((c) => c.name === name)}
-        onCategory={(name) => {
-          const c = categories.find((x) => x.name === name);
-          if (c) setDetailsOf({ categoryId: c.id, categoryName: c.name });
-        }}
-      />
-      <CashflowTable
-        controls={forecastControls("Cashflow")}
-        months={months}
-        balance={cash}
-        accountFlow={flowCash}
-        saldo={saldo}
-        accounts={accounts}
-        cashOption={cashAccounts.length > 0}
-        accountId={flowId}
-        onAccountChange={chooseFlowAccount}
-        projectedMonths={projectedMonths}
-        currentMonth={currentKey}
-        unit={unit}
-      />
+      {/* One section for the three tables, full width. Its sub-sections are plain headings (they do not open and close). */}
+      <section aria-label={t("Expenses, Income and Cashflow")} style={cardStyle}>
+        <SectionTitle id={analysisSection.id} open={analysisSection.open} onToggle={analysisSection.toggle} style={{ marginTop: 0 }}>{t("Expenses, Income and Cashflow")}</SectionTitle>
+        {analysisSection.open && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 26 }}>
+            <div>
+              <SummaryTable
+                embedded
+                title="Expenses"
+                controls={forecastControls("Expenses")}
+                expectedExceedsIncome={unit === "month" && expensesExceedIncome(expectedOf("expense"), expectedOf("income"))}
+                kind="expense"
+                rows={allRows.filter((r) => r.kind === "expense" && !isTransfer(r.category))}
+                months={months}
+                projectedMonths={projectedMonths}
+                currentMonth={currentKey}
+                unit={unit}
+                currentItems={currentItems.filter((i) => i.kind === "expense")}
+                forecastItems={forecast.items.filter((i) => i.kind === "expense")}
+                currentForecast={unit === "month" ? withoutTransfers(currentForecastBy("expense")) : NO_FORECAST}
+                calculatedForecast={unit === "month" ? withoutTransfers(calculatedForecastBy("expense")) : NO_FORECAST}
+                onEditForecast={editForecast("expense")}
+                projectionSource={t("Spending - Recurring Payments")}
+                onSelect={select("expense")}
+                onTotals={() => setTotalsOpen(true)}
+                hasDetails={(name) => categories.some((c) => c.name === name)}
+                onCategory={(name) => {
+                  const c = categories.find((x) => x.name === name);
+                  if (c) setDetailsOf({ categoryId: c.id, categoryName: c.name });
+                }}
+              />
+            </div>
+            <div style={{ borderTop: "1px solid var(--line)", paddingTop: 22 }}>
+              <SummaryTable
+                embedded
+                title="Income"
+                controls={forecastControls("Income")}
+                kind="income"
+                rows={allRows.filter((r) => r.kind === "income" && !isTransfer(r.category))}
+                months={months}
+                projectedMonths={projectedMonths}
+                currentMonth={currentKey}
+                unit={unit}
+                currentItems={currentItems.filter((i) => i.kind === "income")}
+                forecastItems={forecast.items.filter((i) => i.kind === "income")}
+                currentForecast={unit === "month" ? withoutTransfers(currentForecastBy("income")) : NO_FORECAST}
+                calculatedForecast={unit === "month" ? withoutTransfers(calculatedForecastBy("income")) : NO_FORECAST}
+                onEditForecast={editForecast("income")}
+                projectionSource={t("the Earnings - Income (Net) table (paydays from each starting date)")}
+                onSelect={select("income")}
+                onTotals={() => setTotalsOpen(true)}
+                hasDetails={(name) => categories.some((c) => c.name === name)}
+                onCategory={(name) => {
+                  const c = categories.find((x) => x.name === name);
+                  if (c) setDetailsOf({ categoryId: c.id, categoryName: c.name });
+                }}
+              />
+            </div>
+            <div style={{ borderTop: "1px solid var(--line)", paddingTop: 22 }}>
+              <CashflowTable
+                embedded
+                controls={forecastControls("Cashflow")}
+                months={months}
+                balance={cash}
+                accountFlow={flowCash}
+                saldo={saldo}
+                accounts={accounts}
+                cashOption={cashAccounts.length > 0}
+                accountId={flowId}
+                onAccountChange={chooseFlowAccount}
+                projectedMonths={projectedMonths}
+                currentMonth={currentKey}
+                unit={unit}
+              />
+            </div>
+          </div>
+        )}
+      </section>
 
       </div>
 

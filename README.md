@@ -218,7 +218,7 @@ The **Earnings - Income (Net)** section, which is on the **Earnings** tab (it us
 
 ## Dashboard layout
 
-The top of the Dashboard is split in two halves (a grid of 97fr : 103fr, so the right is a little wider). The left has the header **Add transactions**, **Cash accounts** and **Savings**; the right has the **Account flow** chart and the **Annual summary**. Under both halves, the **Expenses**, **Income** and **Cashflow** tables use the full width of the page, one under the other, so more months fit without scrolling. The markup is in `Dashboard` in `src/client/App.tsx`.
+The top of the Dashboard is split in two halves (a grid of 97fr : 103fr, so the right is a little wider). The left has the header **Add transactions**, **Cash accounts** and **Savings**; the right has the **Account flow** chart and the **Annual summary**. Under both halves is one full-width section, **Expenses, Income and Cashflow** (id `expenses-income-and-cashflow`, open the first time, closes as a whole), holding the **Expenses**, **Income** and **Cashflow** tables one under the other, so more months fit without scrolling. The three are plain sub-sections with a heading and their own "Number of periods for forecast" and "Show by" boxes: `SummaryTable` and `CashflowTable` take an `embedded` property for that (no card and no open/close of their own). The markup is in `Dashboard` in `src/client/App.tsx`.
 
 ## Language
 

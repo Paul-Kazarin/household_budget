@@ -50,6 +50,7 @@ const subHeader = (forecasted: boolean): CSSProperties => ({
 });
 
 export function SummaryTable({
+  embedded = false,
   title,
   kind,
   rows,
@@ -100,6 +101,8 @@ export function SummaryTable({
   hasDetails?: (category: string) => boolean;
   /** "Number of periods for forecast" and "Show by", shown in the heading. */
   controls?: ReactNode;
+  /** Inside the combined Expenses, Income and Cashflow section: no card and no own open/close, just a heading. */
+  embedded?: boolean;
 }) {
   const names = [...new Set([...rows.map((r) => r.category), ...currentForecast.keys()])].sort((a, b) =>
     a === UNCATEGORIZED ? 1 : b === UNCATEGORIZED ? -1 : a.localeCompare(b)
@@ -117,7 +120,9 @@ export function SummaryTable({
   const nowBg = (m: string): CSSProperties => (unit !== "month" && m === currentMonth ? { background: NOW_BG } : {});
   const noun = unit === "month" ? "month" : unit;
   const hasRows = rows.length > 0 || currentForecast.size > 0;
-  const { id: sectionKey, open, toggle } = useSection(title);
+  const own = useSection(title);
+  const { id: sectionKey, toggle } = own;
+  const open = embedded ? true : own.open;
   const [pieMonth, setPieMonth] = useState<string | null>(null); // the month whose pie is open
   // The pie chart: per category, what is real so far, and what is expected for the whole month (Fact + Plan: the
   // larger of real and forecast, which adds up to the Fact + Plan row; a category over its forecast counts once).
@@ -193,9 +198,9 @@ export function SummaryTable({
   };
 
   return (
-    <section aria-label={t(title)} style={cardStyle}>
+    <section aria-label={t(title)} style={embedded ? undefined : cardStyle}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap", marginBottom: open ? 8 : 0 }}>
-        <SectionTitle id={sectionKey} open={open} onToggle={toggle} style={{ margin: 0 }}>{t(title)}</SectionTitle>
+        {embedded ? <h3 style={{ margin: 0, fontSize: 22 }}>{t(title)}</h3> : <SectionTitle id={sectionKey} open={open} onToggle={toggle} style={{ margin: 0 }}>{t(title)}</SectionTitle>}
         {open && controls}
       </div>
       {!open ? null : !hasRows ? (

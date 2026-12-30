@@ -18,6 +18,7 @@ import { t } from "./i18n";
 /** The Account flow dropdown's value for "Cash accounts": the total of all accounts that are not Savings. */
 export const CASH_ACCOUNTS = "cash" as const;
 export function CashflowTable({
+  embedded = false,
   months,
   balance,
   accountFlow,
@@ -48,15 +49,19 @@ export function CashflowTable({
   unit?: Unit;
   /** "Number of periods for forecast" and "Show by", shown in the heading. */
   controls?: ReactNode;
+  /** Inside the combined Expenses, Income and Cashflow section: no card and no own open/close, just a heading. */
+  embedded?: boolean;
 }) {
   const scrollRef = useCenterOnMonth(currentMonth, months.length > 0, months.join(","));
   // Same column layout as Expenses and Income: in the Months view the current month is double width here.
   const splitMonth = unit === "month" ? currentMonth : null;
-  const { id, open, toggle } = useSection("Cashflow");
+  const own = useSection("Cashflow");
+  const { id, toggle } = own;
+  const open = embedded ? true : own.open;
   return (
-    <section aria-label={t("Cashflow")} style={cardStyle}>
+    <section aria-label={t("Cashflow")} style={embedded ? undefined : cardStyle}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap", marginBottom: open ? 8 : 0 }}>
-        <SectionTitle id={id} open={open} onToggle={toggle} style={{ margin: 0 }}>{t("Cashflow")}</SectionTitle>
+        {embedded ? <h3 style={{ margin: 0, fontSize: 22 }}>{t("Cashflow")}</h3> : <SectionTitle id={id} open={open} onToggle={toggle} style={{ margin: 0 }}>{t("Cashflow")}</SectionTitle>}
         {open && controls}
       </div>
       {!open ? null : months.length === 0 ? (
