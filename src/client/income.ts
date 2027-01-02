@@ -1,3 +1,4 @@
+import { todayIso } from "./period";
 import { isTransfer } from "./transfer";
 // Payments per month for each frequency (averaged over a year).
 const PER_MONTH: Record<string, number> = {
@@ -29,7 +30,16 @@ export function estimatedMonthlyTotalCents(sources: { amount_cents: number; freq
 export function estimatedMonthlyIncomeCents(sources: { amount_cents: number; frequency: string; category: string | null }[]): number {
   return estimatedMonthlyTotalCents(sources.filter((s) => !isTransfer(s.category)));
 }
-/** The Spendings tab's "Total per month": recurring payments by their monthly equivalent, Transfers left out. */
-export function estimatedMonthlyExpensesCents(payments: { amount_cents: number; frequency: string; category: string | null }[]): number {
-  return payments.reduce((sum, p) => (isTransfer(p.category) ? sum : sum + monthlyEquivalentCents(p.amount_cents, p.frequency)), 0);
+/**
+ * The Spendings tab's "Total per month": recurring payments by their monthly equivalent, Transfers left out. A payment
+ * whose start date is still in the future is not counted yet (`today` is YYYY-MM-DD, today by default).
+ */
+export function estimatedMonthlyExpensesCents(
+  payments: { amount_cents: number; frequency: string; category: string | null; start_date?: string | null }[],
+  today: string = todayIso(new Date())
+): number {
+  return payments.reduce(
+    (sum, p) => (isTransfer(p.category) || (p.start_date != null && p.start_date > today) ? sum : sum + monthlyEquivalentCents(p.amount_cents, p.frequency)),
+    0
+  );
 }

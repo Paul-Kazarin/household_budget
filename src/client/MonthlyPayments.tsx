@@ -336,7 +336,7 @@ export function MonthlyPayments({
           {payments.length > 0 && (
             <tfoot>
               <tr style={{ fontWeight: "bold" }}>
-                <td style={{ ...td, borderTop: "2px solid var(--text2)" }} colSpan={10}>{t("Total per month")}</td>
+                <td style={{ ...td, borderTop: "2px solid var(--text2)" }} colSpan={10} title={t("Payments that start in the future are not included yet.")}>{t("Total per month")}</td>
                 <td style={{ ...tdNoWrap, textAlign: "right", borderTop: "2px solid var(--text2)" }}>{fmt(total)}</td>
                 <td style={{ ...td, ...noLine, borderTop: "2px solid var(--text2)" }} />
               </tr>
