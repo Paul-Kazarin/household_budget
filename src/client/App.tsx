@@ -638,7 +638,7 @@ export function Dashboard() {
                 <span data-estimate="income" title={t("The Estimated monthly total of the Earnings tab: what you expect to receive in an average month.")}>
                   {t("Estimated Monthly Income")}: <strong style={{ color: "var(--text)" }}>{fmt(income)}</strong>
                 </span>
-                <span data-estimate="expenses" title={t("The Total per month of the Spendings tab: what your recurring payments add up to in an average month (payments that start in the future are not included yet).")} style={{ marginLeft: 22 }}>
+                <span data-estimate="expenses" title={t("The Total per month of the Spendings tab: what your recurring payments add up to in an average month (payments that start after this month and payments that have ended are not included).")} style={{ marginLeft: 22 }}>
                   {t("Estimated Monthly Expenses")}: <strong style={{ color: "var(--text)" }}>{fmt(expenses)}</strong>
                 </span>
                 <span data-estimate="net" title={t("Estimated Monthly Income minus Estimated Monthly Expenses. Red when you expect to spend more than you receive.")} style={{ marginLeft: 22 }}>

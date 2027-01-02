@@ -31,15 +31,19 @@ export function estimatedMonthlyIncomeCents(sources: { amount_cents: number; fre
   return estimatedMonthlyTotalCents(sources.filter((s) => !isTransfer(s.category)));
 }
 /**
- * The Spendings tab's "Total per month": recurring payments by their monthly equivalent, Transfers left out. A payment
- * whose start date is still in the future is not counted yet (`today` is YYYY-MM-DD, today by default).
+ * The Spendings tab's "Total per month": recurring payments by their monthly equivalent. Left out: payments in the
+ * Transfer category, payments that only start after the current month (one that starts later this month counts), and
+ * payments that have ended (an end date before today; one that ends today still counts). `today` is YYYY-MM-DD.
  */
 export function estimatedMonthlyExpensesCents(
-  payments: { amount_cents: number; frequency: string; category: string | null; start_date?: string | null }[],
+  payments: { amount_cents: number; frequency: string; category: string | null; start_date?: string | null; end_date?: string | null }[],
   today: string = todayIso(new Date())
 ): number {
-  return payments.reduce(
-    (sum, p) => (isTransfer(p.category) || (p.start_date != null && p.start_date > today) ? sum : sum + monthlyEquivalentCents(p.amount_cents, p.frequency)),
-    0
-  );
+  const month = today.slice(0, 7);
+  return payments.reduce((sum, p) => {
+    if (isTransfer(p.category)) return sum;
+    if (p.start_date != null && p.start_date.slice(0, 7) > month) return sum; // starts in a later month
+    if (p.end_date != null && p.end_date < today) return sum; // has ended
+    return sum + monthlyEquivalentCents(p.amount_cents, p.frequency);
+  }, 0);
 }
