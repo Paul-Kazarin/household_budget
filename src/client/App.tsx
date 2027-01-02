@@ -629,16 +629,24 @@ export function Dashboard() {
           onToggle={analysisSection.toggle}
           style={{ marginTop: 0 }}
           extra={
-            incomeLoaded && paymentsLoaded ? (
+            incomeLoaded && paymentsLoaded ? (() => {
+              const income = estimatedMonthlyIncomeCents(incomeSources);
+              const expenses = estimatedMonthlyExpensesCents(payments);
+              const net = income - expenses;
+              return (
               <span data-monthly-estimates style={{ fontSize: 15, fontWeight: "normal", marginLeft: 22, color: "var(--muted)" }}>
                 <span data-estimate="income" title={t("The Estimated monthly total of the Earnings tab: what you expect to receive in an average month.")}>
-                  {t("Estimated Monthly Income")}: <strong style={{ color: "var(--text)" }}>{fmt(estimatedMonthlyIncomeCents(incomeSources))}</strong>
+                  {t("Estimated Monthly Income")}: <strong style={{ color: "var(--text)" }}>{fmt(income)}</strong>
                 </span>
                 <span data-estimate="expenses" title={t("The Total per month of the Spendings tab: what your recurring payments add up to in an average month.")} style={{ marginLeft: 22 }}>
-                  {t("Estimated Monthly Expenses")}: <strong style={{ color: "var(--text)" }}>{fmt(estimatedMonthlyExpensesCents(payments))}</strong>
+                  {t("Estimated Monthly Expenses")}: <strong style={{ color: "var(--text)" }}>{fmt(expenses)}</strong>
+                </span>
+                <span data-estimate="net" title={t("Estimated Monthly Income minus Estimated Monthly Expenses. Red when you expect to spend more than you receive.")} style={{ marginLeft: 22 }}>
+                  {t("Monthly Net")}: <strong data-negative={net < 0 ? "true" : undefined} style={{ color: net < 0 ? "var(--neg)" : "var(--text)" }}>{fmt(net)}</strong>
                 </span>
               </span>
-            ) : null
+              );
+            })() : null
           }
         >
           {t("Expenses, Income and Cashflow")}
